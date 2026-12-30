@@ -205,7 +205,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "language": self.store.language(family)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
         self.reply(200, {"account": account, "has_pin": has_pin, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
-                         "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
+                         "progress": self.store.progress(family, today), "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
 
     def change(self, path, data):
         """Signing in, and what the child and the parent change."""

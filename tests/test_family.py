@@ -15,7 +15,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agent import CARE, DANGER, Agent, check_plan, fixed_steps, simple_plan, time_left
+from agent import CARE, DANGER, NAME, Agent, about, check_plan, fixed_steps, simple_plan, time_left
 from brain import HELP, UNSURE
 from server import Handler, Public, make_server
 from store import Store, Wrong, check_profile, read_accounts, sample, scramble
@@ -33,14 +33,15 @@ class FakeBrain:
     """Answers like the AI. notice and plans are what it gives, or an error to raise."""
     demo = False
 
-    def __init__(self, notice=CALM, plans=(), safe=True, reply="Okay!"):
+    def __init__(self, notice=CALM, plans=(), safe=True, reply="Okay!", board=""):
+        self.board = board
         self.notice, self.plans, self.safe, self.answer, self.asked = notice, list(plans), safe, reply, []
 
     def reply(self, messages, heard="", about="", age="", avoid=""):
-        self.about = about, age, avoid
+        self.about, self.messages = (about, age, avoid), messages
         if isinstance(self.answer, Exception):
             raise self.answer
-        return {"text": self.answer, "mood": "happy"}
+        return {"text": self.answer, "mood": "happy"} | ({"board": self.board} if self.board else {})
 
     def ask(self, job, messages):
         self.asked.append((job, messages))
@@ -240,6 +241,46 @@ class FamilyTest(unittest.TestCase):
         self.talk(brain)
         self.assertIn("said yes", brain.about[0])
 
+    def test_elvo_knows_the_child(self):
+        profile = sample(MONDAY) | {"name": "Lina", "age": 7, "likes": "horses", "bed": "20:15"}
+        self.store.save_profile(self.demo, profile)
+        brain = FakeBrain(reply="Hi CHILDNAME! Ready, Childname?", board="CHILDNAME ⭐")
+        chat = [{"role": "assistant", "text": "Hello Lina! Linas are nice."}, {"role": "user", "text": "What is my name?"}]
+        reply = Agent(brain, self.store).talk(self.demo, chat, "", "en", MONDAY)
+        self.assertEqual((reply["text"], reply["board"]), ("Hi Lina! Ready, Lina?", "Lina ⭐"))
+        self.assertEqual([m["text"] for m in brain.messages], [f"Hello {NAME}! Linas are nice.", "What is my name?"])
+        self.assertNotIn("Lina", brain.about[0] + json.dumps(brain.asked).replace("Linas", ""))  # the AI services do not get the name
+        for known in ('"age": 7', "horses", '"time_now": "16:10"', '"bedtime": "20:15"', '"home_from_school_at": "16:00"', "Football", "Thursday", "Maths exercises", "There is no plan yet"):
+            with self.subTest(known):
+                self.assertIn(known, brain.about[0])
+        self.assertNotIn(NAME, about(profile | {"name": "🦁"}, None, MONDAY))
+
+    def test_elvo_knows_the_plan(self):
+        steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack", "done": True}, {"start": "16:35", "minutes": 20, "kind": "homework", "title": "Read a story"}]
+        plan = {"day": "2027-01-04", "status": "approved", "title": "A calm afternoon", "steps": steps}
+        today, later = about(sample(MONDAY), plan, MONDAY), about(sample(MONDAY), plan | {"day": "2027-01-05"}, MONDAY)
+        self.assertIn('{"start": "16:35", "minutes": 20, "title": "Read a story", "done": false}', today)
+        self.assertIn('"for": "today"', today)
+        self.assertIn("starts tomorrow", later)
+        waiting = about(sample(MONDAY), plan | {"status": "proposed"}, MONDAY)
+        self.assertNotIn("A calm afternoon", waiting)  # not allowed yet
+        self.assertIn("waiting for the grown-up", waiting)
+
+    def test_progress_of_the_week(self):
+        steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": title} for title in ("One", "Two", "Three")]
+        def plan(day, yes=True, finished=0, family=self.demo):
+            number = self.store.add_plan(family, day, "Plan", "Why", steps)
+            if yes is not None:
+                self.store.decide(family, number, yes)
+            for step in range(finished):
+                self.store.tick(family, number, step, True)
+        plan("2026-12-28", finished=3); plan("2026-12-29", finished=2)  # the first is 8 days ago
+        plan("2027-01-02", finished=3); plan("2027-01-02", finished=1)  # the newer plan of that day counts
+        plan("2027-01-03", yes=False); plan("2027-01-05"); plan("2027-01-04", finished=2); plan("2027-01-04", yes=None)
+        plan("2027-01-01", finished=3, family=self.other)
+        self.assertEqual([(row["day"][-2:], row["done"], row["total"]) for row in self.store.progress(self.demo, "2027-01-04")],
+                         [("29", 2, 3), ("30", 0, 0), ("31", 0, 0), ("01", 0, 0), ("02", 1, 3), ("03", 0, 0), ("04", 2, 3)])
+
     def test_simple_plan_when_the_ai_fails(self):
         wanted = {**CALM, "plan": True}
         for brain in (FakeBrain(wanted, [CLASH, CLASH]), FakeBrain(wanted, [VoiceError("down")]), FakeBrain(wanted, [PLAN], safe=False), FakeBrain(wanted, ["{", "[]"])):
@@ -330,6 +371,7 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual(ask("/api/step", {"plan": plan["id"], "step": 0, "done": True})[0], 200)
         self.cookies = parent
         self.assertTrue(ask("/api/parent")[1]["plan"]["steps"][0]["done"])
+        self.assertEqual((len(ask("/api/parent")[1]["progress"]), sum(row["done"] for row in ask("/api/parent")[1]["progress"])), (7, 1))
         self.assertEqual(ask("/api/parent/reset", {})[0], 200)
         page = ask("/api/parent")[1]
         self.assertEqual((page["plan"], page["moods"], page["account"], page["has_pin"]), (None, [], "demo", True))

@@ -38,9 +38,13 @@ Online, set your own accounts in `TEST_ACCOUNTS`, as `name:password` with commas
 | Tell | Elvo says the answer in the call, and the child ticks the finished steps | `web/family.js` |
 | Alert | Distress gives the fixed help line and an alert on the parent page. Clear phrases in English, French and Arabic are found without the AI | `DANGER` in `agent.py` |
 
+- **My child:** the first card on the parent page shows the name, age, likes, topics to avoid and times. **Edit details** changes them, and the homework, activities and exams.
+- **Progress:** a bar for each of the last 7 days, with the finished steps out of the steps in the plan. Only a plan that the parent approved counts, and only the newest one of a day. See `progress` in `store.py`.
 - **Someone at home:** if a person at home may be the reason for the distress, the parent page shows softer words and does not say what the child told. Ask a child protection expert to review this before real use.
 - **Sample family:** its dates are counted from today, so it stays usable. It is replaced when the parent saves a profile, and **Start the demo again** brings it back.
-- **Saved data:** one file in `DATA_DIR` (`data/` if empty). Entries older than 90 days are deleted when the server starts. The child's first name is not sent to the AI.
+- **Saved data:** one file in `DATA_DIR` (`data/` if empty). Entries older than 90 days are deleted when the server starts.
+- **What Elvo knows in a call:** all that the parent wrote on the parent page (age, likes, homework, exams, activities, times and topics to avoid), the time now, and the plan with its finished steps once the parent has approved it. See `about` in `agent.py`. Until the parent saves a profile, this is the sample child, Adam.
+- **The first name:** Elvo says it, but the services that write and check the replies do not get it from the app. They write `CHILDNAME`, and the server puts the real name there. The voice service does get it, because it speaks it, and a name that the child says itself is sent like all its words.
 - **Language of the child:** the parent chooses English, French or Arabic on the parent page. Elvo and the plans then use it, also in a call that is going on, and the child cannot change it. Until the parent chooses, the child can. Only languages that are in `APP_LANGUAGES` are offered.
 - **Arabic:** Elvo and the plans speak it, but the parent page is only in English and French.
 - **Test page:** open `/?test` to see the link to moves, moods and speech.
@@ -418,6 +422,8 @@ Rive plans to replace state machine inputs with data binding, so keep the player
 python -m unittest discover tests
 node tests/lessons.test.js
 node tests/character.test.js
+node tests/family.test.js
+node tests/parent.test.js
 ```
 
 Use `py` on Windows or `python3` on Mac and Linux. ElevenLabs and the AI services are faked in the tests, so they cost nothing.

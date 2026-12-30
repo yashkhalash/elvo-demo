@@ -1,0 +1,319 @@
+"""What the app remembers for each family: its sign-in, profile, moods, plans and alerts. One SQLite file, no packages.
+What the child says is never saved here, only the mood and a short summary."""
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from voice import ROOT, read_env
+
+DAY = 86400
+SIGNED_IN = {"child": 30 * DAY, "parent": DAY / 2}  # seconds until the visitor signs in again. The parent's part closes sooner
+KEEP = 90 * DAY  # older moods, plans and alerts are deleted
+SAME_MOOD = 600  # seconds in which the same mood is not written down twice
+SAME_ALERT = 600  # seconds in which more signs of distress belong to the same alert
+TRIES, TRIES_TIME = 20, 900  # wrong passwords or PINs for one family, and the seconds until they are forgotten
+KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
+LANGUAGES = ("en", "fr", "ar")
+TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+TABLES = """
+create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text not null, profile text);
+create table if not exists sessions (token text primary key, family integer not null, kind text not null, until real not null);
+create table if not exists moods (id integer primary key, family integer not null, at real not null, mood text not null, summary text not null);
+create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
+  title text not null, reason text not null, steps text not null, decided real);
+create table if not exists alerts (id integer primary key, family integer not null, at real not null, home integer not null, times integer not null, seen real);
+"""
+
+
+class Wrong(Exception):
+    """Something the visitor sent that cannot be used, in words that can be shown."""
+
+    def __init__(self, text, status=400):
+        super().__init__(text)
+        self.status = status
+
+
+def minutes(clock):
+    return int(clock[:2]) * 60 + int(clock[3:])
+
+
+def local_now(text, clock=time.time):
+    """The time on the visitor's own clock, such as "2027-01-04T16:10". The server may be in another country."""
+    server = datetime.fromtimestamp(clock())
+    try:
+        now = datetime.strptime(text, "%Y-%m-%dT%H:%M")
+        return now if abs(now - server) < timedelta(days=2) else server
+    except (TypeError, ValueError):
+        return server
+
+
+def sample(now, language="en"):
+    """The family of a test account until the parent saves a profile. Its days are counted from today, so it never gets old."""
+    day = lambda days: (now + timedelta(days=days)).strftime("%Y-%m-%d")
+    words = {
+        "fr": ("Exercices de maths", "Lire une histoire", "Football", "Maths", "les animaux, le dessin, l'espace"),
+        "ar": ("تمارين الرياضيات", "قراءة قصة", "كرة القدم", "الرياضيات", "الحيوانات والرسم والفضاء"),
+    }.get(language, ("Maths exercises", "Read a story", "Football", "Maths", "animals, drawing, space"))
+    return {
+        "name": "Adam", "age": 9, "language": language, "home": "16:00", "bed": "20:30", "likes": words[4], "avoid": "",
+        "homework": [{"title": words[0], "due": day(1)}, {"title": words[1], "due": day(3)}],
+        "sports": [{"title": words[2], "days": sorted({now.weekday(), (now.weekday() + 3) % 7}), "start": "17:30", "end": "18:30"}],
+        "exams": [{"title": words[3], "date": day(3)}],
+    }
+
+
+def check_profile(data):
+    """The profile with only the parts we know, or Wrong."""
+    def text(value, most, need=False):
+        value = " ".join(value.split()) if isinstance(value, str) else ""
+        if len(value) > most or need and not value:
+            raise Wrong("Fill in every name, and keep the texts short.")
+        return value
+
+    def date(value):
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
+        except (TypeError, ValueError):
+            raise Wrong("Choose a date for each homework and exam.") from None
+
+    def clock(value):
+        if not isinstance(value, str) or not TIME.fullmatch(value):
+            raise Wrong("Choose every time, such as 16:00.")
+        return value
+
+    def rows(name):
+        found = data.get(name)
+        if not isinstance(found, list) or len(found) > 12 or not all(isinstance(row, dict) for row in found):
+            raise Wrong("Use at most 12 lines in each list.")
+        return found
+
+    if not isinstance(data, dict):
+        raise Wrong("The profile could not be read.")
+    age = data.get("age")
+    if type(age) is not int or not 3 <= age <= 12:
+        raise Wrong("Elvo is for children from 3 to 12 years old.")
+    if data.get("language") not in LANGUAGES:
+        raise Wrong("Choose a language.")
+    profile = {
+        "name": text(data.get("name"), 30, True), "age": age, "language": data["language"], "home": clock(data.get("home")), "bed": clock(data.get("bed")),
+        "likes": text(data.get("likes"), 120), "avoid": text(data.get("avoid"), 120),
+        "homework": [{"title": text(row.get("title"), 60, True), "due": date(row.get("due"))} for row in rows("homework")],
+        "sports": [], "exams": [{"title": text(row.get("title"), 60, True), "date": date(row.get("date"))} for row in rows("exams")],
+    }
+    if minutes(profile["bed"]) - minutes(profile["home"]) < 60:
+        raise Wrong("Bedtime must be at least an hour after coming home.")
+    for row in rows("sports"):
+        days = row.get("days")
+        if not isinstance(days, list) or not days or any(type(day) is not int or not 0 <= day <= 6 for day in days):
+            raise Wrong("Choose at least one day for each activity.")
+        start, end = clock(row.get("start")), clock(row.get("end"))
+        if start >= end:
+            raise Wrong("Each activity must end after it starts.")
+        profile["sports"].append({"title": text(row.get("title"), 60, True), "days": sorted(set(days)), "start": start, "end": end})
+    return profile
+
+
+def scramble(secret, salt=None):
+    """A password in a form that cannot be read back."""
+    salt = salt or secrets.token_hex(16)
+    return f"{salt}:{hashlib.scrypt(secret.encode(), salt=salt.encode(), n=2**14, r=8, p=1).hex()}"
+
+
+def matches(secret, saved):
+    return hmac.compare_digest(scramble(secret, saved.partition(":")[0]), saved)
+
+
+def read_accounts(text, public):
+    """TEST_ACCOUNTS: "name:password:pin", with commas between accounts."""
+    accounts = []
+    for part in filter(None, (part.strip() for part in text.split(","))):
+        name, password, pin = (*part.split(":"), "", "", "")[:3] if part.count(":") == 2 else ("", "", "")
+        if not re.fullmatch(r"[a-z0-9_-]{2,30}", name) or not re.fullmatch(r"\d{4,8}", pin) or len(password) < (12 if public else 6):
+            raise ValueError(f"Each of TEST_ACCOUNTS must be name:password:pin, with a small-letter name, a password of {12 if public else 6} or more characters without : or , and a PIN of 4 to 8 digits.")
+        accounts.append((name, password, pin))
+    if len({name for name, *_ in accounts}) < len(accounts):
+        raise ValueError("Two of TEST_ACCOUNTS have the same name.")
+    return accounts
+
+
+class Store:
+    def __init__(self, path, accounts, clock=time.time):
+        self.path, self.clock = str(path), clock
+        self.lock, self.wrong = threading.Lock(), {}
+        self.db = sqlite3.connect(self.path, check_same_thread=False)
+        self.db.row_factory = sqlite3.Row
+        with self.open() as db:
+            db.executescript(TABLES)
+            for table in ("moods", "plans", "alerts"):
+                db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
+            db.execute("delete from sessions where until < ?", (clock(),))
+            for name, password, pin in accounts:
+                old = db.execute("select * from families where name = ?", (name,)).fetchone()
+                if not old:
+                    db.execute("insert into families (name, password, pin) values (?, ?, ?)", (name, scramble(password), scramble(pin)))
+                elif not matches(password, old["password"]) or not matches(pin, old["pin"]):  # changed in the settings: everybody signs in again
+                    db.execute("update families set password = ?, pin = ? where id = ?", (scramble(password), scramble(pin), old["id"]))
+                    db.execute("delete from sessions where family = ?", (old["id"],))
+            names = [name for name, *_ in accounts]  # an account that was taken out of the settings can no longer be used
+            db.execute(f"delete from sessions where family not in (select id from families where name in ({','.join('?' * len(names))}))", names)
+        self.names = set(names)
+
+    @classmethod
+    def from_env(cls, public, path=ROOT / ".env"):
+        """None online without TEST_ACCOUNTS: then the app has only its one password, and no parent's part."""
+        values = read_env(path)
+        get = lambda name: os.getenv(name) or values.get(name, "")
+        accounts = read_accounts(get("TEST_ACCOUNTS"), public)
+        if not accounts and public:
+            return None
+        folder = Path(get("DATA_DIR") or ROOT / "data")
+        folder.mkdir(parents=True, exist_ok=True)
+        return cls(folder / "elvo.db", accounts or [("demo", "elvo-demo", "1234")])
+
+    @contextmanager
+    def open(self):
+        """One change at a time, saved whole or not at all."""
+        with self.lock, self.db:
+            yield self.db
+
+    # ---- signing in
+
+    def _try(self, key, secret, saved):
+        now = self.clock()
+        with self.lock:  # counted before the slow check, so many tries at once do not help
+            recent = [at for at in self.wrong.get(key, []) if now - at < TRIES_TIME]
+            if len(recent) >= TRIES:
+                raise Wrong("Too many tries. Wait 15 minutes, then try again.", 429)
+            self.wrong[key] = recent + [now]
+        good = matches(secret, saved)
+        if good:
+            with self.lock:
+                self.wrong.pop(key, None)
+        return good
+
+    def _start(self, family, kind):
+        token = secrets.token_urlsafe(32)
+        with self.open() as db:
+            db.execute("insert into sessions values (?, ?, ?, ?)", (hashlib.sha256(token.encode()).hexdigest(), family, kind, self.clock() + SIGNED_IN[kind]))
+        return token
+
+    def sign_in(self, name, password):
+        name = name.strip().lower()
+        with self.open() as db:
+            row = db.execute("select * from families where name = ?", (name,)).fetchone() if name in self.names else None
+        if not row or not self._try(("password", name), password, row["password"]):
+            raise Wrong("That name or password is not right.", 401)
+        return self._start(row["id"], "child")
+
+    def unlock(self, family, pin):
+        with self.open() as db:
+            saved = db.execute("select pin from families where id = ?", (family,)).fetchone()["pin"]
+        if not self._try(("pin", family), pin, saved):
+            raise Wrong("That PIN is not right.", 403)
+        return self._start(family, "parent")
+
+    def who(self, token, kind):
+        """The family of this sign-in, or None."""
+        if not token:
+            return None
+        with self.open() as db:
+            row = db.execute("select family from sessions where token = ? and kind = ? and until > ?", (hashlib.sha256(token.encode()).hexdigest(), kind, self.clock())).fetchone()
+        return row and row["family"]
+
+    def sign_out(self, *tokens):
+        with self.open() as db:
+            db.executemany("delete from sessions where token = ?", [(hashlib.sha256(token.encode()).hexdigest(),) for token in tokens if token])
+
+    # ---- the family
+
+    def profile(self, family, now, language="en"):
+        """The profile, and True if it is still the sample."""
+        with self.open() as db:
+            saved = db.execute("select profile from families where id = ?", (family,)).fetchone()["profile"]
+        return (json.loads(saved), False) if saved else (sample(now, language if language in LANGUAGES else "en"), True)
+
+    def save_profile(self, family, data):
+        profile = check_profile(data)
+        with self.open() as db:
+            db.execute("update families set profile = ? where id = ?", (json.dumps(profile, ensure_ascii=False), family))
+
+    def reset(self, family):
+        with self.open() as db:
+            for table in ("moods", "plans", "alerts"):
+                db.execute(f"delete from {table} where family = ?", (family,))
+            db.execute("update families set profile = null where id = ?", (family,))
+
+    # ---- moods
+
+    def add_mood(self, family, mood, summary):
+        now = self.clock()
+        with self.open() as db:
+            last = db.execute("select * from moods where family = ? order by id desc limit 1", (family,)).fetchone()
+            if not last or last["mood"] != mood or now - last["at"] > SAME_MOOD:
+                db.execute("insert into moods (family, at, mood, summary) values (?, ?, ?, ?)", (family, now, mood, summary))
+
+    def moods(self, family, most=30):
+        with self.open() as db:
+            return [dict(row) for row in db.execute("select id, at, mood, summary from moods where family = ? order by id desc limit ?", (family, most))]
+
+    # ---- plans
+
+    def add_plan(self, family, day, title, reason, steps):
+        """Takes the place of a plan the parent has not answered yet."""
+        with self.open() as db:
+            db.execute("update plans set status = 'replaced' where family = ? and status = 'proposed'", (family,))
+            return db.execute("insert into plans (family, at, day, status, title, reason, steps) values (?, ?, ?, 'proposed', ?, ?, ?)",
+                              (family, self.clock(), day, title, reason, json.dumps(steps, ensure_ascii=False))).lastrowid
+
+    def plan(self, family, today=""):
+        """The newest plan, unless its day is over."""
+        with self.open() as db:
+            row = db.execute("select * from plans where family = ? and day >= ? order by id desc limit 1", (family, today)).fetchone()
+        return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided")}, "steps": json.loads(row["steps"])} if row else None
+
+    def decide(self, family, plan, approve):
+        with self.open() as db:
+            done = db.execute("update plans set status = ?, decided = ? where id = ? and family = ? and status = 'proposed'",
+                              ("approved" if approve else "declined", self.clock(), plan, family)).rowcount
+        if not done:
+            raise Wrong("This plan was already answered, or there is a newer one.", 409)
+
+    def tick(self, family, plan, step, done):
+        """The child finished a step. Only in a plan that the parent approved."""
+        with self.open() as db:
+            row = db.execute("select steps from plans where id = ? and family = ? and status = 'approved'", (plan, family)).fetchone()
+            steps = json.loads(row["steps"]) if row else []
+            if not 0 <= step < len(steps):
+                raise Wrong("A grown-up needs to say yes to this plan first.", 409)
+            steps[step]["done"] = done
+            db.execute("update plans set steps = ? where id = ?", (json.dumps(steps, ensure_ascii=False), plan))
+
+    # ---- alerts
+
+    def add_alert(self, family, home):
+        """home: someone at home may be the reason, so the parent's page must not repeat what the child told."""
+        now = self.clock()
+        with self.open() as db:
+            open_one = db.execute("select * from alerts where family = ? and seen is null and at > ? order by id desc limit 1", (family, now - SAME_ALERT)).fetchone()
+            if open_one:
+                db.execute("update alerts set at = ?, times = times + 1, home = max(home, ?) where id = ?", (now, int(home), open_one["id"]))
+            else:
+                db.execute("insert into alerts (family, at, home, times) values (?, ?, ?, 1)", (family, now, int(home)))
+
+    def alerts(self, family, most=10):
+        with self.open() as db:
+            return [dict(row) for row in db.execute("select id, at, home, times, seen from alerts where family = ? order by id desc limit ?", (family, most))]
+
+    def seen(self, family, alert):
+        with self.open() as db:
+            db.execute("update alerts set seen = ? where id = ? and family = ? and seen is null", (self.clock(), alert, family))

@@ -2,4 +2,5 @@
 .git
 __pycache__
 tests
+data
 rive-source

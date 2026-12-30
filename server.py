@@ -1,4 +1,4 @@
-"""Milestone 3: a live call with the cartoon character. Needs only Python, no packages. Runs without keys too."""
+"""A live call with the cartoon character, and the page for parents. Needs only Python, no packages. Runs without keys too."""
 
 import base64
 import gzip
@@ -10,11 +10,14 @@ import sys
 import threading
 import time
 from functools import partial
+from http.cookies import CookieError, SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from agent import Agent
 from brain import MOODS, Brain
 from ears import DEFAULT, GROQ, KINDS, Ears
+from store import SIGNED_IN, Store, Wrong, local_now
 from voice import MAX_LETTERS, RECORDED, ROOT, Voice, VoiceError, read_env
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -34,12 +37,20 @@ EARLY = {
 }
 
 
+# What the pages of a family may change, with the kind of each value they send.
+CHANGES = {
+    "/api/login": {"name": str, "password": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
+    "/api/parent/unlock": {"pin": str}, "/api/parent/lock": {}, "/api/parent/decide": {"plan": int, "approve": bool},
+    "/api/parent/seen": {"alert": int}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {},
+}
+
+
 class Public:
-    """The rules when the app is on the internet: its address, one shared password, and limits on spending.
+    """The rules when the app is on the internet: its address, one shared password (not used when families sign in), and limits on spending.
     The counts are kept in memory, so a restart sets them back to zero."""
 
-    def __init__(self, domain, password, daily=500, per_minute=40, clock=time.time):
-        if len(password) < 12:
+    def __init__(self, domain, password, daily=500, per_minute=40, clock=time.time, families=False):
+        if len(password) < 12 and not families:
             raise ValueError("Set APP_PASSWORD to 12 or more characters before putting the app online.")
         if daily < 1:
             raise ValueError("DAILY_LIMIT must be 1 or more.")
@@ -53,7 +64,7 @@ class Public:
         values = read_env(path)
         get = lambda name, other="": os.getenv(name) or values.get(name) or other
         domain = get("APP_DOMAIN", os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("RAILWAY_PUBLIC_DOMAIN", ""))
-        return cls(domain, get("APP_PASSWORD"), int(get("DAILY_LIMIT", "500"))) if domain else None
+        return cls(domain, get("APP_PASSWORD"), int(get("DAILY_LIMIT", "500")), families=bool(get("TEST_ACCOUNTS"))) if domain else None
 
     def knows(self, header):
         """True if the browser sent the right password. Any user name will do."""
@@ -64,20 +75,20 @@ class Public:
             return False
         return kind.lower() == "basic" and hmac.compare_digest(password, self.password)
 
-    def spend(self, path):
-        """Counts one paid request. Gives the reason if there may be no more."""
+    def spend(self, path, family=None):
+        """Counts one paid request: the day for everybody together, the minute for each family. Gives the reason if there may be no more."""
         now = self.clock()
         with self.lock:
-            for seconds, most, problem in (
-                (86400, self.daily, "That is all for today. Please come back tomorrow."),
-                (60, self.per_minute, "I need a little rest. Wait a minute, then try again."),
+            for who, seconds, most, problem in (
+                (None, 86400, self.daily, "That is all for today. Please come back tomorrow."),
+                (family, 60, self.per_minute, "I need a little rest. Wait a minute, then try again."),
             ):
-                period, used = self.counts.get((path, seconds), (None, 0))
+                period, used = self.counts.get((path, who, seconds), (None, 0))
                 if period == now // seconds and used >= most:
                     return problem
-            for seconds in (86400, 60):
-                period, used = self.counts.get((path, seconds), (None, 0))
-                self.counts[path, seconds] = (now // seconds, used + 1 if period == now // seconds else 1)
+            for who, seconds in ((None, 86400), (family, 60)):
+                period, used = self.counts.get((path, who, seconds), (None, 0))
+                self.counts[path, who, seconds] = (now // seconds, used + 1 if period == now // seconds else 1)
         return None
 
 
@@ -121,8 +132,8 @@ class Handler(SimpleHTTPRequestHandler):
         ".webmanifest": "application/manifest+json",
     }
 
-    def __init__(self, *args, voice, brain, ears, public=None, **kwargs):
-        self.public = public
+    def __init__(self, *args, voice, brain, ears, public=None, store=None, agent=None, **kwargs):
+        self.public, self.store, self.agent = public, store, agent
         self.voice, self.brain, self.ears = voice, brain, ears
         super().__init__(*args, **kwargs)
 
@@ -158,11 +169,78 @@ class Handler(SimpleHTTPRequestHandler):
 
     def locked(self):
         """Asks for the password and gives True if the visitor has not sent it."""
-        if not self.public or self.public.knows(self.headers.get("Authorization", "")):
-            return False
+        if self.store or not self.public or self.public.knows(self.headers.get("Authorization", "")):
+            return False  # with a store, families sign in on a page of the app instead
         self.close_connection = True
         self.reply(401, {"error": "Reload the page and enter the password."}, {"WWW-Authenticate": 'Basic realm="Elvo", charset="UTF-8"'})
         return True
+
+    # ---- families
+
+    def token(self, kind):
+        try:
+            found = SimpleCookie(self.headers.get("Cookie", "")).get(f"elvo_{kind}")
+        except CookieError:
+            return ""
+        return found.value if found else ""
+
+    def family(self, kind="child"):
+        return self.store.who(self.token(kind), kind) if self.store else None
+
+    def cookie(self, kind, token):
+        """HttpOnly: no script can read it. Strict: other websites cannot use it."""
+        age = int(SIGNED_IN[kind]) if token else 0
+        return f"elvo_{kind}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict{'; Secure' if self.public else ''}"
+
+    def look(self, path, now):
+        """What the pages for the child and the parent show."""
+        if path == "/api/me":
+            family = self.family()
+            return self.reply(200, {"accounts": bool(self.store), "signed_in": bool(family), "parent": bool(family) and self.family("parent") == family}
+                              | ({"name": self.store.profile(family, now)[0]["name"]} if family else {}))
+        family, today = self.family(), now.strftime("%Y-%m-%d")
+        if not family:
+            return self.reply(401, {"error": "Please sign in again."})
+        plan, thinking = self.store.plan(family, today), self.agent.busy(family)
+        if path == "/api/news":  # the reason is for the parent
+            return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking})
+        if self.family("parent") != family:
+            return self.reply(403, {"error": "Enter the parent PIN."})
+        profile, is_sample = self.store.profile(family, now)
+        self.reply(200, {"profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
+                         "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
+
+    def change(self, path, data):
+        """Signing in, and what the child and the parent change."""
+        try:
+            if path == "/api/login":
+                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("child", self.store.sign_in(data["name"], data["password"]))), ("Set-Cookie", self.cookie("parent", ""))])
+            if path == "/api/logout":
+                self.store.sign_out(self.token("child"), self.token("parent"))
+                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("child", "")), ("Set-Cookie", self.cookie("parent", ""))])
+            if path == "/api/parent/lock":
+                self.store.sign_out(self.token("parent"))
+                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("parent", ""))])
+            family = self.family()
+            if not family:
+                raise Wrong("Please sign in again.", 401)
+            if path == "/api/parent/unlock":
+                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("parent", self.store.unlock(family, data["pin"])))])
+            if path == "/api/step":
+                self.store.tick(family, data["plan"], data["step"], data["done"] is True)
+            elif self.family("parent") != family:
+                raise Wrong("Enter the parent PIN.", 403)
+            elif path == "/api/parent/decide":
+                self.store.decide(family, data["plan"], data["approve"] is True)
+            elif path == "/api/parent/seen":
+                self.store.seen(family, data["alert"])
+            elif path == "/api/parent/profile":
+                self.store.save_profile(family, data["profile"])
+            else:
+                self.agent.forget(family)
+            self.reply(200, {"ok": True})
+        except Wrong as error:
+            self.reply(error.status, {"error": str(error)})
 
     def do_HEAD(self):
         if not self.locked():
@@ -173,6 +251,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(200, {"ok": True})
         if self.locked():
             return
+        path, _, query = self.path.partition("?")
+        if path in ("/api/me", "/api/news", "/api/parent") and (self.store or path == "/api/me"):
+            return self.look(path, local_now(query.removeprefix("now=")))
         if self.path == "/api/status":
             self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "voice": self.voice.speaker.company, "letters": self.voice.letters, "riva_animation": riva_animation(), "languages": self.ears.languages, "live": bool(self.ears.inworld_key)})
         else:
@@ -183,16 +264,21 @@ class Handler(SimpleHTTPRequestHandler):
             return
         routes = {
             "/api/speak": lambda data, keep: self.voice.speak(data["text"], keep, data.get("mood") if data.get("mood") in MOODS else "happy"),
-            "/api/chat": lambda data: self.brain.reply(data["messages"], data.get("language")),
+            "/api/chat": lambda data: self.agent.talk(family, data["messages"], data.get("language"), data.get("lang"), local_now(data.get("now"))) if self.store else self.brain.reply(data["messages"], data.get("language")),
         }
+        changing = self.store and CHANGES.get(self.path)
         listening = self.path == "/api/listen"
-        if self.path not in routes and not listening:
+        if self.path not in routes and not listening and changing is None:
             return self.reply(404, {"error": "Not found."})
         # Other websites must not be able to spend the credits: they cannot send JSON or sound here
         # without the browser asking first, and they cannot pretend to be this address.
         host = self.headers.get("Host", "").rsplit(":", 1)[0].lower()
         if host not in ([self.public.domain] if self.public else ["localhost", "127.0.0.1"]) or self.headers.get_content_type() not in ((*KINDS, LIVE) if listening else ["application/json"]):
             return self.reply(403, {"error": "Not allowed."})
+        family = self.family()
+        if self.store and changing is None and not family:
+            self.close_connection = True  # the rest of the request is not read
+            return self.reply(401, {"error": "Please sign in again."})
         try:
             size = int(self.headers.get("Content-Length", ""))
             if not 0 <= size <= (MAX_SOUND if listening else MAX_BODY):
@@ -210,6 +296,10 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.reply(429, {"error": problem})
                 return self.answer(lambda: self.ears.hear(data, self.headers.get_content_type(), self.headers.get("X-Language", ""), self.headers.get("X-Only")))
             data = json.loads(data)
+            if changing is not None:
+                if any(type(data[name]) is not kind for name, kind in changing.items()):
+                    raise TypeError
+                return self.change(self.path, data)
             name, kind = ("text", str) if self.path == "/api/speak" else ("messages", list)
             if not isinstance(data[name], kind):
                 raise TypeError
@@ -224,7 +314,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.answer(lambda: routes[self.path](data))
 
     def over_limit(self):
-        return self.public and self.public.spend(self.path)
+        return self.public and self.public.spend(self.path, self.family())
 
     def stream(self, pieces, keep=False):
         """Sends each piece of speech as one line of JSON, as soon as it is ready."""
@@ -269,7 +359,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            for name, value in headers.items():
+            for name, value in headers.items() if isinstance(headers, dict) else headers:
                 self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
@@ -282,14 +372,16 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 1024
 
 
-def make_server(port, voice=None, brain=None, ears=None, public=None):
-    return Server(("0.0.0.0" if public else "127.0.0.1", port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain or Brain(), ears=ears or Ears(), public=public))
+def make_server(port, voice=None, brain=None, ears=None, public=None, store=None):
+    brain = brain or Brain()
+    return Server(("0.0.0.0" if public else "127.0.0.1", port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain, ears=ears or Ears(), public=public, store=store, agent=store and Agent(brain, store)))
 
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", "8000"))
     try:
         public, voice, brain = Public.from_env(), Voice.from_env(), Brain.from_env()
+        store = Store.from_env(bool(public))
         setting = lambda name: os.getenv(name) or read_env(ROOT / ".env").get(name, "")
         languages = tuple(code.strip().lower() for code in setting("APP_LANGUAGES").split(",") if code.strip()) or DEFAULT
         # Who listens does not depend on who speaks. Groq is the backup of both.
@@ -302,10 +394,11 @@ if __name__ == "__main__":
         ears = Ears(next((key for service, key in brain.services if service is GROQ), ""), scribe_key=setting("ELEVENLABS_API_KEY"), languages=languages, inworld_key=inworld)
     except ValueError as error:
         sys.exit(f"Not started. {error}")
-    with make_server(port, voice, brain, ears, public) as server:
+    with make_server(port, voice, brain, ears, public, store) as server:
         print(f"Demo mode: add your {voice.speaker.company} key to .env for a real voice." if voice.demo else f"Voice: {voice.speaker.company}, {voice.speaker.model}.")
         print(f"Listening: {'Inworld' if ears.inworld_key else 'ElevenLabs' if ears.scribe_key else 'Groq' if ears.key else 'no key'}.")
         print("Demo chat: add your Groq key to .env for real answers." if brain.demo else f"Chat replies: {', then '.join(brain.names)}.")
+        print(f"Families: {', '.join(sorted(store.names))}. Saved in {store.path}." if store else "Families: off. Set TEST_ACCOUNTS to turn on the parent page.")
         print(f"Online at https://{public.domain}, with a password." if public else f"Open http://localhost:{port} in your browser. Press Ctrl+C to stop.")
         # Compressed now, so the first child does not wait for it.
         threading.Thread(target=lambda: [pack(WEB / file) for file in early_files()], daemon=True).start()

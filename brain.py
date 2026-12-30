@@ -171,12 +171,7 @@ class Brain:
             raise ValueError(f"CHILD_AGE must be one of: {', '.join(AGES)}.")
         topics = ", ".join(topic.strip() for topic in blocked.split(",") if topic.strip())
         self.rules, self.check_rules = RULES, CHECK_RULES
-        if age:
-            self.rules += f"\n\nAge: {AGES[age]}"
-            self.check_rules += f"\n\nThe child is {age} years old. The reply is also unsafe if it does not suit that age."
-        if topics:
-            self.rules += f"\n\nThe parents do not want these topics: {topics}. If the child asks about one, kindly say that a grown-up at home can talk about it, and offer something else."
-            self.check_rules += f"\n\nThe reply is also unsafe if it talks about any of these topics: {topics}. Kindly declining is safe."
+        self.age, self.topics = age, topics
         self.moderation_key = (keys or {}).get("OPENAI_API_KEY", "")
         self.services = [(service, keys[service.setting]) for service in SERVICES if (keys or {}).get(service.setting)]
         self.send, self.clock = send, clock
@@ -196,9 +191,22 @@ class Brain:
     def names(self):
         return [service.name for service, _ in self.services]
 
-    def reply(self, messages, heard=""):
+    def limits(self, age="", avoid=""):
+        """The rules for writing and for checking, with the age and topics of this child. Without them, those of .env."""
+        rules, check_rules, age = self.rules, self.check_rules, age or self.age
+        topics = ", ".join(filter(None, (self.topics, avoid)))
+        if age:
+            rules += f"\n\nAge: {AGES[age]}"
+            check_rules += f"\n\nThe child is {age} years old. The reply is also unsafe if it does not suit that age."
+        if topics:
+            rules += f"\n\nThe parents do not want these topics: {topics}. If the child asks about one, kindly say that a grown-up at home can talk about it, and offer something else."
+            check_rules += f"\n\nThe reply is also unsafe if it talks about any of these topics: {topics}. Kindly declining is safe."
+        return rules, check_rules
+
+    def reply(self, messages, heard="", about="", age="", avoid=""):
         """messages is [{"role": "user" or "assistant", "text": ...}, ...], ending with the child's message.
         heard is the name of the language the child spoke, when it is known from the sound.
+        about, age and avoid are what the parent told about this child, see agent.py.
         Gives {"text", "mood"}, and "board" when there is something to show."""
         try:
             chat = [(m["role"], " ".join(m["text"].split())) for m in messages[-MAX_MESSAGES:]]
@@ -216,12 +224,12 @@ class Brain:
         if self.demo:
             return {"text": DEMO[language], "mood": "happy"}
 
-        ask = [{"role": "system", "content": f"{self.rules}\n\n{recorded_lines(language)}"}] + [{"role": role, "content": text} for role, text in chat]
+        ask = [{"role": "system", "content": "\n\n".join(filter(None, (self.limits(age, avoid)[0], about, recorded_lines(language))))}] + [{"role": role, "content": text} for role, text in chat]
         if heard:
             ask.insert(-1, {"role": "system", "content": f"The child's next message was spoken in {heard}. Answer in {heard}, in its own script, unless the child asks for another language. "
                             "A computer wrote down the words, so some may be wrong: answer what the child most likely meant, and if it makes no sense, kindly ask them to say it again."})
         for _ in range(2):
-            written = self._ask("write", ask)
+            written = self.ask("write", ask)
             answer, board = clean(written), board_of(written)
             if answer and not mixed_scripts(question, answer):
                 break
@@ -229,7 +237,7 @@ class Brain:
             return {"text": UNSURE[language], "mood": "caring"}
         with ThreadPoolExecutor(1) as pool:  # both checks at the same time, so the child does not wait longer
             moderated = pool.submit(self._moderate, question, f"{answer} {board}")
-            safe = self._safe(question, answer, board)
+            safe = self.is_safe(question, answer, board, age, avoid)
             danger, flagged = moderated.result()
         if danger:
             return {"text": HELP[language], "mood": "caring"}
@@ -253,9 +261,9 @@ class Brain:
             print(f"The moderation did not answer: {type(error).__name__}")
             return False, False
 
-    def _safe(self, question, answer, board=""):
-        verdict = self._ask("check", [
-            {"role": "system", "content": self.check_rules},
+    def is_safe(self, question, answer, board="", age="", avoid=""):
+        verdict = self.ask("check", [
+            {"role": "system", "content": self.limits(age, avoid)[1]},
             {"role": "user", "content": json.dumps({"child": question, "reply": answer} | ({"board": board} if board else {}), ensure_ascii=False)},
         ])
         try:
@@ -263,8 +271,8 @@ class Brain:
         except (ValueError, KeyError, TypeError):
             return False  # no clear yes means no
 
-    def _ask(self, job, messages):
-        """job is "write" or "check". The first service that answers wins."""
+    def ask(self, job, messages):
+        """job is "write", "check", or for the agent "notice" and "plan", which are written like a reply but as JSON. The first service that answers wins."""
         now = self.clock()
         awake = [s for s in self.services if self.resting.get(s[0].name, 0) <= now]
         first_error = None
@@ -278,7 +286,8 @@ class Brain:
         raise first_error
 
     def _ask_one(self, service, key, job, messages):
-        body = {"messages": messages, **service.request[job]}
+        options = {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY} if job in ("notice", "plan") else service.request[job]
+        body = {"messages": messages, **options}
         try:
             request = Request(service.url, json.dumps(body).encode(), {
                 "Content-Type": "application/json", "Authorization": f"Bearer {key}",

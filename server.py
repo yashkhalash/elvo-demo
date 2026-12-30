@@ -10,7 +10,6 @@ import sys
 import threading
 import time
 from functools import partial
-from http.cookies import CookieError, SimpleCookie
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -178,11 +177,12 @@ class Handler(SimpleHTTPRequestHandler):
     # ---- families
 
     def token(self, kind):
-        try:
-            found = SimpleCookie(self.headers.get("Cookie", "")).get(f"elvo_{kind}")
-        except CookieError:
-            return ""
-        return found.value if found else ""
+        """Read by hand: other apps on localhost share their cookies with this one, and Python's own reader gives up at the first unusual one."""
+        for part in "; ".join(self.headers.get_all("Cookie") or []).split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == f"elvo_{kind}":
+                return value
+        return ""
 
     def family(self, kind="child"):
         return self.store.who(self.token(kind), kind) if self.store else None

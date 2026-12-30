@@ -222,7 +222,8 @@ class FamilyTest(unittest.TestCase):
         self.cookies = {}
 
         def ask(path, data=None, host="localhost"):
-            headers = {"Host": host, "Content-Type": "application/json", "Cookie": "; ".join(f"{k}={v}" for k, v in self.cookies.items())}
+            others = 'prefs={"a": 1, "b": [2]}; user[id]=5; flag; '  # from other apps on localhost
+            headers = {"Host": host, "Content-Type": "application/json", "Cookie": others + "; ".join(f"{k}={v}" for k, v in self.cookies.items())}
             try:
                 reply = urlopen(Request(f"http://127.0.0.1:{server.server_port}{path}", None if data is None else json.dumps(data).encode(), headers))
             except HTTPError as error:

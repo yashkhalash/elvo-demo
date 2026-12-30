@@ -23,7 +23,7 @@ How one turn works:
 There are two ways to sign in, on the same page:
 
 - **Parent:** the account name and password. On your own computer: `demo` and `elvo-demo`. This opens the parent page, where the parent first creates a PIN of 4 digits for the child.
-- **Child:** the account name as the family name, and that PIN. This opens only Elvo. The server gives a child nothing from the parent page.
+- **Child:** only that PIN. This opens only Elvo. The device knows the family once a parent has signed in there, or once the child link from the parent page was opened there. With a single account on the server, neither is needed. The server gives a child nothing from the parent page.
 
 One browser has one of them at a time: when the child signs in, the parent page closes there. To see both side by side, use a private window or a second browser for one of them. A new PIN signs the child out everywhere.
 

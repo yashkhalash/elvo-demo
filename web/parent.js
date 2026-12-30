@@ -2,7 +2,7 @@
 (async () => {
   const $ = id => document.getElementById(id);
   const TEXT = {
-    en: { toElvo: 'Open Elvo for my child', out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'On the sign-in page, choose Child and enter:', family: 'Family name', pinHidden: 'The 4 digits you chose', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', savePin: 'Save PIN', hello: name => `${name}'s day`,
+    en: { toElvo: 'Open Elvo for my child', out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'On this device, your child chooses Child and types only the PIN. For another device, open the child link there once.', copyLink: 'Copy child link', copied: 'Copied. Open it on the device of your child.', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', savePin: 'Save PIN', hello: name => `${name}'s day`,
       seen: 'I am taking care of it', thinking: 'Elvo is making a plan', noPlan: 'No plan yet', noPlanText: 'When your child talks with Elvo about the day, a plan appears here for you to approve.',
       why: 'Why Elvo suggests this', yes: 'Approve', no: 'Decline', proposed: 'Waiting for your answer', approved: 'You approved it', declined: 'You declined it', tomorrow: 'for tomorrow', done: (a, b) => `${a} of ${b} steps finished`,
       story: 'What Elvo did', storyNone: 'Nothing yet. Start a call and tell Elvo how you feel.', noticed: 'Noticed the mood', planned: 'Made a plan and asked you', saidYes: 'You approved the plan', saidNo: 'You declined the plan', alerted: 'Alerted you',
@@ -13,7 +13,7 @@
       alert: [name => `${name} may need you now`, 'Elvo noticed signs of serious distress and told your child to go to a trusted grown-up. Stay calm, sit together and listen. If anyone is in danger, call the emergency number.'],
       calm: [name => `${name} seems upset`, 'A calm moment without questions would help. Your child may also want to talk to another trusted grown-up, such as a teacher.'],
       moods: { happy: 'Happy', excited: 'Excited', calm: 'Calm', tired: 'Tired', worried: 'Worried', sad: 'Sad', angry: 'Angry' } },
-    fr: { toElvo: 'Ouvrir Elvo pour mon enfant', out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: 'Sur la page de connexion, choisir Enfant et entrer :', family: 'Nom de la famille', pinHidden: 'Les 4 chiffres choisis', makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', savePin: 'Enregistrer', hello: name => `La journée de ${name}`,
+    fr: { toElvo: 'Ouvrir Elvo pour mon enfant', out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: "Sur cet appareil, votre enfant choisit Enfant et tape seulement le code. Pour un autre appareil, ouvrez-y une fois le lien enfant.", copyLink: 'Copier le lien enfant', copied: "Copié. Ouvrez-le sur l'appareil de votre enfant.", makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', savePin: 'Enregistrer', hello: name => `La journée de ${name}`,
       seen: "Je m'en occupe", thinking: 'Elvo prépare un plan', noPlan: 'Pas encore de plan', noPlanText: 'Quand votre enfant raconte sa journée à Elvo, un plan apparaît ici pour votre accord.',
       why: 'Pourquoi Elvo propose cela', yes: 'Accepter', no: 'Refuser', proposed: 'En attente de votre réponse', approved: 'Vous avez accepté', declined: 'Vous avez refusé', tomorrow: 'pour demain', done: (a, b) => `${a} étape(s) sur ${b} terminée(s)`,
       story: "Ce qu'Elvo a fait", storyNone: "Rien pour l'instant. Commencez un appel et dites à Elvo comment vous vous sentez.", noticed: "A remarqué l'humeur", planned: 'A préparé un plan et vous a demandé', saidYes: 'Vous avez accepté le plan', saidNo: 'Vous avez refusé le plan', alerted: 'Vous a alerté',
@@ -99,7 +99,7 @@
       return li;
     }));
 
-    $('key').classList.toggle('new', !data.has_pin); $('key-facts').hidden = !data.has_pin; $('key-account').textContent = data.account;
+    $('key').classList.toggle('new', !data.has_pin); $('key-link').hidden = !data.has_pin;
     $('key-title').textContent = data.has_pin ? t.key : t.newKey; $('key-text').textContent = data.has_pin ? t.keyText : t.newKeyText; $('key-set').textContent = data.has_pin ? t.changePin : t.makePin;
     $('key-set').classList.toggle('violet', !data.has_pin);
 
@@ -175,6 +175,10 @@
   // ---- the child's PIN
   function askPin() { $('pin').value = ''; $('pin-problem').textContent = ''; $('pin-dialog').showModal(); }
   $('key-set').onclick = askPin; $('pin-close').onclick = () => $('pin-dialog').close();
+  $('key-link').onclick = async () => { // it holds the name of the family, never the PIN
+    const link = new URL(`login.html#child=${data.account}`, location.href).href;
+    try { await navigator.clipboard.writeText(link); $('key-copied').textContent = t.copied; } catch { $('key-copied').textContent = link; }
+  };
   $('pin').oninput = () => { $('pin').value = $('pin').value.replace(/\D/g, ''); };
   $('pin-form').onsubmit = async event => {
     event.preventDefault();
@@ -191,7 +195,7 @@
   $('out').onclick = () => leave('login.html#parent');
   $('to-elvo').onclick = () => { // the child gets this device, so the parent signs out first
     if (!data.has_pin) return askPin();
-    try { localStorage.setItem('family', data.account); } catch { /* the child types the name */ }
+    try { localStorage.setItem('family', data.account); } catch { /* the child link still works */ }
     leave('login.html#child');
   };
   $('tongue').onclick = () => { lang = lang === 'en' ? 'fr' : 'en'; try { localStorage.setItem('parent-language', lang); } catch { /* only for this visit */ } translate(); };

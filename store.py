@@ -223,11 +223,16 @@ class Store:
         return self._start(row["id"], "parent")
 
     def child_sign_in(self, name, pin):
-        """The child, with the PIN that the parent created."""
+        """The child, with only the PIN that the parent created. The device knows the name of the family, see login.html.
+        A PIN is never looked up in all families: two could have the same one, and guessing would be easy."""
         name = name.strip().lower()
+        if len(self.names) == 1:
+            name, = self.names
+        if not name:
+            raise Wrong("This device does not know your family yet. Ask your grown-up to sign in here once.", 409)
         row = self._find(name)
         if not row or not row["pin"] or not self._try(("pin", name), pin, row["pin"]):
-            raise Wrong("That family name or PIN is not right. Ask your grown-up for help.", 401)
+            raise Wrong("That PIN is not right. Ask your grown-up for help.", 401)
         return self._start(row["id"], "child")
 
     def set_pin(self, family, pin):

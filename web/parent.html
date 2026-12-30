@@ -111,8 +111,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 /* The child's PIN */
 .key{display:grid;gap:12px}
 .key.new{box-shadow:0 0 0 4px var(--sun),0 9px 0 4px var(--sun-deep)}
-.key dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;padding:14px 18px;border-radius:20px;background:#f5eefe}
-.key dt{color:var(--soft)}.key dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+#key-copied:empty{display:none}#key-copied{font-weight:700;font-size:15px}
 #pin-dialog form{text-align:center}
 #pin-dialog .mini{width:104px;margin:0 auto -6px}
 #pin{min-height:74px;font-size:36px;text-align:center;letter-spacing:.45em;padding-left:calc(14px + .45em)}
@@ -149,7 +148,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
       <section class="card"><h2 data-t="story"></h2><p class="muted" id="story-none" data-t="storyNone"></p><ol class="story" id="story" tabindex="0"></ol></section>
     </div>
     <div class="column">
-      <section class="card key" id="key"><h2 id="key-title"></h2><p id="key-text" class="muted"></p><dl id="key-facts"><dt data-t="family"></dt><dd id="key-account"></dd><dt>PIN</dt><dd data-t="pinHidden"></dd></dl><div><button class="toy" id="key-set"></button></div></section>
+      <section class="card key" id="key"><h2 id="key-title"></h2><p id="key-text" class="muted"></p><div class="buttons"><button class="toy" id="key-set"></button><button class="toy" id="key-link" data-t="copyLink"></button></div><p id="key-copied" role="status"></p></section>
       <section class="card"><h2 data-t="mood" style="margin-bottom:14px"></h2><div class="mood"><div class="big" id="mood-face"></div><div><b id="mood-name"></b><span id="mood-text" dir="auto"></span> <small id="mood-time"></small></div></div></section>
       <section class="card"><div class="head"><h2 data-t="week"></h2><button class="toy" id="edit" data-t="edit"></button></div><p class="muted" id="sample" data-t="sample" style="margin-bottom:12px"></p><ul class="facts" id="facts"></ul></section>
       <section class="card"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>

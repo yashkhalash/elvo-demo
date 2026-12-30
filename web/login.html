@@ -11,23 +11,22 @@
 <style>
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{position:relative;isolation:isolate;margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:var(--peach) url(background.jpg) 50% 42%/cover fixed;color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-main{position:relative;width:min(420px,100%);margin-top:140px}
-.peek{position:absolute;left:50%;top:-164px;width:210px;transform:translateX(-50%);animation:peek .9s cubic-bezier(.3,1.5,.5,1) backwards}
+body{position:relative;isolation:isolate;margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px;background:var(--peach) url(background.jpg) 50% 42%/cover fixed;color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{position:relative;width:min(420px,100%);margin-top:124px}
+.peek{position:absolute;left:50%;top:-146px;width:188px;transform:translateX(-50%);animation:peek .9s cubic-bezier(.3,1.5,.5,1) backwards}
 @keyframes peek{from{transform:translate(-50%,60%)}}
 .elvo{animation:breathe 3.6s ease-in-out infinite;transform-origin:50% 100%}
 @keyframes breathe{50%{transform:scale(1.03,.98)}}
 .eyes{transform:translate(var(--look,0px),var(--down,0px));transition:transform .2s}
 .hands{transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
 .shy .hands{transform:translateY(-104px)}
-.card{position:relative;display:grid;gap:18px;padding:30px 28px 26px;border-radius:36px;background:var(--paper);box-shadow:0 10px 0 #d8c3f7,0 28px 60px #6a4bc440}
-form{display:grid;gap:16px}
+.card{position:relative;display:grid;gap:14px;padding:24px 28px 20px;border-radius:36px;background:var(--paper);box-shadow:0 10px 0 #d8c3f7,0 28px 60px #6a4bc440}
+form{display:grid;gap:14px}
 .who{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .who .toy{padding:0 10px}.who [aria-pressed=true]{--edge-colour:var(--sun-deep);background:var(--sun)}
 .secret{text-align:center}
-#pin{min-height:64px;font-size:34px;text-align:center;letter-spacing:.5em;padding-left:calc(18px + .5em)}
-.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.pad .toy{min-height:58px;padding:0;font-size:25px}
-.link{min-height:44px;padding:0 6px;border:0;background:none;color:var(--violet);font:600 16px Fredoka,Nunito,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#pin{min-height:56px;font-size:30px;text-align:center;letter-spacing:.5em;padding-left:calc(18px + .5em)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.pad .toy{min-height:52px;padding:0;font-size:25px}
 h1{margin:0;font:600 32px/1.1 Fredoka,Nunito,sans-serif;text-align:center;text-wrap:balance}
 p{margin:0;text-align:center}
 label{display:grid;gap:6px;font:600 17px/1.2 Fredoka,Nunito,sans-serif}
@@ -35,7 +34,8 @@ input{width:100%;min-height:54px;padding:0 18px;border:3px solid var(--lilac);bo
 input:focus{outline:0;border-color:var(--violet)}
 :focus-visible{outline:3px solid var(--violet);outline-offset:2px}
 #problem:empty{display:none}
-#problem{color:#a3261b;font-weight:700}
+@media(max-height:740px){main{margin-top:78px}.peek{top:-94px;width:120px}h1{font-size:26px!important}.pad .toy{min-height:46px}}
+#problem{padding:9px 14px;border-radius:16px;background:#ffe9e5;line-height:1.35;color:#a3261b;font-weight:700}
 .no-way{animation:shake .45s}@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
 small{color:var(--soft);font-size:14px;line-height:1.4;text-align:center}
 </style>
@@ -50,18 +50,16 @@ small{color:var(--soft);font-size:14px;line-height:1.4;text-align:center}
       <button type="button" class="toy" id="is-parent" aria-pressed="true"><span aria-hidden="true">🧑</span> <span data-en="Parent" data-fr="Parent">Parent</span></button>
       <button type="button" class="toy" id="is-child" aria-pressed="false"><span aria-hidden="true">🧒</span> <span data-en="Child" data-fr="Enfant">Child</span></button>
     </div>
+    <p id="problem" role="alert"></p>
     <form id="parent">
       <label><span data-en="Account name" data-fr="Nom du compte">Account name</span><input id="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
       <label><span data-en="Password" data-fr="Mot de passe">Password</span><input id="password" type="password" autocomplete="current-password" maxlength="100" required></label>
       <button class="toy violet go" data-en="Open the parent page" data-fr="Ouvrir la page parent">Open the parent page</button>
     </form>
     <form id="child" hidden>
-      <label id="family-box"><span data-en="Family name" data-fr="Nom de la famille">Family name</span><input id="family" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
-      <p id="known" hidden><span data-en="Family" data-fr="Famille">Family</span> <b id="known-name"></b> <button type="button" class="link" id="other" data-en="Change" data-fr="Changer">Change</button></p>
       <label class="secret"><span data-en="Your secret PIN" data-fr="Ton code secret">Your secret PIN</span><input id="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
       <div class="pad" id="pad"></div>
     </form>
-    <p id="problem" role="alert"></p>
     <small data-en="Test version, for adults only for now. Elvo is an AI and can make mistakes." data-fr="Version de test, réservée aux adultes pour l'instant. Elvo est une IA et peut se tromper.">Test version, for adults only for now. Elvo is an AI and can make mistakes.</small>
   </div>
 </main>
@@ -72,20 +70,20 @@ if (french) { document.documentElement.lang = 'fr'; for (const e of document.que
 $('peek').innerHTML = elvoFace();
 // Elvo's eyes follow the typing, and it covers them for the password and the PIN.
 const look = event => { $('peek').style.setProperty('--look', `${Math.min(24, event.target.value.length * 2) - 12}px`); $('peek').style.setProperty('--down', '9px'); };
-for (const id of ['name', 'family']) { $(id).oninput = $(id).onfocus = look; $(id).onblur = () => { $('peek').style.setProperty('--look', '0px'); $('peek').style.setProperty('--down', '0px'); }; }
+$('name').oninput = $('name').onfocus = look; $('name').onblur = () => { $('peek').style.setProperty('--look', '0px'); $('peek').style.setProperty('--down', '0px'); };
 for (const id of ['password', 'pin']) { $(id).onfocus = () => $('peek').classList.add('shy'); $(id).onblur = () => $('peek').classList.remove('shy'); }
-const memory = { get: () => { try { return localStorage.getItem('family') || ''; } catch { return ''; } }, set: name => { try { localStorage.setItem('family', name); } catch { /* typed again next time */ } } };
+// The family of this device, so the child types only the PIN. A parent who signs in here sets it, and so does the child link of the parent page.
+const memory = { get: () => { try { return localStorage.getItem('family') || memory.now || ''; } catch { return memory.now || ''; } }, set: name => { memory.now = name; try { localStorage.setItem('family', name); } catch { /* only for this visit */ } } };
 
 function choose(role) {
-  const child = role === 'child', known = memory.get();
+  const child = role === 'child';
   $('parent').hidden = child; $('child').hidden = !child; $('problem').textContent = '';
   $('is-parent').setAttribute('aria-pressed', String(!child)); $('is-child').setAttribute('aria-pressed', String(child));
-  $('family').value = known; $('known-name').textContent = known; $('known').hidden = !known; $('family-box').hidden = Boolean(known); $('pin').value = '';
+  $('pin').value = '';
   history.replaceState(null, '', `#${role}`);
-  $(child ? known ? 'pin' : 'family' : 'name').focus();
+  $(child ? 'pin' : 'name').focus();
 }
 $('is-parent').onclick = () => choose('parent'); $('is-child').onclick = () => choose('child');
-$('other').onclick = () => { memory.set(''); choose('child'); };
 
 let busy = false;
 async function enter(path, body, next) {
@@ -94,9 +92,9 @@ async function enter(path, body, next) {
   for (const b of document.querySelectorAll('.go,.pad button')) b.disabled = true;
   try {
     const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (reply.ok) { document.activeElement.blur(); party(innerWidth / 2, innerHeight * 0.35, 40); setTimeout(() => location.replace(next), 700); return; }
-    const wrong = path.includes('child') ? "Ce nom ou ce code n'est pas correct. Demande à ton adulte." : "Ce nom ou ce mot de passe n'est pas correct.";
-    $('problem').textContent = french && reply.status === 401 ? wrong : (await reply.json()).error;
+    if (reply.ok) { if (body.password) memory.set(body.name.trim().toLowerCase()); document.activeElement.blur(); party(innerWidth / 2, innerHeight * 0.35, 40); setTimeout(() => location.replace(next), 700); return; }
+    const inFrench = { 401: path.includes('child') ? "Ce code n'est pas correct. Demande à ton adulte." : "Ce nom ou ce mot de passe n'est pas correct.", 409: 'Cet appareil ne connaît pas encore ta famille. Demande à ton adulte de se connecter ici une fois.' };
+    $('problem').textContent = french && inFrench[reply.status] || (await reply.json()).error;
   } catch { $('problem').textContent = french ? 'Pas de connexion. Réessaie.' : 'No connection. Please try again.'; }
   busy = false; $('pin').value = '';
   for (const b of document.querySelectorAll('.go,.pad button')) b.disabled = false;
@@ -104,8 +102,7 @@ async function enter(path, body, next) {
 }
 $('parent').onsubmit = event => { event.preventDefault(); enter('api/login', { name: $('name').value, password: $('password').value }, 'parent.html'); };
 function childEnters() {
-  if (!$('family').value.trim()) { $('pin').value = ''; $('family').focus(); $('problem').textContent = french ? "Écris d'abord le nom de la famille." : 'Write the family name first.'; return; }
-  enter('api/child/login', { name: $('family').value, pin: $('pin').value }, './').then(() => { if (busy) memory.set($('family').value.trim().toLowerCase()); });
+  enter('api/child/login', { name: memory.get(), pin: $('pin').value }, './');
 }
 $('child').onsubmit = event => { event.preventDefault(); if ($('pin').value.length === 4) childEnters(); };
 $('pin').oninput = () => { $('pin').value = $('pin').value.replace(/\D/g, ''); if ($('pin').value.length === 4) childEnters(); }; // the fourth digit opens the door
@@ -118,7 +115,9 @@ for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'])
   $('pad').append(b);
 }
 fetch('api/me').then(r => r.json()).then(me => { if (!me.accounts || me.role) location.replace(me.role === 'parent' ? 'parent.html' : './'); }).catch(() => {}); // signed in already
-choose(location.hash === '#child' ? 'child' : 'parent');
+const [role, family] = location.hash.slice(1).split('='); // #child=name is the child link
+if (/^[a-z0-9_-]{2,30}$/.test(family || '')) memory.set(family);
+choose(role === 'child' ? 'child' : 'parent');
 </script>
 </body>
 </html>

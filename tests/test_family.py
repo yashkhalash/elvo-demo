@@ -112,6 +112,10 @@ class FamilyTest(unittest.TestCase):
         changed.sign_out(token)
         self.assertIsNone(changed.who(token, "parent"))
         self.assertNotIn(b"another-word", self.path.read_bytes())
+        self.assertEqual(changed.who(changed.child_sign_in("", "1234"), "child"), self.demo)  # one family: the PIN is enough
+        with self.assertRaises(Wrong) as caught:
+            self.store.child_sign_in("", "1234")  # more families: the PIN alone does not tell which one
+        self.assertEqual(caught.exception.status, 409)
 
     def test_the_pin_of_the_child(self):
         store = self.open(("new", "secret-word", ""))

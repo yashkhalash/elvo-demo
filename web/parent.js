@@ -2,12 +2,12 @@
 (async () => {
   const $ = id => document.getElementById(id);
   const TEXT = {
-    en: { toElvo: 'Open Elvo for my child', out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'On this device, your child chooses Child and types only the PIN. For another device, open the child link there once.', copyLink: 'Copy child link', copied: 'Copied. Open it on the device of your child.', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', savePin: 'Save PIN', hello: name => `${name}'s day`,
+    en: { out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'On this device, your child chooses Child and types only the PIN. For another device, open the child link there once.', copyLink: 'Copy child link', copied: 'Copied. Open it on the device of your child.', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', savePin: 'Save PIN', hello: name => `${name}'s day`,
       seen: 'I am taking care of it', thinking: 'Elvo is making a plan', noPlan: 'No plan yet', noPlanText: 'When your child talks with Elvo about the day, a plan appears here for you to approve.',
       why: 'Why Elvo suggests this', yes: 'Approve', no: 'Decline', proposed: 'Waiting for your answer', approved: 'You approved it', declined: 'You declined it', tomorrow: 'for tomorrow', done: (a, b) => `${a} of ${b} steps finished`,
       story: 'What Elvo did', storyNone: 'Nothing yet. Start a call and tell Elvo how you feel.', noticed: 'Noticed the mood', planned: 'Made a plan and asked you', saidYes: 'You approved the plan', saidNo: 'You declined the plan', alerted: 'Alerted you',
       mood: 'How your child feels', noMood: 'Not known yet', noMoodText: 'Elvo writes the mood here after a talk.', edit: 'Edit', sample: 'This is a sample child. Press "Edit details" to write about your own.', nothing: 'Nothing yet',
-      forParents: 'For parents', menu: 'Menu', todayTab: 'Today', settings: 'Settings', needsYou: 'Needs you', stepsWeek: 'Finished steps', lately: 'Feelings lately',
+      forParents: 'For parents', menu: 'Menu', todayTab: 'Today', settings: 'Settings', needsYou: 'Needs you', stepsWeek: 'Finished steps', lately: 'Feelings lately', tileToday: 'Steps in the plan', tileWeek: 'Steps in 7 days', tileHomework: 'Homework to do', tileExam: 'Next exam', none: 'None',
       myChild: 'My child', editChild: 'Edit details', years: n => `${n} years old`, empty: 'Not filled in yet',
       progress: 'Progress', finishedSteps: 'Finished steps', leftSteps: 'Still to do', progressNone: 'A bar appears here for each day with a plan that you approved.', week7: (a, b) => `${a} of ${b} steps finished in the last 7 days`, onDay: (date, a, b) => b ? `${date}: ${a} of ${b} steps finished` : `${date}: no plan`,
       again: 'Start the demo again', againText: 'Deletes the moods, plans and alerts, and brings the sample family back.', againDo: 'Start again', sure: 'Start again?', sureText: 'The moods, plans, alerts and your changes to the family will be deleted.', cancel: 'Cancel', save: 'Save',
@@ -16,12 +16,12 @@
       alert: [name => `${name} may need you now`, 'Elvo noticed signs of serious distress and told your child to go to a trusted grown-up. Stay calm, sit together and listen. If anyone is in danger, call the emergency number.'],
       calm: [name => `${name} seems upset`, 'A calm moment without questions would help. Your child may also want to talk to another trusted grown-up, such as a teacher.'],
       moods: { happy: 'Happy', excited: 'Excited', calm: 'Calm', tired: 'Tired', worried: 'Worried', sad: 'Sad', angry: 'Angry' } },
-    fr: { toElvo: 'Ouvrir Elvo pour mon enfant', out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: "Sur cet appareil, votre enfant choisit Enfant et tape seulement le code. Pour un autre appareil, ouvrez-y une fois le lien enfant.", copyLink: 'Copier le lien enfant', copied: "Copié. Ouvrez-le sur l'appareil de votre enfant.", makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', savePin: 'Enregistrer', hello: name => `La journée de ${name}`,
+    fr: { out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: "Sur cet appareil, votre enfant choisit Enfant et tape seulement le code. Pour un autre appareil, ouvrez-y une fois le lien enfant.", copyLink: 'Copier le lien enfant', copied: "Copié. Ouvrez-le sur l'appareil de votre enfant.", makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', savePin: 'Enregistrer', hello: name => `La journée de ${name}`,
       seen: "Je m'en occupe", thinking: 'Elvo prépare un plan', noPlan: 'Pas encore de plan', noPlanText: 'Quand votre enfant raconte sa journée à Elvo, un plan apparaît ici pour votre accord.',
       why: 'Pourquoi Elvo propose cela', yes: 'Accepter', no: 'Refuser', proposed: 'En attente de votre réponse', approved: 'Vous avez accepté', declined: 'Vous avez refusé', tomorrow: 'pour demain', done: (a, b) => `${a} étape(s) sur ${b} terminée(s)`,
       story: "Ce qu'Elvo a fait", storyNone: "Rien pour l'instant. Commencez un appel et dites à Elvo comment vous vous sentez.", noticed: "A remarqué l'humeur", planned: 'A préparé un plan et vous a demandé', saidYes: 'Vous avez accepté le plan', saidNo: 'Vous avez refusé le plan', alerted: 'Vous a alerté',
       mood: 'Comment va votre enfant', noMood: 'Pas encore connu', noMoodText: "Elvo note l'humeur ici après une discussion.", edit: 'Modifier', sample: "Voici un enfant d'exemple. Touchez « Modifier les détails » pour décrire le vôtre.", nothing: "Rien pour l'instant",
-      forParents: 'Pour les parents', menu: 'Menu', todayTab: "Aujourd'hui", settings: 'Réglages', needsYou: 'À voir', stepsWeek: 'Étapes terminées', lately: 'Humeurs récentes',
+      forParents: 'Pour les parents', menu: 'Menu', todayTab: "Aujourd'hui", settings: 'Réglages', needsYou: 'À voir', stepsWeek: 'Étapes terminées', lately: 'Humeurs récentes', tileToday: 'Étapes du plan', tileWeek: 'Étapes en 7 jours', tileHomework: 'Devoirs à faire', tileExam: 'Prochain contrôle', none: 'Aucun',
       myChild: 'Mon enfant', editChild: 'Modifier les détails', years: n => `${n} ans`, empty: 'Pas encore rempli',
       progress: 'Progrès', finishedSteps: 'Étapes terminées', leftSteps: 'Encore à faire', progressNone: 'Une barre apparaît ici pour chaque jour avec un plan que vous avez accepté.', week7: (a, b) => `${a} étape(s) sur ${b} terminée(s) ces 7 derniers jours`, onDay: (date, a, b) => b ? `${date} : ${a} étape(s) sur ${b} terminée(s)` : `${date} : pas de plan`,
       again: 'Recommencer la démo', againText: "Efface les humeurs, les plans et les alertes, et remet la famille d'exemple.", againDo: 'Recommencer', sure: 'Recommencer ?', sureText: 'Les humeurs, les plans, les alertes et vos changements seront effacés.', cancel: 'Annuler', save: 'Enregistrer',
@@ -32,10 +32,10 @@
       moods: { happy: 'Joie', excited: 'Énergie', calm: 'Calme', tired: 'Fatigue', worried: 'Souci', sad: 'Tristesse', angry: 'Colère' } },
   };
   const TONGUES = { en: ['Hello!', 'English', '#ebebfc'], fr: ['Bonjour !', 'Français', '#fbe4ee'], ar: ['مرحبًا!', 'العربية', '#fff3d6'] }; // each language in its own words
-  let lang; try { lang = localStorage.getItem('parent-language'); } catch { /* not allowed */ }
-  if (!TEXT[lang]) lang = navigator.language.startsWith('fr') ? 'fr' : 'en';
+  const lang = navigator.language.startsWith('fr') ? 'fr' : 'en'; // the language of the browser
   const VIEWS = { today: 'todayTab', child: 'myChild', progress: 'progress', settings: 'settings' }, LISTS = ['homework', 'sports', 'exams'];
-  let view = 'today', t = TEXT[lang], data = null, drawn = '', timer = null, known = null, asked = false;
+  const t = TEXT[lang];
+  let view = 'today', data = null, drawn = '', timer = null, known = null, asked = false;
 
   async function send(path, body = {}) {
     const reply = await fetch(`api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error(t.offline); });
@@ -48,13 +48,11 @@
   const make = (tag, text, name = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
   function translate() {
-    t = TEXT[lang]; document.documentElement.lang = lang;
+    document.documentElement.lang = lang;
     for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
     for (const e of document.querySelectorAll('[data-label]')) e.setAttribute('aria-label', t[e.dataset.label]);
     for (const e of document.querySelectorAll('[data-hint]')) e.placeholder = t[e.dataset.hint];
     for (const list of LISTS) $(`edit-${list}`).setAttribute('aria-label', `${t.edit}: ${t[list]}`);
-    $('tongue').textContent = lang === 'en' ? 'Français' : 'English';
-    drawn = ''; if (data) draw();
   }
 
   function ping() { // two soft notes. Browsers allow sound only after a click on the page
@@ -78,6 +76,7 @@
     }
     title();
   }
+  function open(part) { history.replaceState(null, '', `#${part}`); show(part); scrollTo(0, 0); }
   function title() { if (data) $('hello').textContent = view === 'today' ? t.hello(data.profile.name) : t[VIEWS[view]]; }
 
   // One bar for each of the last 7 days. Pointing at a bar, or tapping it, tells its numbers in words.
@@ -126,6 +125,10 @@
       return box;
     }));
     drawProgress(data.progress || []);
+    const count = rows => rows.some(row => row.total) ? ['done', 'total'].map(name => rows.reduce((all, row) => all + row[name], 0)).join(' / ') : t.none;
+    $('count-today').textContent = plan?.steps.length && plan.status !== 'declined' ? `${plan.steps.filter(step => step.done).length} / ${plan.steps.length}` : t.none; $('count-week').textContent = count(data.progress || []);
+    $('count-homework').textContent = profile.homework.filter(h => h.due >= data.today).length || t.none;
+    const exam = profile.exams.map(e => e.date).filter(date => date >= data.today).sort()[0]; $('count-exam').textContent = exam ? day(exam) : t.none;
 
     const [mood] = moods;
     $('mood-face').innerHTML = moodFace(mood?.mood || 'calm'); $('mood-face').style.opacity = mood ? 1 : 0.35;
@@ -248,20 +251,14 @@
   };
 
   // ---- buttons
-  for (const part of Object.keys(VIEWS)) $(`go-${part}`).onclick = () => { history.replaceState(null, '', `#${part}`); show(part); scrollTo(0, 0); };
+  for (const part of Object.keys(VIEWS)) $(`go-${part}`).onclick = () => open(part);
+  for (const [tile, part] of [['today', 'progress'], ['week', 'progress'], ['homework', 'child'], ['exam', 'child']]) $(`tile-${tile}`).onclick = () => open(part);
   $('yes').onclick = async () => { const { left, top, width } = $('yes').getBoundingClientRect(); if (await act('parent/decide', { plan: data.plan.id, approve: true }, $('yes'))) party(left + width / 2, top); };
   $('no').onclick = () => act('parent/decide', { plan: data.plan.id, approve: false }, $('no'));
   $('alert-seen').onclick = () => act('parent/seen', { alert: data.alerts.find(a => !a.seen).id }, $('alert-seen'));
   $('reset').onclick = () => $('sure').showModal(); $('sure-no').onclick = () => $('sure').close();
   $('sure-yes').onclick = () => { $('sure').close(); act('parent/reset', {}, $('reset')); };
-  const leave = async page => { await send('logout').catch(() => {}); location.replace(page); };
-  $('out').onclick = () => leave('login.html#parent');
-  $('to-elvo').onclick = () => { // the child gets this device, so the parent signs out first
-    if (!data.has_pin) return askPin();
-    try { localStorage.setItem('family', data.account); } catch { /* the child link still works */ }
-    leave('login.html#child');
-  };
-  $('tongue').onclick = () => { lang = lang === 'en' ? 'fr' : 'en'; try { localStorage.setItem('parent-language', lang); } catch { /* only for this visit */ } translate(); };
+  $('out').onclick = async () => { await send('logout').catch(() => {}); location.replace('login.html#parent'); };
   for (const e of document.querySelectorAll('[data-elvo]')) e.innerHTML = elvoFace();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && data) load(); });
 

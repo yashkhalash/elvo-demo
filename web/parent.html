@@ -11,54 +11,65 @@
 <style>
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{position:relative;isolation:isolate;margin:0;min-height:100dvh;background:var(--peach) url(background.jpg) 50% 42%/cover fixed;color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+body{position:relative;isolation:isolate;margin:0;min-height:100dvh;background:linear-gradient(160deg,#f6effd,#fdf2ee) fixed;color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{margin:0;font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.15;text-wrap:balance}
 h1{font-size:clamp(26px,4vw,38px)}h2{font-size:23px}h3{font-size:18px}
 p{margin:0;overflow-wrap:anywhere}
 :focus-visible{outline:3px solid var(--violet);outline-offset:2px}
-/* The page: a menu at the side and the panels of one part beside it. On a phone the menu is a bar at the bottom. */
-.page{display:grid;grid-template-columns:248px minmax(0,1fr);gap:24px;max-width:1320px;min-height:100dvh;margin:auto;padding:calc(22px + env(safe-area-inset-top)) 22px 40px;align-items:start;align-content:start}
-.side{position:sticky;top:22px;display:flex;flex-direction:column;gap:18px;min-height:min(680px,calc(100dvh - 44px));padding:20px 16px;border-radius:36px;background:linear-gradient(#fffaf7f2,#f4eafdf2);box-shadow:0 7px 0 #dccbf4cc,0 20px 44px #7d52bd24}
+/* A dashboard: the menu stays at the left edge from top to bottom, and the panels fill the rest. On a phone the menu is a bar at the bottom. */
+.page{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100dvh;align-items:start}
+.side{position:sticky;top:0;display:flex;flex-direction:column;gap:26px;height:100dvh;padding:24px 16px;overflow-y:auto;background:linear-gradient(#fffaf7,#f3e9fd);box-shadow:1px 0 0 #e3d4f6,8px 0 30px #7d52bd14}
 .brand{display:flex;align-items:center;gap:12px;padding:0 6px}
-.brand .mini{flex:none;width:58px}.brand b{display:block;font:600 24px/1.1 Fredoka,Nunito,sans-serif}
+.brand .mini{flex:none;width:56px;height:56px;padding:7px 4px 0;border-radius:18px;background:linear-gradient(var(--glow),var(--blush));overflow:hidden}.brand b{display:block;font:600 24px/1.1 Fredoka,Nunito,sans-serif}
 .menu{display:grid;gap:6px}
-.menu button{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;border:0;border-radius:22px;background:none;color:var(--ink);font:600 17px/1.2 Fredoka,Nunito,sans-serif;text-align:start;cursor:pointer;transition:background .15s}
-.menu button:hover{background:#fff}
-.menu [aria-current]{background:linear-gradient(#e6d8f8,var(--body))!important;box-shadow:inset 0 2px 0 #ffffff99,0 3px 0 #c3a8e6}
-.menu svg{flex:none;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.menu button{position:relative;display:flex;align-items:center;gap:12px;min-height:50px;padding:0 16px;border:0;border-radius:16px;background:none;color:var(--ink);font:600 17px/1.2 Fredoka,Nunito,sans-serif;text-align:start;cursor:pointer;transition:background .15s}
+.menu button:hover{background:#ffffffb3}
+.menu [aria-current]{background:linear-gradient(#e6d8f8,var(--body))!important;box-shadow:inset 0 2px 0 #ffffff99,0 2px 0 #c3a8e6}
+.menu svg,.out svg{flex:none;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .menu .dot{width:12px;height:12px;margin-inline-start:auto;border-radius:50%;background:var(--coral-deep);box-shadow:0 0 0 3px #fffaf7}
-.actions{display:grid;gap:10px;margin-top:auto}
-.actions .toy{min-height:46px;padding:6px 14px;border-radius:22px;font-size:16px}
+.out{display:flex;align-items:center;gap:12px;min-height:50px;margin-top:auto;padding:0 16px;border:0;border-radius:16px;background:none;color:var(--soft);font:600 16px/1.2 Fredoka,Nunito,sans-serif;cursor:pointer}.out:hover{background:#fff;color:var(--ink)}
+main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22px 26px 34px}
+.problem:empty{display:none}
 /* The top panel is the place where Elvo lives. */
-.top{position:relative;display:grid;align-content:center;min-height:176px;margin-bottom:22px;padding:24px 250px 24px 34px;border-radius:40px;background:#fdece2 url(background.jpg) 50% 34%/cover;box-shadow:0 7px 0 #dccbf4cc,0 20px 44px #7d52bd24;overflow:hidden}
+.top{position:relative;display:grid;align-content:center;min-height:150px;padding:20px 250px 20px 32px;border-radius:26px;background:#fdece2 url(background.jpg) 50% 34%/cover;box-shadow:var(--panel);overflow:hidden}
 .top .muted{color:var(--ink);font-size:17px}
-.top img{position:absolute;right:34px;top:16px;width:196px;height:auto;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
+.top img{position:absolute;right:38px;top:12px;width:176px;height:auto;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:rotate(-1.200deg)}50%{transform:rotate(1.200deg)}}
-.view{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
+/* The numbers of the day. Each one opens its part. */
+.tiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.tile{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;align-items:center;min-height:92px;padding:16px 18px;border:0;border-radius:26px;background:#fffdfc;color:inherit;font:inherit;text-align:start;cursor:pointer;box-shadow:var(--panel);transition:transform .15s}
+.tile:hover{transform:translateY(-2px)}
+.tile i{grid-row:1/3;display:grid;place-items:center;width:52px;height:52px;border-radius:18px;background:var(--tint);font-style:normal;font-size:25px}
+.tile b{align-self:end;font:600 23px/1.15 Fredoka,Nunito,sans-serif;overflow-wrap:anywhere}.tile span{align-self:start;color:var(--soft);font-size:15px;line-height:1.3}
+.view{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:stretch}
 .view.three{grid-template-columns:repeat(3,minmax(0,1fr))}.view .wide{grid-column:1/-1}
-.column{display:grid;gap:22px}
-.card{padding:24px;border-radius:36px;background:linear-gradient(#fffaf7,#fbf6fe);box-shadow:0 7px 0 #dccbf4cc,0 20px 44px #7d52bd1f;animation:settle .5s cubic-bezier(.3,1.3,.5,1) backwards}
-@keyframes settle{from{opacity:0;transform:translateY(20px)}}
-@media(max-width:1100px){.view.three{grid-template-columns:minmax(0,1fr)}}
+.column{display:grid;grid-template-rows:auto 1fr;gap:20px}
+:root{--panel:0 0 0 1px #eadff8,0 10px 26px #7d52bd17}
+.card{padding:24px;border-radius:26px;background:#fffdfc;box-shadow:var(--panel);animation:settle .4s ease-out backwards}
+@keyframes settle{from{opacity:0;transform:translateY(12px)}}
+@media(max-width:1180px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.view.three{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:980px){
- .page{grid-template-columns:minmax(0,1fr);gap:16px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(104px + env(safe-area-inset-bottom))}
- .side{display:contents}.brand{display:none}
- .actions{order:-1;display:flex;flex-wrap:wrap;margin:0}.actions .toy{flex:1 1 auto}
- .menu{position:fixed;z-index:4;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:560px;margin:auto;padding:7px;border-radius:30px;background:#fffaf7f7;box-shadow:0 0 0 1px #dccbf4,0 10px 34px #5a3a9647}
+ .page{grid-template-columns:minmax(0,1fr);padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+ .side{position:static;height:auto;flex-direction:row;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;overflow:visible;box-shadow:0 1px 0 #e3d4f6}
+ .brand .mini{width:46px;height:46px;border-radius:15px}.brand b{font-size:21px}
+ .out{margin:0;margin-inline-start:auto;padding:0 12px}
+ main{padding:16px 14px}
+ .menu{position:fixed;z-index:4;left:0;right:0;bottom:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#fffaf7;box-shadow:0 -1px 0 #e3d4f6,0 -8px 26px #7d52bd1f}
  .menu button{flex-direction:column;justify-content:center;gap:3px;min-height:58px;padding:4px;font-size:13px;text-align:center}
  .menu .dot{position:absolute;right:calc(50% - 22px);top:6px;margin:0}
 }
 @media(max-width:760px){.view{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.top{min-height:138px;padding:18px 138px 18px 22px;border-radius:32px;margin-bottom:16px}.top img{right:10px;top:14px;width:128px}.view,.column{gap:16px}}
+@media(max-width:560px){main,.view,.column{gap:14px}.tiles{gap:10px}.tile{grid-template-columns:minmax(0,1fr);gap:4px;padding:14px}.tile i{grid-row:auto;width:42px;height:42px;border-radius:14px;font-size:21px}.tile b{font-size:20px}
+ .top{min-height:128px;padding:16px 132px 16px 20px}.top img{right:8px;top:12px;width:122px}}
 /* Alert */
-.alert{display:flex;gap:18px;align-items:flex-start;margin-bottom:22px;padding:22px 24px;border-radius:36px;background:#fff0ed;box-shadow:0 0 0 4px var(--coral),0 9px 0 4px var(--coral-deep);animation:settle .5s cubic-bezier(.3,1.5,.5,1)}
+.alert{display:flex;gap:18px;align-items:flex-start;padding:20px 24px;border-radius:26px;background:#fff0ed;box-shadow:0 0 0 3px var(--coral-deep),0 10px 26px #b8483f2e;animation:settle .5s cubic-bezier(.3,1.5,.5,1)}
 .alert .bell{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:22px;background:var(--coral);font-size:30px;animation:bell 1.6s ease-in-out infinite}
 @keyframes bell{0%,50%,100%{transform:none}10%,30%{transform:rotate(-13deg)}20%,40%{transform:rotate(13deg)}}
 .alert h2{color:#8c2017}.alert p{margin:6px 0 14px}
 /* Plan */
 .plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff3d6;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
 .plan[data-state=approved] .status{background:var(--lilac)}.plan[data-state=declined] .status{background:#f1e8e5}
-.plan[data-state=proposed]{box-shadow:0 7px 0 var(--glow-deep),0 20px 44px #7d52bd24}
+.plan[data-state=proposed]{box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}
 .why{margin:12px 0 18px;padding:13px 18px;border-radius:20px 20px 20px 6px;background:#f1e8fc}
 .why b{display:block;font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--violet)}
 .answer{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.answer .toy{flex:1 1 150px;min-height:60px;font-size:20px}
@@ -172,7 +183,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 }
 /* The child's PIN */
 .key{display:grid;gap:12px}
-.key.new{box-shadow:0 0 0 4px var(--glow),0 9px 0 4px var(--glow-deep)}
+.key.new{box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}
 #key-copied:empty{display:none}#key-copied{font-weight:700;font-size:15px}
 #pin-dialog form{text-align:center}
 #pin-dialog .mini{width:104px;margin:0 auto -6px}
@@ -181,8 +192,6 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 </style>
 </head>
 <body>
-<div class="sky" aria-hidden="true"><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="shoot"></i></div>
-
 <div class="page" id="page" hidden>
   <div class="side">
     <div class="brand"><div class="mini" data-elvo></div><div><b>Elvo</b><span class="muted" data-t="forParents"></span></div></div>
@@ -192,7 +201,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
       <button type="button" id="go-progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg><span data-t="progress"></span></button>
       <button type="button" id="go-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.500"/><circle cx="8" cy="16" r="2.500"/></svg><span data-t="settings"></span><i class="dot" id="dot-settings" role="img" data-label="needsYou" hidden></i></button>
     </nav>
-    <div class="actions"><button class="toy violet" id="to-elvo" data-t="toElvo"></button><button class="toy" id="tongue"></button><button class="toy" id="out" data-t="out"></button></div>
+    <button type="button" class="out" id="out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg><span data-t="out"></span></button>
   </div>
   <main>
     <header class="top"><h1 id="hello" dir="auto"></h1><p id="today" class="muted"></p><img src="mascot.webp" width="459" height="605" alt=""></header>
@@ -203,6 +212,12 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     </section>
 
     <div class="view" id="view-today">
+      <div class="tiles">
+        <button type="button" class="tile" id="tile-today" style="--tint:#e6d8f8"><i aria-hidden="true">🗺️</i><b id="count-today"></b><span data-t="tileToday"></span></button>
+        <button type="button" class="tile" id="tile-week" style="--tint:#fff3d6"><i aria-hidden="true">⭐</i><b id="count-week"></b><span data-t="tileWeek"></span></button>
+        <button type="button" class="tile" id="tile-homework" style="--tint:#ebebfc"><i aria-hidden="true">📚</i><b id="count-homework"></b><span data-t="tileHomework"></span></button>
+        <button type="button" class="tile" id="tile-exam" style="--tint:#fce9f3"><i aria-hidden="true">🧠</i><b id="count-exam"></b><span data-t="tileExam"></span></button>
+      </div>
       <section class="card plan" id="plan">
         <div class="thinking" id="thinking" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-t="thinking"></span></div>
         <div id="plan-none"><h2 data-t="noPlan"></h2><p class="muted" data-t="noPlanText"></p></div>

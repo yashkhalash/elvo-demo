@@ -27,7 +27,7 @@ LANGUAGES = ("en", "fr", "ar")
 PIN = re.compile(r"[0-9]{4}")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 TABLES = """
-create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text);
+create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text, language text);
 create table if not exists sessions (token text primary key, family integer not null, kind text not null, until real not null);
 create table if not exists moods (id integer primary key, family integer not null, at real not null, mood text not null, summary text not null);
 create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
@@ -157,6 +157,8 @@ class Store:
             db.executescript(TABLES)
             if any(column["name"] == "pin" and column["notnull"] for column in db.execute("pragma table_info(families)")):  # made before children had a PIN of their own
                 db.executescript("alter table families drop column pin; alter table families add column pin text; delete from sessions;")
+            if not any(column["name"] == "language" for column in db.execute("pragma table_info(families)")):
+                db.execute("alter table families add column language text")
             for table in ("moods", "plans", "alerts"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from sessions where until < ?", (clock(),))
@@ -263,22 +265,35 @@ class Store:
 
     # ---- the family
 
+    def language(self, family):
+        """The language that the parent chose for the child, or "" when the child may choose."""
+        with self.open() as db:
+            row = db.execute("select language, profile from families where id = ?", (family,)).fetchone()
+        return row["language"] or (json.loads(row["profile"]).get("language", "") if row["profile"] else "")
+
+    def set_language(self, family, language):
+        if language not in LANGUAGES:
+            raise Wrong("Choose a language.")
+        with self.open() as db:
+            db.execute("update families set language = ? where id = ?", (language, family))
+
     def profile(self, family, now, language="en"):
-        """The profile, and True if it is still the sample."""
+        """The profile, and True if it is still the sample. `language` is only used when the parent has not chosen one."""
+        language = self.language(family) or (language if language in LANGUAGES else "en")
         with self.open() as db:
             saved = db.execute("select profile from families where id = ?", (family,)).fetchone()["profile"]
-        return (json.loads(saved), False) if saved else (sample(now, language if language in LANGUAGES else "en"), True)
+        return (json.loads(saved) | {"language": language}, False) if saved else (sample(now, language), True)
 
     def save_profile(self, family, data):
         profile = check_profile(data)
         with self.open() as db:
-            db.execute("update families set profile = ? where id = ?", (json.dumps(profile, ensure_ascii=False), family))
+            db.execute("update families set profile = ?, language = ? where id = ?", (json.dumps(profile, ensure_ascii=False), profile["language"], family))
 
     def reset(self, family):
         with self.open() as db:
             for table in ("moods", "plans", "alerts"):
                 db.execute(f"delete from {table} where family = ?", (family,))
-            db.execute("update families set profile = null where id = ?", (family,))
+            db.execute("update families set profile = null, language = null where id = ?", (family,))
 
     # ---- moods
 

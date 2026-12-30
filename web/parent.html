@@ -52,6 +52,16 @@ small,.muted{color:var(--soft);font-size:15px}
 .story li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
 .story .pic{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#efe5fd;font-size:20px}.story .pic:has(svg){background:none}
 .story b{display:block;font:600 16px/1.3 Fredoka,Nunito,sans-serif}
+/* The language of the child */
+.speak{display:grid;gap:10px}
+.tongues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:4px}
+.tongues .toy{position:relative;display:grid;justify-items:center;align-content:center;gap:7px;min-height:104px;padding:12px 6px;border-radius:24px}
+.tongues .hi{padding:5px 12px;border-radius:14px 14px 14px 4px;background:var(--tint);font:600 17px/1.3 Fredoka,Nunito,system-ui,sans-serif}
+.tongues small{font:600 15px/1.2 Fredoka,Nunito,system-ui,sans-serif;color:inherit}
+.tongues [aria-pressed=true]{--edge-colour:var(--deep);background:var(--violet);color:#fff}
+.tongues [aria-pressed=true] .hi{color:var(--ink);animation:say-hi .6s cubic-bezier(.3,1.6,.5,1)}
+.tongues [aria-pressed=true]::after{content:"✓";position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--mint);color:#0f3d2a;font-size:16px;box-shadow:0 0 0 3px var(--paper)}
+@keyframes say-hi{40%{transform:scale(1.18) rotate(-5deg)}}
 /* The week */
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 .head .toy{min-height:44px;font-size:16px;padding:0 18px}
@@ -85,7 +95,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 /* A float puts the title inside the coloured box, which a legend does not do by itself. */
 .part legend{float:left;width:100%;display:flex;align-items:center;gap:10px;margin:0;padding:0;font:600 20px/1.2 Fredoka,Nunito,sans-serif}
 .part .icon{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#fff;font-size:21px}
-.about{display:grid;grid-template-columns:minmax(0,2fr) minmax(76px,.8fr) minmax(0,1.4fr);gap:14px}
+.about{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:14px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .rows{display:grid;gap:10px}.rows:empty{display:none}
 .line-row{display:grid;grid-template-columns:minmax(0,1fr) 172px 44px;gap:8px;align-items:center;animation:drop .35s cubic-bezier(.3,1.4,.5,1)}
@@ -102,7 +112,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
  #profile header,.scroll,#profile footer{padding-inline:16px}#profile footer{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#profile footer .toy{flex:1;min-width:0}
  #profile header p{display:none}
  .part{padding:16px 14px}
- .about{grid-template-columns:minmax(0,1fr) 84px}.about .wide:last-child{grid-column:1/-1}
+ .about{grid-template-columns:minmax(0,1fr) 84px}
  .line-row:not(.sport){grid-template-columns:minmax(0,1fr) 44px;padding:12px;border-radius:20px;background:#ffffffa6}.line-row:not(.sport) input[type=date]{grid-column:1/-1;grid-row:2}
  .line-row.sport{padding:12px}.days{gap:4px}.days button{font-size:12.5px}
  .two{gap:10px}input[type=time]{padding-inline:10px 6px}
@@ -149,6 +159,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     </div>
     <div class="column">
       <section class="card key" id="key"><h2 id="key-title"></h2><p id="key-text" class="muted"></p><div class="buttons"><button class="toy" id="key-set"></button><button class="toy" id="key-link" data-t="copyLink"></button></div><p id="key-copied" role="status"></p></section>
+      <section class="card speak"><h2 id="speak-title" data-t="speak"></h2><p class="muted" id="speak-text"></p><div class="tongues" id="tongues" role="group" aria-labelledby="speak-title"></div></section>
       <section class="card"><h2 data-t="mood" style="margin-bottom:14px"></h2><div class="mood"><div class="big" id="mood-face"></div><div><b id="mood-name"></b><span id="mood-text" dir="auto"></span> <small id="mood-time"></small></div></div></section>
       <section class="card"><div class="head"><h2 data-t="week"></h2><button class="toy" id="edit" data-t="edit"></button></div><p class="muted" id="sample" data-t="sample" style="margin-bottom:12px"></p><ul class="facts" id="facts"></ul></section>
       <section class="card"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>
@@ -164,7 +175,6 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
         <div class="about">
           <label class="wide"><span data-t="name"></span><input id="p-name" maxlength="30" autocomplete="off" required></label>
           <label><span data-t="age"></span><input id="p-age" type="number" min="3" max="12" required></label>
-          <label class="wide"><span data-t="language"></span><select id="p-language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></label>
         </div>
         <div class="two">
           <label><span data-t="home"></span><input id="p-home" type="time" required></label>

@@ -41,6 +41,7 @@ Online, set your own accounts in `TEST_ACCOUNTS`, as `name:password` with commas
 - **Someone at home:** if a person at home may be the reason for the distress, the parent page shows softer words and does not say what the child told. Ask a child protection expert to review this before real use.
 - **Sample family:** its dates are counted from today, so it stays usable. It is replaced when the parent saves a profile, and **Start the demo again** brings it back.
 - **Saved data:** one file in `DATA_DIR` (`data/` if empty). Entries older than 90 days are deleted when the server starts. The child's first name is not sent to the AI.
+- **Language of the child:** the parent chooses English, French or Arabic on the parent page. Elvo and the plans then use it, also in a call that is going on, and the child cannot change it. Until the parent chooses, the child can. Only languages that are in `APP_LANGUAGES` are offered.
 - **Arabic:** Elvo and the plans speak it, but the parent page is only in English and French.
 - **Test page:** open `/?test` to see the link to moves, moods and speech.
 

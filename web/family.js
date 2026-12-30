@@ -127,7 +127,7 @@
       try {
         const reply = await fetch(`api/news?now=${localNow()}`);
         if (reply.status === 401) return toSignIn('login.html#child');
-        if (reply.ok) { ({ plan, thinking } = await reply.json()); draw(); await tell(); }
+        if (reply.ok) { let language; ({ plan, thinking, language } = await reply.json()); app?.language(language || ''); draw(); await tell(); }
       } catch { /* no internet for a moment: the next try will work */ } finally { asking = false; }
     }
     clearTimeout(timer); timer = setTimeout(news, thinking || app?.calling() ? 2000 : 5000);

@@ -136,16 +136,31 @@ class FamilyTest(unittest.TestCase):
         store = self.open(("new", "secret-word", "1111"))  # a restart keeps the PIN that the parent chose
         self.assertTrue(store.child_sign_in("new", "7350"))
 
+    def test_the_language_of_the_child(self):
+        self.assertEqual((self.store.language(self.demo), self.store.profile(self.demo, MONDAY, "ar")[0]["language"]), ("", "ar"))  # the child may choose
+        self.store.set_language(self.demo, "fr")
+        profile, is_sample = self.store.profile(self.demo, MONDAY, "ar")
+        self.assertEqual((profile["language"], profile["exams"][0]["title"], profile["sports"][0]["title"], is_sample), ("fr", "Maths", "Football", True))
+        self.assertEqual(profile["homework"][1]["title"], "Lire une histoire")
+        self.store.save_profile(self.demo, profile)
+        self.store.set_language(self.demo, "ar")
+        self.assertEqual((self.store.language(self.demo), self.store.profile(self.demo, MONDAY)[0]["language"], self.store.language(self.other)), ("ar", "ar", ""))
+        for wrong in ("", "xx", "hi"):
+            with self.assertRaises(Wrong):
+                self.store.set_language(self.demo, wrong)
+        self.store.reset(self.demo)
+        self.assertEqual(self.store.language(self.demo), "")
+
     def test_data_from_the_first_version(self):
         path = self.path.with_name("old.db")
         with contextlib.closing(sqlite3.connect(path)) as db:
             db.executescript("create table families (id integer primary key, name text unique not null, password text not null, pin text not null, profile text);"
                              "create table sessions (token text primary key, family integer not null, kind text not null, until real not null);")
-            db.execute("insert into families values (1, 'demo', ?, ?, ?)", (scramble("secret-word"), scramble("1234"), json.dumps({"name": "John"})))
+            db.execute("insert into families values (1, 'demo', ?, ?, ?)", (scramble("secret-word"), scramble("1234"), json.dumps({"name": "John", "language": "fr"})))
             db.commit()
         store = Store(path, [("demo", "secret-word", ""), ("new", "secret-word", "")], clock=lambda: self.now)
         self.addCleanup(store.db.close)
-        self.assertEqual((store.account(1), store.profile(1, MONDAY)[0]["name"]), (("demo", False), "John"))  # the old PIN opened the parent page, so it is not given to the child
+        self.assertEqual((store.account(1), store.profile(1, MONDAY)[0]["name"], store.language(1)), (("demo", False), "John", "fr"))  # the old PIN opened the parent page, so it is not given to the child
 
     def test_profile(self):
         profile, is_sample = self.store.profile(self.demo, MONDAY)
@@ -293,7 +308,7 @@ class FamilyTest(unittest.TestCase):
                 break
             time.sleep(0.01)
         self.assertEqual((plan["status"], "reason" in plan), ("proposed", False))
-        for path, data in (("/api/parent", None), ("/api/parent/decide", {"plan": plan["id"], "approve": True}), ("/api/parent/profile", {"profile": {}}), ("/api/parent/pin", {"pin": "1111"}), ("/api/parent/seen", {"alert": 1}), ("/api/parent/reset", {})):
+        for path, data in (("/api/parent", None), ("/api/parent/decide", {"plan": plan["id"], "approve": True}), ("/api/parent/profile", {"profile": {}}), ("/api/parent/pin", {"pin": "1111"}), ("/api/parent/language", {"language": "fr"}), ("/api/parent/seen", {"alert": 1}), ("/api/parent/reset", {})):
             self.assertEqual(ask(path, data)[0], 401)  # the child cannot say yes itself
         child = dict(self.cookies)
         self.assertEqual(ask("/api/login", {"name": "demo", "password": "secret-word"})[0], 200)
@@ -307,7 +322,10 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual((page["moods"][0]["mood"], page["plan"]["status"], page["sample"]), ("tired", "proposed", True))
         self.assertEqual(ask("/api/parent/decide", {"plan": plan["id"], "approve": "yes"})[0], 400)
         self.assertEqual(ask("/api/parent/decide", {"plan": plan["id"], "approve": True})[0], 200)
+        self.assertEqual(ask("/api/parent/language", {"language": "xx"})[0], 400)
+        self.assertEqual(ask("/api/parent/language", {"language": "fr"})[0], 200)
         self.cookies = child
+        self.assertEqual((ask("/api/me")[1]["language"], ask("/api/news")[1]["language"]), ("fr", "fr"))
         self.assertEqual(ask("/api/news")[1]["plan"]["status"], "approved")
         self.assertEqual(ask("/api/step", {"plan": plan["id"], "step": 0, "done": True})[0], 200)
         self.cookies = parent

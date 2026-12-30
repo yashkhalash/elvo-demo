@@ -8,7 +8,7 @@
       story: 'What Elvo did', storyNone: 'Nothing yet. Start a call and tell Elvo how you feel.', noticed: 'Noticed the mood', planned: 'Made a plan and asked you', saidYes: 'You approved the plan', saidNo: 'You declined the plan', alerted: 'Alerted you',
       mood: 'How your child feels', noMood: 'Not known yet', noMoodText: 'Elvo writes the mood here after a talk.', week: 'This week', edit: 'Edit', sample: 'This is a sample family. Press Edit to use your own.',
       again: 'Start the demo again', againText: 'Deletes the moods, plans and alerts, and brings the sample family back.', againDo: 'Start again', sure: 'Start again?', sureText: 'The moods, plans, alerts and your changes to the family will be deleted.', cancel: 'Cancel', save: 'Save',
-      profile: "Your child's week", profileText: 'Elvo plans around what you write here.', child: 'About your child', addHomework: 'Add homework', addSport: 'Add an activity', addExam: 'Add an exam', avoidHint: 'For example: war, scary films', name: 'First name', age: 'Age', language: 'Language', home: 'Home from school', bed: 'Bedtime', likes: 'Likes', avoid: 'Topics Elvo should avoid', homework: 'Homework', sports: 'Sports and activities', exams: 'Exams', what: 'What', due: 'Due', date: 'Date', from: 'From', to: 'To', remove: 'Remove',
+      profile: "Your child's week", profileText: 'Elvo plans around what you write here.', child: 'About your child', addHomework: 'Add homework', addSport: 'Add an activity', addExam: 'Add an exam', avoidHint: 'For example: war, scary films', name: 'First name', age: 'Age', speak: 'Elvo speaks with your child in', speakText: 'Your child cannot change it. New plans are in this language too.', speakFree: 'Not chosen yet, so your child can choose. Tap one to decide.', home: 'Home from school', bed: 'Bedtime', likes: 'Likes', avoid: 'Topics Elvo should avoid', homework: 'Homework', sports: 'Sports and activities', exams: 'Exams', what: 'What', due: 'Due', date: 'Date', from: 'From', to: 'To', remove: 'Remove',
       due_on: 'due', exam: 'exam', at_home: 'Home', bedtime: 'bedtime', offline: 'No connection. Trying again.',
       alert: [name => `${name} may need you now`, 'Elvo noticed signs of serious distress and told your child to go to a trusted grown-up. Stay calm, sit together and listen. If anyone is in danger, call the emergency number.'],
       calm: [name => `${name} seems upset`, 'A calm moment without questions would help. Your child may also want to talk to another trusted grown-up, such as a teacher.'],
@@ -19,12 +19,13 @@
       story: "Ce qu'Elvo a fait", storyNone: "Rien pour l'instant. Commencez un appel et dites à Elvo comment vous vous sentez.", noticed: "A remarqué l'humeur", planned: 'A préparé un plan et vous a demandé', saidYes: 'Vous avez accepté le plan', saidNo: 'Vous avez refusé le plan', alerted: 'Vous a alerté',
       mood: 'Comment va votre enfant', noMood: 'Pas encore connu', noMoodText: "Elvo note l'humeur ici après une discussion.", week: 'Cette semaine', edit: 'Modifier', sample: "Voici une famille d'exemple. Touchez Modifier pour mettre la vôtre.",
       again: 'Recommencer la démo', againText: "Efface les humeurs, les plans et les alertes, et remet la famille d'exemple.", againDo: 'Recommencer', sure: 'Recommencer ?', sureText: 'Les humeurs, les plans, les alertes et vos changements seront effacés.', cancel: 'Annuler', save: 'Enregistrer',
-      profile: 'La semaine de votre enfant', profileText: 'Elvo fait ses plans avec ce que vous notez ici.', child: 'Votre enfant', addHomework: 'Ajouter un devoir', addSport: 'Ajouter une activité', addExam: 'Ajouter un contrôle', avoidHint: 'Par exemple : la guerre, les films qui font peur', name: 'Prénom', age: 'Âge', language: 'Langue', home: "Retour de l'école", bed: 'Coucher', likes: 'Aime', avoid: 'Sujets à éviter', homework: 'Devoirs', sports: 'Sports et activités', exams: 'Contrôles', what: 'Quoi', due: 'Pour le', date: 'Date', from: 'De', to: 'À', remove: 'Enlever',
+      profile: 'La semaine de votre enfant', profileText: 'Elvo fait ses plans avec ce que vous notez ici.', child: 'Votre enfant', addHomework: 'Ajouter un devoir', addSport: 'Ajouter une activité', addExam: 'Ajouter un contrôle', avoidHint: 'Par exemple : la guerre, les films qui font peur', name: 'Prénom', age: 'Âge', speak: 'Elvo parle avec votre enfant en', speakText: 'Votre enfant ne peut pas changer. Les nouveaux plans sont aussi dans cette langue.', speakFree: "Pas encore choisi : votre enfant peut choisir. Touchez une langue pour décider.", home: "Retour de l'école", bed: 'Coucher', likes: 'Aime', avoid: 'Sujets à éviter', homework: 'Devoirs', sports: 'Sports et activités', exams: 'Contrôles', what: 'Quoi', due: 'Pour le', date: 'Date', from: 'De', to: 'À', remove: 'Enlever',
       due_on: 'pour', exam: 'contrôle', at_home: 'Retour', bedtime: 'coucher', offline: 'Pas de connexion. Nouvel essai.',
       alert: [name => `${name} a peut-être besoin de vous`, "Elvo a remarqué des signes de détresse et a dit à votre enfant d'aller voir un adulte de confiance. Restez calme, asseyez-vous ensemble et écoutez. Si quelqu'un est en danger, appelez les urgences."],
       calm: [name => `${name} semble bouleversé·e`, "Un moment calme, sans questions, l'aiderait. Votre enfant peut aussi vouloir parler à un autre adulte de confiance, comme un enseignant."],
       moods: { happy: 'Joie', excited: 'Énergie', calm: 'Calme', tired: 'Fatigue', worried: 'Souci', sad: 'Tristesse', angry: 'Colère' } },
   };
+  const TONGUES = { en: ['Hello!', 'English', '#d3e8fc'], fr: ['Bonjour !', 'Français', '#fbd8e8'], ar: ['مرحبًا!', 'العربية', '#cdf2e1'] }; // each language in its own words
   let lang; try { lang = localStorage.getItem('parent-language'); } catch { /* not allowed */ }
   if (!TEXT[lang]) lang = navigator.language.startsWith('fr') ? 'fr' : 'en';
   let t = TEXT[lang], data = null, drawn = '', timer = null, known = null, asked = false;
@@ -103,6 +104,14 @@
     $('key-title').textContent = data.has_pin ? t.key : t.newKey; $('key-text').textContent = data.has_pin ? t.keyText : t.newKeyText; $('key-set').textContent = data.has_pin ? t.changePin : t.makePin;
     $('key-set').classList.toggle('violet', !data.has_pin);
 
+    $('speak-text').textContent = data.language ? t.speakText : t.speakFree;
+    $('tongues').replaceChildren(...data.languages.map(code => {
+      const b = make('button', '', 'toy'), [hello, name, colour] = TONGUES[code], hi = make('span', hello, 'hi');
+      b.type = 'button'; b.lang = code; b.setAttribute('aria-pressed', String(code === data.language)); hi.style.setProperty('--tint', colour);
+      b.append(hi, make('small', name)); b.onclick = () => act('parent/language', { language: code }, b);
+      return b;
+    }));
+
     $('sample').hidden = !data.sample;
     const week = [...Array(7).keys()].map(i => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'short' })); // 1 January 2024 was a Monday
     $('facts').replaceChildren(...[
@@ -160,7 +169,7 @@
   }));
   $('edit').onclick = () => {
     const { profile } = data;
-    for (const name of ['name', 'age', 'language', 'home', 'bed', 'likes', 'avoid']) $(`p-${name}`).value = profile[name];
+    for (const name of ['name', 'age', 'home', 'bed', 'likes', 'avoid']) $(`p-${name}`).value = profile[name];
     for (const list of ['homework', 'sports', 'exams']) { $(`p-${list}`).replaceChildren(); profile[list].forEach(row => addRow(list, row)); }
     $('profile-problem').textContent = ''; $('profile').showModal(); $('profile-scroll').scrollTop = 0;
   };
@@ -168,7 +177,7 @@
   $('profile-shut').onclick = $('profile-close').onclick = () => $('profile').close();
   $('profile-form').onsubmit = async event => {
     event.preventDefault();
-    const profile = { ...Object.fromEntries(['name', 'language', 'home', 'bed', 'likes', 'avoid'].map(name => [name, $(`p-${name}`).value])), age: Number($('p-age').value), homework: rows('homework'), sports: rows('sports'), exams: rows('exams') };
+    const profile = { language: data.profile.language, ...Object.fromEntries(['name', 'home', 'bed', 'likes', 'avoid'].map(name => [name, $(`p-${name}`).value])), age: Number($('p-age').value), homework: rows('homework'), sports: rows('sports'), exams: rows('exams') };
     try { await send('parent/profile', { profile }); $('profile').close(); load(); } catch (error) { $('profile-problem').textContent = error.message; }
   };
 

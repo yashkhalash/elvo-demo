@@ -16,7 +16,7 @@ from pathlib import Path
 from agent import Agent
 from brain import MOODS, Brain
 from ears import DEFAULT, GROQ, KINDS, Ears
-from store import SIGNED_IN, Store, Wrong, local_now
+from store import LANGUAGES, SIGNED_IN, Store, Wrong, local_now
 from voice import MAX_LETTERS, RECORDED, ROOT, Voice, VoiceError, read_env
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -39,7 +39,7 @@ EARLY = {
 # What the pages of a family may change, with the kind of each value they send.
 CHANGES = {
     "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
-    "/api/parent/pin": {"pin": str}, "/api/parent/decide": {"plan": int, "approve": bool},
+    "/api/parent/pin": {"pin": str}, "/api/parent/language": {"language": str}, "/api/parent/decide": {"plan": int, "approve": bool},
     "/api/parent/seen": {"alert": int}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {},
 }
 
@@ -196,15 +196,15 @@ class Handler(SimpleHTTPRequestHandler):
         """What the pages for the child and the parent show. Each has its own sign-in, and neither opens the other's page."""
         child, parent = self.family("child"), self.family("parent")
         if path == "/api/me":
-            return self.reply(200, {"accounts": bool(self.store), "role": "parent" if parent else "child" if child else ""})
+            return self.reply(200, {"accounts": bool(self.store), "role": "parent" if parent else "child" if child else ""} | ({"language": self.store.language(child)} if child and not parent else {}))
         family, today = child if path == "/api/news" else parent, now.strftime("%Y-%m-%d")
         if not family:
             return self.reply(401, {"error": "Please sign in again."})
         plan, thinking = self.store.plan(family, today), self.agent.busy(family)
         if path == "/api/news":  # the reason is for the parent
-            return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking})
+            return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "language": self.store.language(family)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
-        self.reply(200, {"account": account, "has_pin": has_pin, "profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
+        self.reply(200, {"account": account, "has_pin": has_pin, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
                          "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
 
     def change(self, path, data):
@@ -220,6 +220,8 @@ class Handler(SimpleHTTPRequestHandler):
                 raise Wrong("Please sign in again.", 401)
             if path == "/api/step":
                 self.store.tick(family, data["plan"], data["step"], data["done"] is True)
+            elif path == "/api/parent/language":
+                self.store.set_language(family, data["language"])
             elif path == "/api/parent/pin":
                 self.store.set_pin(family, data["pin"])
             elif path == "/api/parent/decide":

@@ -30,12 +30,13 @@ let day = '2027-01-04', clock = '16:05'; globalThis.localNow = () => `${day}T${c
 
 (async () => {
   await family.ready; family.language('en');
-  let calling = false, called = 0;
-  family.start({ announce: async (...words) => { said.push(words); }, free: () => true, calling: () => calling, call: () => called++, feel() {} });
+  let calling = false, called = 0, chosen;
+  family.start({ announce: async (...words) => { said.push(words); }, free: () => true, calling: () => calling, call: () => called++, feel() {}, language: code => { chosen = code; } });
   await settle();
   const plan = (status, done = 0) => ({ thinking: false, plan: { id: 1, day: '2027-01-04', status, title: 'A calm day', steps: steps(done) } });
   assert.equal($('plan-home-next').textContent, 'Tell Elvo about your day'); assert.equal($('plan-talk').hidden, false);
   $('plan-home').onclick(); assert.equal($('plan').hidden, false); assert.equal(talk.inert, true); $('plan-talk').onclick(); assert.equal(called, 1); assert.equal($('plan').hidden, true); assert.equal(talk.inert, false);
+  await next({ plan: null, thinking: false, language: 'fr' }); assert.equal(chosen, 'fr'); // the parent chose it
   await next({ plan: null, thinking: true }); assert.equal($('plan-badge').textContent, '💭');
 
   await next(plan('proposed')); // a path to look at, with nothing to press yet

@@ -49,3 +49,5 @@
 .party{position:fixed;z-index:99;left:0;top:0;pointer-events:none}
 .party i{position:absolute;display:block;width:12px;height:16px;border-radius:4px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.orb,.shoot{display:none!important}.cloud:nth-child(1){left:8%}}
+/* Slim scrollbars that do not cut the round corners. */
+.plan,.story,#lessons,#choose,#log{scrollbar-width:thin;scrollbar-color:#c5aeea transparent}

@@ -58,25 +58,56 @@ small,.muted{color:var(--soft);font-size:15px}
 .facts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .facts li{display:flex;gap:12px;align-items:baseline}.facts span{flex:none}
 /* Forms */
-dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:26px;border:0;border-radius:32px;background:var(--paper);color:inherit;overflow-y:auto}
-dialog::backdrop{background:#2e215099}
+dialog{width:min(480px,calc(100vw - 24px));padding:26px;border:0;border-radius:32px;background:var(--paper);color:inherit}
+dialog::backdrop{background:#2e2150a6;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 dialog[open]{animation:settle .4s cubic-bezier(.3,1.4,.5,1)}
 form{display:grid;gap:16px}
-label{display:grid;gap:5px;font:600 15px/1.25 Fredoka,Nunito,sans-serif}
-input,select{width:100%;min-height:48px;padding:0 14px;border:3px solid var(--lilac);border-radius:16px;background:#fff;color:inherit;font:700 16px Nunito,system-ui,sans-serif}
-input:focus,select:focus{outline:0;border-color:var(--violet)}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
-fieldset{margin:0;padding:0;border:0;display:grid;gap:10px}legend{margin-bottom:8px;padding:0;font:600 19px/1.2 Fredoka,Nunito,sans-serif}
-.line-row{display:grid;grid-template-columns:minmax(0,1fr) 160px 44px;gap:8px;align-items:center}
-.line-row.sport{grid-template-columns:minmax(0,1fr) 44px;padding:12px;border-radius:20px;background:#f5eefe}
-.line-row.sport>.two,.line-row.sport>.days{grid-column:1/-1}
-.days{display:flex;flex-wrap:wrap;gap:6px}
-.days button{width:44px;height:44px;padding:0;border:3px solid var(--lilac);border-radius:50%;background:#fff;color:inherit;font:600 14px Fredoka,Nunito,sans-serif;cursor:pointer}
-.days [aria-pressed=true]{border-color:var(--violet);background:var(--violet);color:#fff}
-.remove{width:44px;height:44px;border:0;border-radius:14px;background:none;color:#8c2f26;font-size:19px;cursor:pointer}
-.add{justify-self:start;min-height:44px;padding:0;border:0;background:none;color:var(--violet);font:600 16px Fredoka,Nunito,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+label{display:grid;gap:6px;align-content:start;font:600 15px/1.25 Fredoka,Nunito,sans-serif}
+input,select{width:100%;min-height:50px;padding:0 14px;border:2px solid #d9c8f5;border-radius:16px;background-color:#fff;color:inherit;font:700 16px Nunito,system-ui,sans-serif;accent-color:var(--violet);transition:border-color .15s,box-shadow .15s}
+input:hover,select:hover{border-color:#b99ae8}
+input:focus,select:focus{outline:0;border-color:var(--violet);box-shadow:0 0 0 4px #6a4bc42e}
+input::placeholder{color:#8576a6;font-weight:500}
+input[type=date],input[type=time]{padding-right:10px}
+::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.65}
+select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#fff url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a4bc4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") right 12px center/18px no-repeat}
 .problem{color:#a3261b;font-weight:700}
-@media(max-width:480px){.line-row:not(.sport){grid-template-columns:minmax(0,1fr) 44px}.line-row:not(.sport) input[type=date]{grid-column:1;grid-row:2}.mood{grid-template-columns:80px minmax(0,1fr)}.card{padding:20px}}
+/* The window for the week: its title and buttons stay, and only the middle scrolls. */
+#profile{width:min(720px,calc(100vw - 24px));height:min(860px,calc(100dvh - 32px));max-height:none;padding:0;overflow:hidden}
+#profile form{display:flex;flex-direction:column;gap:0;height:100%}
+#profile header{flex:none;display:flex;align-items:center;gap:14px;padding:18px 24px;background:linear-gradient(100deg,#e4d5fa,#fbe0ea)}
+#profile header div{flex:1}#profile header .mini{width:56px;flex:none}#profile header p{line-height:1.3}
+.shut{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);font-size:18px;cursor:pointer}.shut:hover{background:#f5eefe}
+.scroll{flex:1;min-height:0;display:grid;align-content:start;gap:18px;padding:22px 24px 26px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5aeea transparent}
+#profile footer{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:14px 24px 20px;border-top:2px solid #eee3fc}
+#profile footer .problem{flex:1 1 200px}#profile footer .problem:empty{flex-basis:0}#profile footer .toy{min-width:130px}
+.part{display:grid;gap:14px;margin:0;padding:18px;border:0;border-radius:26px;background:var(--tint,#f5eefe)}
+.part.homework{--tint:#eaf4fe}.part.sports{--tint:#e6f8f0}.part.exams{--tint:#fdeef5}
+/* A float puts the title inside the coloured box, which a legend does not do by itself. */
+.part legend{float:left;width:100%;display:flex;align-items:center;gap:10px;margin:0;padding:0;font:600 20px/1.2 Fredoka,Nunito,sans-serif}
+.part .icon{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#fff;font-size:21px}
+.about{display:grid;grid-template-columns:minmax(0,2fr) minmax(76px,.8fr) minmax(0,1.4fr);gap:14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rows{display:grid;gap:10px}.rows:empty{display:none}
+.line-row{display:grid;grid-template-columns:minmax(0,1fr) 172px 44px;gap:8px;align-items:center;animation:drop .35s cubic-bezier(.3,1.4,.5,1)}
+.line-row.sport{grid-template-columns:minmax(0,1fr) 44px;gap:12px 8px;padding:14px;border-radius:20px;background:#ffffffa6}
+.line-row.sport>.two,.line-row.sport>.days{grid-column:1/-1}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.days button{height:44px;padding:0;border:2px solid #d9c8f5;border-radius:14px;background:#fff;color:inherit;font:600 14px Fredoka,Nunito,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
+.days button:hover{border-color:var(--violet)}.days button:active{transform:scale(.92)}
+.days [aria-pressed=true]{border-color:var(--violet);background:var(--violet);color:#fff}
+.remove{width:44px;height:44px;border:0;border-radius:14px;background:none;color:#8c2f26;font-size:17px;cursor:pointer}.remove:hover{background:#ffe3de}
+.add{min-height:46px;padding:0 18px;border:2px dashed #b99ae8;border-radius:16px;background:#ffffff80;color:var(--violet);font:600 16px Fredoka,Nunito,sans-serif;cursor:pointer}.add:hover{background:#fff;border-style:solid}
+@media(max-width:560px){
+ #profile{width:100vw;max-width:none;height:100dvh;margin:0;border-radius:0}
+ #profile header,.scroll,#profile footer{padding-inline:16px}#profile footer{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#profile footer .toy{flex:1;min-width:0}
+ #profile header p{display:none}
+ .part{padding:16px 14px}
+ .about{grid-template-columns:minmax(0,1fr) 84px}.about .wide:last-child{grid-column:1/-1}
+ .line-row:not(.sport){grid-template-columns:minmax(0,1fr) 44px;padding:12px;border-radius:20px;background:#ffffffa6}.line-row:not(.sport) input[type=date]{grid-column:1/-1;grid-row:2}
+ .line-row.sport{padding:12px}.days{gap:4px}.days button{font-size:12.5px}
+ .two{gap:10px}input[type=time]{padding-inline:10px 6px}
+ .mood{grid-template-columns:80px minmax(0,1fr)}.card{padding:20px}
+}
 /* PIN */
 .gate{min-height:100dvh;display:grid;place-items:center;padding:20px}
 .gate form{width:min(400px,100%);text-align:center}
@@ -134,21 +165,26 @@ fieldset{margin:0;padding:0;border:0;display:grid;gap:10px}legend{margin-bottom:
 
 <dialog id="profile" aria-labelledby="profile-title">
   <form id="profile-form">
-    <h2 id="profile-title" data-t="profile"></h2>
-    <div class="two">
-      <label><span data-t="name"></span><input id="p-name" maxlength="30" required></label>
-      <label><span data-t="age"></span><input id="p-age" type="number" min="3" max="12" required></label>
-      <label><span data-t="language"></span><select id="p-language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></label>
-      <label><span data-t="home"></span><input id="p-home" type="time" required></label>
-      <label><span data-t="bed"></span><input id="p-bed" type="time" required></label>
+    <header><span class="mini" data-elvo></span><div><h2 id="profile-title" data-t="profile"></h2><p class="muted" data-t="profileText"></p></div><button type="button" class="shut" id="profile-shut" data-label="cancel">✕</button></header>
+    <div class="scroll" id="profile-scroll">
+      <fieldset class="part child"><legend><span class="icon" aria-hidden="true">🧒</span><span data-t="child"></span></legend>
+        <div class="about">
+          <label class="wide"><span data-t="name"></span><input id="p-name" maxlength="30" autocomplete="off" required></label>
+          <label><span data-t="age"></span><input id="p-age" type="number" min="3" max="12" required></label>
+          <label class="wide"><span data-t="language"></span><select id="p-language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></label>
+        </div>
+        <div class="two">
+          <label><span data-t="home"></span><input id="p-home" type="time" required></label>
+          <label><span data-t="bed"></span><input id="p-bed" type="time" required></label>
+        </div>
+        <label><span data-t="likes"></span><input id="p-likes" maxlength="120" dir="auto"></label>
+        <label><span data-t="avoid"></span><input id="p-avoid" maxlength="120" dir="auto" data-hint="avoidHint"></label>
+      </fieldset>
+      <fieldset class="part homework"><legend><span class="icon" aria-hidden="true">📚</span><span data-t="homework"></span></legend><div class="rows" id="p-homework"></div><button type="button" class="add" data-add="homework"><span aria-hidden="true">+</span> <span data-t="addHomework"></span></button></fieldset>
+      <fieldset class="part sports"><legend><span class="icon" aria-hidden="true">⚽</span><span data-t="sports"></span></legend><div class="rows" id="p-sports"></div><button type="button" class="add" data-add="sports"><span aria-hidden="true">+</span> <span data-t="addSport"></span></button></fieldset>
+      <fieldset class="part exams"><legend><span class="icon" aria-hidden="true">🧠</span><span data-t="exams"></span></legend><div class="rows" id="p-exams"></div><button type="button" class="add" data-add="exams"><span aria-hidden="true">+</span> <span data-t="addExam"></span></button></fieldset>
     </div>
-    <label><span data-t="likes"></span><input id="p-likes" maxlength="120" dir="auto"></label>
-    <label><span data-t="avoid"></span><input id="p-avoid" maxlength="120" dir="auto"></label>
-    <fieldset><legend data-t="homework"></legend><div id="p-homework" style="display:grid;gap:10px"></div><button type="button" class="add" data-add="homework" data-t="add"></button></fieldset>
-    <fieldset><legend data-t="sports"></legend><div id="p-sports" style="display:grid;gap:10px"></div><button type="button" class="add" data-add="sports" data-t="add"></button></fieldset>
-    <fieldset><legend data-t="exams"></legend><div id="p-exams" style="display:grid;gap:10px"></div><button type="button" class="add" data-add="exams" data-t="add"></button></fieldset>
-    <p class="problem" id="profile-problem" role="alert"></p>
-    <div class="answer" style="margin:0"><button class="toy yes" data-t="save"></button><button type="button" class="toy" id="profile-close" data-t="cancel"></button></div>
+    <footer><p class="problem" id="profile-problem" role="alert"></p><button type="button" class="toy" id="profile-close" data-t="cancel"></button><button class="toy yes" data-t="save"></button></footer>
   </form>
 </dialog>
 <dialog id="sure" aria-labelledby="sure-title"><h2 id="sure-title" data-t="sure"></h2><p data-t="sureText" style="margin:10px 0 20px"></p><div class="answer" style="margin:0"><button class="toy no" id="sure-yes" data-t="againDo"></button><button class="toy" id="sure-no" data-t="cancel"></button></div></dialog>

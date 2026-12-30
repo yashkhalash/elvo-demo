@@ -694,7 +694,7 @@
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
-    feeling = ''; family.heard(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
+    feeling = ''; family.heard(); family.ended(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
   }
 
   function zoom() {
@@ -830,7 +830,7 @@
   const openCall = only ? () => startCall() : choose;
   $('start').onclick = openCall; $('start').disabled = false;
   family.start({
-    announce, free, calling: () => Boolean(call?.connected),
+    announce, free, calling: () => Boolean(call?.connected), call: () => { if (!call && !$('start').disabled) openCall(); },
     feel(text) { // a tapped face: during a call it is said at once, on the home page it starts the call
       if (call) { if (call.connected) ask(text); return; }
       if ($('start').disabled) return;

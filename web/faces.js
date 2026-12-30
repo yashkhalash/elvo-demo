@@ -25,7 +25,8 @@
     + '<ellipse cx="61" cy="146" rx="13" ry="8" fill="#f9b8d3"/><ellipse cx="179" cy="146" rx="13" ry="8" fill="#f9b8d3"/><path d="M93 152h54a27 27 0 0 1-54 0z" fill="#352a5c"/><ellipse cx="120" cy="171" rx="13" ry="7" fill="#f4769a"/>'
     + '<g class="hands"><ellipse cx="66" cy="222" rx="29" ry="26" fill="#c5aeea"/><ellipse cx="174" cy="222" rx="29" ry="26" fill="#c5aeea"/></g></svg>';
 
-  const KINDS = { snack: ['🍎', '#ffd9d2'], rest: ['😌', '#dcd9fb'], homework: ['📚', '#d3e8fc'], revision: ['🧠', '#fbd8e8'], sport: ['⚽', '#cdf2e1'], play: ['🎨', '#ffeab3'], family: ['🏡', '#ffe0c7'] };
+  // Picture, the soft colour for the parent page, and the strong one for the child's path.
+  const KINDS = root.PLAN_KINDS = { snack: ['🍎', '#ffd9d2', '#ff9d8a'], rest: ['😌', '#dcd9fb', '#a9a4f5'], homework: ['📚', '#d3e8fc', '#6fb7f5'], revision: ['🧠', '#fbd8e8', '#f79ac0'], sport: ['⚽', '#cdf2e1', '#5fd3a1'], play: ['🎨', '#ffeab3', '#ffcf4d'], family: ['🏡', '#ffe0c7', '#ffb27a'] };
   // Draws the steps of a plan. `onTick` is given when the child may finish them.
   root.drawSteps = (list, steps, { minutes, onTick, finished } = {}) => {
     list.replaceChildren(...steps.map((step, i) => {

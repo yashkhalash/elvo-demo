@@ -1,5 +1,6 @@
 // Live call, speech, and the buttons that set the character's moves, moods and mouth shapes.
 (async () => {
+  await family.ready; // the sign-in, when this server has families. See family.js
   const $ = id => document.getElementById(id);
   const MODES = { idle: 'Resting', listening: 'Listening', thinking: 'Thinking', talking: 'Talking' };
   const MOODS = { happy: 'Happy', excited: 'Excited', caring: 'Caring', surprised: 'Surprised' };
@@ -316,7 +317,7 @@
     text = text.trim().slice(0, 300);
     if (!text) return;
     if (call) call.silent = 0;
-    quiet(); wakeSound(); bubble('child', text);
+    quiet(); wakeSound(); bubble('child', text); family.heard();
     if (meansStop(text)) return listen();
     if (lessons.hears(text)) return; // an answer that is known here, without the AI
     const lesson = lessons.wanted(text, LESSONS, CODES[language] || lang);
@@ -324,8 +325,9 @@
     const about = lessons.about(); // sent only with this question, so the chat stays short
     const messages = [...history, ...(about ? [{ role: 'assistant', text: about }] : []), { role: 'user', text }].slice(-12);
     history = [...history, { role: 'user', text }].slice(-12); // kept even if the child goes on talking before the answer
-    const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language }), signal));
+    const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language, lang: CODES[language] || lang, now: family.now() }), signal));
     if (!reply) return;
+    if (reply.planning) family.hurry(); // the agent is making a plan
     history = [...history, { role: 'assistant', text: reply.text }];
     bubble('friend', reply.text); setMood(reply.mood); if (reply.board && !lessons.choosing()) board(reply.board);
     const finished = await speak(reply.text, undefined, reply.mood);
@@ -444,6 +446,21 @@
     if (talk?.live?.part) fetch('api/listen', { method: 'POST', headers: { 'Content-Type': 'audio/pcm', 'X-Talk': talk.live.id, 'X-Part': talk.live.part, 'X-Rate': 16000, 'X-End': 'drop' }, body: '' }).catch(() => {});
     talk?.live?.stop.abort();
     if (talk) talk.early = talk.live = null;
+  }
+
+  // True when nobody is talking, so Elvo may tell some news.
+  const free = () => Boolean(call?.connected && !speech && !turn && !holding && !hearing && !raised && !ear?.spoken && !cutIn?.spoken && !lessons.teaching() && !lessons.working() && !$('question').value);
+  // Elvo tells news about the plan: a recorded line, then `more`, which is about this plan.
+  async function announce(group, more = '') {
+    const words = (LINES[group]?.[language()] || LINES[group]?.en)?.[0], mine = call;
+    if (!words || !free()) return;
+    dropEarly(ear); ear = null; dropCutIn(); call.silent = 0;
+    setMood(group === 'plan_no' ? 'caring' : 'excited'); character.gesture(group === 'plan_no' ? 'nod' : group === 'plan_asking' ? 'idea' : 'cheer');
+    const tell = text => { bubble('friend', text); history = [...history, { role: 'assistant', text }].slice(-12); };
+    tell(words);
+    const finished = await sayFixed(words);
+    if (more && finished && call === mine) { tell(more); await speak(more, undefined, 'happy'); }
+    if (call === mine) listen();
   }
 
   async function hear(talk, held = false) {
@@ -631,6 +648,7 @@
     removeEventListener('resize', placeRing); $('stage').classList.remove('ringing');
   }
 
+  let feeling = ''; // what the child tapped on the home page. It is the first thing said in the call
   async function startCall() {
     stopTour(); quiet(); wakeSound(); show('call'); note();
     const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0 }; board();
@@ -651,7 +669,10 @@
     const greeting = sayFixed(hello);
     if (problem) note(problem);
     const finished = await greeting;
-    if (call === mine) { listen(); if (finished) smile(); }
+    if (call !== mine) return;
+    const first = feeling; feeling = '';
+    if (first && history.length === 1 && !turn && !ear?.spoken) return ask(first);
+    listen(); if (history.length === 1) family.greeted(); if (finished) smile();
   }
 
   // Keeps a phone's screen on during a call. The browser drops this when the page is hidden, so it is asked again.
@@ -673,7 +694,7 @@
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
-    typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
+    feeling = ''; family.heard(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
   }
 
   function zoom() {
@@ -682,7 +703,7 @@
     $('zoom').textContent = fullBody ? 'Close up' : 'Full body';
   }
 
-  function showTongue() { $('tongue').textContent = OWN[lang]; $('tongue').disabled = languages.length < 2; press('language', lang); }
+  function showTongue() { family.language(lang); $('tongue').textContent = OWN[lang]; $('tongue').disabled = languages.length < 2; press('language', lang); }
   function setLanguage(code) {
     lang = code; tongue = Object.keys(CODES).find(name => CODES[name] === code); showTongue();
     try { localStorage.setItem('language', code); } catch { /* not allowed: only for this visit */ }
@@ -754,7 +775,7 @@
     picked = null; $('choose').showModal();
   }
   async function chosen() {
-    if (!picked) return invite(8); // closed without a choice
+    if (!picked) { feeling = ''; return invite(8); } // closed without a choice
     $('start').disabled = true;
     const here = await useEngine(picked);
     $('start').disabled = false;
@@ -806,7 +827,16 @@
   // The waiting face leaves when the character has been drawn.
   requestAnimationFrame(() => requestAnimationFrame(() => { $('waiting').classList.add('gone'); setTimeout(() => $('waiting').remove(), 500); }));
 
-  $('start').onclick = only ? () => startCall() : choose; $('start').disabled = false;
+  const openCall = only ? () => startCall() : choose;
+  $('start').onclick = openCall; $('start').disabled = false;
+  family.start({
+    announce, free, calling: () => Boolean(call?.connected),
+    feel(text) { // a tapped face: during a call it is said at once, on the home page it starts the call
+      if (call) { if (call.connected) ask(text); return; }
+      if ($('start').disabled) return;
+      feeling = text; wakeSound(); openCall();
+    },
+  });
   for (const b of document.querySelectorAll('#choose [data-name]')) b.onclick = () => { picked = b.dataset.name; wakeSound(); $('choose').close(); };
   // A tap on the name changes to the other character until the page is reloaded, also during a call.
   $('which').onclick = async () => {
@@ -835,6 +865,7 @@
   $('raise').onclick = raiseHand;
   $('hush').onclick = $('character').onclick = $('mascot').onclick = interrupt;
   $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
+  $('open-controls').hidden = !new URLSearchParams(location.search).has('test'); // open /?test to see the link
   if ($('open-controls')) $('open-controls').onclick = () => { stopSpeech(); show('controls'); spent(); }; // the link may be left out of the page
   $('close-controls').onclick = () => { stopTour(); quiet(); useEngine(only || 'rive'); note(); show('home'); invite(8); };
 

@@ -135,5 +135,49 @@
   "ar": [
    "أنت تبلي بلاءً حسنًا!"
   ]
+ },
+ "plan_asking": {
+  "en": [
+   "I made a plan for you! I am asking your grown-up now."
+  ],
+  "fr": [
+   "J'ai préparé un plan pour toi ! Je demande à ton adulte."
+  ],
+  "ar": [
+   "أعددت لك خطة! سأسأل الشخص الكبير الآن."
+  ]
+ },
+ "plan_yes": {
+  "en": [
+   "Good news! Your grown-up said yes to our plan. Let's start!"
+  ],
+  "fr": [
+   "Bonne nouvelle ! Ton adulte a dit oui à notre plan. On commence !"
+  ],
+  "ar": [
+   "خبر رائع! وافق الشخص الكبير على خطتنا. هيا نبدأ!"
+  ]
+ },
+ "plan_no": {
+  "en": [
+   "Not this plan today, and that is okay. Tell me what you feel like doing!"
+  ],
+  "fr": [
+   "Pas ce plan aujourd'hui, et ce n'est pas grave. Dis-moi ce que tu as envie de faire !"
+  ],
+  "ar": [
+   "ليس هذه الخطة اليوم، ولا بأس. قل لي ماذا تحب أن تفعل!"
+  ]
+ },
+ "step_done": {
+  "en": [
+   "Well done! One more step finished!"
+  ],
+  "fr": [
+   "Bravo ! Encore une étape terminée !"
+  ],
+  "ar": [
+   "أحسنت! أنهيت خطوة أخرى!"
+  ]
  }
 }

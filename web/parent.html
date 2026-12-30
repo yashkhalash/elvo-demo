@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elvo for parents</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffeadf">
+<link rel="icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="theme.css">
+<style>
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{position:relative;isolation:isolate;margin:0;min-height:100dvh;background:var(--peach) url(background.jpg) 50% 42%/cover fixed;color:var(--ink);font:500 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,38px)}h2{font-size:23px}h3{font-size:18px}
+p{margin:0;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+.page{max-width:1120px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px 48px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-bottom:22px}
+.top .mini{width:72px;animation:nod 4s ease-in-out infinite}@keyframes nod{0%,80%,100%{transform:none}86%{transform:rotate(-8deg)}93%{transform:rotate(8deg)}}
+.top>div:nth-child(2){flex:1 1 240px}
+.buttons{display:flex;flex-wrap:wrap;gap:10px}
+.buttons .toy{min-height:44px;padding:0 18px;font-size:16px;display:inline-flex;align-items:center;text-decoration:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start}
+.column{display:grid;gap:22px}
+.card{padding:24px;border-radius:32px;background:var(--paper);box-shadow:0 8px 0 #d8c3f7cc,0 20px 44px #6a4bc424;animation:settle .6s cubic-bezier(.3,1.3,.5,1) backwards}
+.column:nth-child(2) .card{animation-delay:.12s}
+@keyframes settle{from{opacity:0;transform:translateY(26px)}}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+/* Alert */
+.alert{display:flex;gap:18px;align-items:flex-start;margin-bottom:22px;padding:22px 24px;border-radius:32px;background:#fff0ed;box-shadow:0 0 0 4px var(--coral),0 9px 0 4px var(--coral-deep);animation:settle .5s cubic-bezier(.3,1.5,.5,1)}
+.alert .bell{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:22px;background:var(--coral);font-size:30px;animation:bell 1.6s ease-in-out infinite}
+@keyframes bell{0%,50%,100%{transform:none}10%,30%{transform:rotate(-13deg)}20%,40%{transform:rotate(13deg)}}
+.alert h2{color:#8c2017}.alert p{margin:6px 0 14px}
+/* Plan */
+.plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff1c9;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
+.plan[data-state=approved] .status{background:#cdf2e1}.plan[data-state=declined] .status{background:#f1e8e5}
+.plan[data-state=proposed]{box-shadow:0 8px 0 #ffd97f,0 20px 44px #6a4bc424}
+.why{margin:12px 0 18px;padding:13px 18px;border-radius:20px 20px 20px 6px;background:#efe5fd}
+.why b{display:block;font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--violet)}
+.answer{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.answer .toy{flex:1 1 150px;min-height:60px;font-size:20px}
+.thinking{display:flex;align-items:center;gap:14px;font-weight:700}
+.dots{display:inline-flex;gap:6px}.dots i{width:12px;height:12px;border-radius:50%;background:var(--violet);animation:hop 1s ease-in-out infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-9px);opacity:1}}
+/* Mood */
+.mood{display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;align-items:center}
+.mood .big{animation:float 4s ease-in-out infinite}@keyframes float{50%{transform:translateY(-7px) rotate(3deg)}}
+.mood b{display:block;font:600 27px/1.15 Fredoka,Nunito,sans-serif}
+small,.muted{color:var(--soft);font-size:15px}
+.story{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px;max-height:430px;overflow-y:auto}
+.story li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
+.story .pic{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#efe5fd;font-size:20px}.story .pic:has(svg){background:none}
+.story b{display:block;font:600 16px/1.3 Fredoka,Nunito,sans-serif}
+/* The week */
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.head .toy{min-height:44px;font-size:16px;padding:0 18px}
+.facts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.facts li{display:flex;gap:12px;align-items:baseline}.facts span{flex:none}
+/* Forms */
+dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:26px;border:0;border-radius:32px;background:var(--paper);color:inherit;overflow-y:auto}
+dialog::backdrop{background:#2e215099}
+dialog[open]{animation:settle .4s cubic-bezier(.3,1.4,.5,1)}
+form{display:grid;gap:16px}
+label{display:grid;gap:5px;font:600 15px/1.25 Fredoka,Nunito,sans-serif}
+input,select{width:100%;min-height:48px;padding:0 14px;border:3px solid var(--lilac);border-radius:16px;background:#fff;color:inherit;font:700 16px Nunito,system-ui,sans-serif}
+input:focus,select:focus{outline:0;border-color:var(--violet)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+fieldset{margin:0;padding:0;border:0;display:grid;gap:10px}legend{margin-bottom:8px;padding:0;font:600 19px/1.2 Fredoka,Nunito,sans-serif}
+.line-row{display:grid;grid-template-columns:minmax(0,1fr) 160px 44px;gap:8px;align-items:center}
+.line-row.sport{grid-template-columns:minmax(0,1fr) 44px;padding:12px;border-radius:20px;background:#f5eefe}
+.line-row.sport>.two,.line-row.sport>.days{grid-column:1/-1}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days button{width:44px;height:44px;padding:0;border:3px solid var(--lilac);border-radius:50%;background:#fff;color:inherit;font:600 14px Fredoka,Nunito,sans-serif;cursor:pointer}
+.days [aria-pressed=true]{border-color:var(--violet);background:var(--violet);color:#fff}
+.remove{width:44px;height:44px;border:0;border-radius:14px;background:none;color:#8c2f26;font-size:19px;cursor:pointer}
+.add{justify-self:start;min-height:44px;padding:0;border:0;background:none;color:var(--violet);font:600 16px Fredoka,Nunito,sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.problem{color:#a3261b;font-weight:700}
+@media(max-width:480px){.line-row:not(.sport){grid-template-columns:minmax(0,1fr) 44px}.line-row:not(.sport) input[type=date]{grid-column:1;grid-row:2}.mood{grid-template-columns:80px minmax(0,1fr)}.card{padding:20px}}
+/* PIN */
+.gate{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.gate form{width:min(400px,100%);text-align:center}
+.gate .mini{width:130px;margin:0 auto -4px}
+#pin{min-height:66px;font-size:30px;text-align:center;letter-spacing:.4em}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="shoot"></i></div>
+
+<div class="gate" id="gate" hidden>
+  <form class="card" id="gate-form">
+    <div class="mini" data-elvo></div>
+    <h1 data-t="gate"></h1>
+    <label><span data-t="pin"></span><input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" required></label>
+    <p class="problem" id="gate-problem" role="alert"></p>
+    <button class="toy violet" data-t="open"></button>
+    <a href="./" data-t="back"></a>
+  </form>
+</div>
+
+<div class="page" id="page" hidden>
+  <header class="top">
+    <div class="mini" data-elvo></div>
+    <div><h1 id="hello"></h1><p id="today" class="muted"></p></div>
+    <div class="buttons"><button class="toy" id="tongue"></button><a class="toy violet" id="to-elvo" href="./" data-t="toElvo"></a><button class="toy" id="out" data-t="out"></button></div>
+  </header>
+  <p class="problem" id="problem" role="alert"></p>
+  <section class="alert" id="alert" role="alert" hidden>
+    <div class="bell" aria-hidden="true">🔔</div>
+    <div><h2 id="alert-title"></h2><p id="alert-text"></p><button class="toy no" id="alert-seen" data-t="seen"></button></div>
+  </section>
+  <div class="grid">
+    <div class="column">
+      <section class="card plan" id="plan">
+        <div class="thinking" id="thinking" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-t="thinking"></span></div>
+        <div id="plan-none"><h2 data-t="noPlan"></h2><p class="muted" data-t="noPlanText"></p></div>
+        <div id="plan-one" hidden>
+          <span class="status" id="plan-status" role="status"></span>
+          <h2 id="plan-title" dir="auto"></h2>
+          <div class="why"><b data-t="why"></b><span id="plan-reason" dir="auto"></span></div>
+          <ol class="steps" id="plan-steps"></ol>
+          <div class="answer" id="answer"><button class="toy yes" id="yes" data-t="yes"></button><button class="toy no" id="no" data-t="no"></button></div>
+        </div>
+      </section>
+      <section class="card"><h2 data-t="story"></h2><p class="muted" id="story-none" data-t="storyNone"></p><ol class="story" id="story" tabindex="0"></ol></section>
+    </div>
+    <div class="column">
+      <section class="card"><h2 data-t="mood" style="margin-bottom:14px"></h2><div class="mood"><div class="big" id="mood-face"></div><div><b id="mood-name"></b><span id="mood-text" dir="auto"></span> <small id="mood-time"></small></div></div></section>
+      <section class="card"><div class="head"><h2 data-t="week"></h2><button class="toy" id="edit" data-t="edit"></button></div><p class="muted" id="sample" data-t="sample" style="margin-bottom:12px"></p><ul class="facts" id="facts"></ul></section>
+      <section class="card"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>
+    </div>
+  </div>
+</div>
+
+<dialog id="profile" aria-labelledby="profile-title">
+  <form id="profile-form">
+    <h2 id="profile-title" data-t="profile"></h2>
+    <div class="two">
+      <label><span data-t="name"></span><input id="p-name" maxlength="30" required></label>
+      <label><span data-t="age"></span><input id="p-age" type="number" min="3" max="12" required></label>
+      <label><span data-t="language"></span><select id="p-language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select></label>
+      <label><span data-t="home"></span><input id="p-home" type="time" required></label>
+      <label><span data-t="bed"></span><input id="p-bed" type="time" required></label>
+    </div>
+    <label><span data-t="likes"></span><input id="p-likes" maxlength="120" dir="auto"></label>
+    <label><span data-t="avoid"></span><input id="p-avoid" maxlength="120" dir="auto"></label>
+    <fieldset><legend data-t="homework"></legend><div id="p-homework" style="display:grid;gap:10px"></div><button type="button" class="add" data-add="homework" data-t="add"></button></fieldset>
+    <fieldset><legend data-t="sports"></legend><div id="p-sports" style="display:grid;gap:10px"></div><button type="button" class="add" data-add="sports" data-t="add"></button></fieldset>
+    <fieldset><legend data-t="exams"></legend><div id="p-exams" style="display:grid;gap:10px"></div><button type="button" class="add" data-add="exams" data-t="add"></button></fieldset>
+    <p class="problem" id="profile-problem" role="alert"></p>
+    <div class="answer" style="margin:0"><button class="toy yes" data-t="save"></button><button type="button" class="toy" id="profile-close" data-t="cancel"></button></div>
+  </form>
+</dialog>
+<dialog id="sure" aria-labelledby="sure-title"><h2 id="sure-title" data-t="sure"></h2><p data-t="sureText" style="margin:10px 0 20px"></p><div class="answer" style="margin:0"><button class="toy no" id="sure-yes" data-t="againDo"></button><button class="toy" id="sure-no" data-t="cancel"></button></div></dialog>
+<script src="faces.js"></script>
+<script src="parent.js"></script>
+</body>
+</html>

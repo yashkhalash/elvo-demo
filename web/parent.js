@@ -1,0 +1,190 @@
+// The parent page: the alert, the plan to answer, the mood, what Elvo did, and the child's week.
+(async () => {
+  const $ = id => document.getElementById(id);
+  const TEXT = {
+    en: { gate: 'This part is for parents', pin: 'Parent PIN', open: 'Open', back: 'Back to Elvo', toElvo: 'Elvo for my child', out: 'Lock', hello: name => `${name}'s day`,
+      seen: 'I am taking care of it', thinking: 'Elvo is making a plan', noPlan: 'No plan yet', noPlanText: 'When your child talks with Elvo about the day, a plan appears here for you to approve.',
+      why: 'Why Elvo suggests this', yes: 'Approve', no: 'Decline', proposed: 'Waiting for your answer', approved: 'You approved it', declined: 'You declined it', tomorrow: 'for tomorrow', done: (a, b) => `${a} of ${b} steps finished`,
+      story: 'What Elvo did', storyNone: 'Nothing yet. Start a call and tell Elvo how you feel.', noticed: 'Noticed the mood', planned: 'Made a plan and asked you', saidYes: 'You approved the plan', saidNo: 'You declined the plan', alerted: 'Alerted you',
+      mood: 'How your child feels', noMood: 'Not known yet', noMoodText: 'Elvo writes the mood here after a talk.', week: 'This week', edit: 'Edit', sample: 'This is a sample family. Press Edit to use your own.',
+      again: 'Start the demo again', againText: 'Deletes the moods, plans and alerts, and brings the sample family back.', againDo: 'Start again', sure: 'Start again?', sureText: 'The moods, plans, alerts and your changes to the family will be deleted.', cancel: 'Cancel', save: 'Save',
+      profile: "Your child's week", name: 'First name', age: 'Age', language: 'Language', home: 'Home from school', bed: 'Bedtime', likes: 'Likes', avoid: 'Topics Elvo should avoid', homework: 'Homework', sports: 'Sports and activities', exams: 'Exams', add: 'Add one', what: 'What', due: 'Due', date: 'Date', from: 'From', to: 'To', remove: 'Remove',
+      due_on: 'due', exam: 'exam', at_home: 'Home', bedtime: 'bedtime', offline: 'No connection. Trying again.',
+      alert: [name => `${name} may need you now`, 'Elvo noticed signs of serious distress and told your child to go to a trusted grown-up. Stay calm, sit together and listen. If anyone is in danger, call the emergency number.'],
+      calm: [name => `${name} seems upset`, 'A calm moment without questions would help. Your child may also want to talk to another trusted grown-up, such as a teacher.'],
+      moods: { happy: 'Happy', excited: 'Excited', calm: 'Calm', tired: 'Tired', worried: 'Worried', sad: 'Sad', angry: 'Angry' } },
+    fr: { gate: 'Cette partie est pour les parents', pin: 'Code parent', open: 'Ouvrir', back: 'Retour à Elvo', toElvo: 'Elvo pour mon enfant', out: 'Verrouiller', hello: name => `La journée de ${name}`,
+      seen: "Je m'en occupe", thinking: 'Elvo prépare un plan', noPlan: 'Pas encore de plan', noPlanText: 'Quand votre enfant raconte sa journée à Elvo, un plan apparaît ici pour votre accord.',
+      why: 'Pourquoi Elvo propose cela', yes: 'Accepter', no: 'Refuser', proposed: 'En attente de votre réponse', approved: 'Vous avez accepté', declined: 'Vous avez refusé', tomorrow: 'pour demain', done: (a, b) => `${a} étape(s) sur ${b} terminée(s)`,
+      story: "Ce qu'Elvo a fait", storyNone: "Rien pour l'instant. Commencez un appel et dites à Elvo comment vous vous sentez.", noticed: "A remarqué l'humeur", planned: 'A préparé un plan et vous a demandé', saidYes: 'Vous avez accepté le plan', saidNo: 'Vous avez refusé le plan', alerted: 'Vous a alerté',
+      mood: 'Comment va votre enfant', noMood: 'Pas encore connu', noMoodText: "Elvo note l'humeur ici après une discussion.", week: 'Cette semaine', edit: 'Modifier', sample: "Voici une famille d'exemple. Touchez Modifier pour mettre la vôtre.",
+      again: 'Recommencer la démo', againText: "Efface les humeurs, les plans et les alertes, et remet la famille d'exemple.", againDo: 'Recommencer', sure: 'Recommencer ?', sureText: 'Les humeurs, les plans, les alertes et vos changements seront effacés.', cancel: 'Annuler', save: 'Enregistrer',
+      profile: 'La semaine de votre enfant', name: 'Prénom', age: 'Âge', language: 'Langue', home: "Retour de l'école", bed: 'Coucher', likes: 'Aime', avoid: 'Sujets à éviter', homework: 'Devoirs', sports: 'Sports et activités', exams: 'Contrôles', add: 'Ajouter', what: 'Quoi', due: 'Pour le', date: 'Date', from: 'De', to: 'À', remove: 'Enlever',
+      due_on: 'pour', exam: 'contrôle', at_home: 'Retour', bedtime: 'coucher', offline: 'Pas de connexion. Nouvel essai.',
+      alert: [name => `${name} a peut-être besoin de vous`, "Elvo a remarqué des signes de détresse et a dit à votre enfant d'aller voir un adulte de confiance. Restez calme, asseyez-vous ensemble et écoutez. Si quelqu'un est en danger, appelez les urgences."],
+      calm: [name => `${name} semble bouleversé·e`, "Un moment calme, sans questions, l'aiderait. Votre enfant peut aussi vouloir parler à un autre adulte de confiance, comme un enseignant."],
+      moods: { happy: 'Joie', excited: 'Énergie', calm: 'Calme', tired: 'Fatigue', worried: 'Souci', sad: 'Tristesse', angry: 'Colère' } },
+  };
+  let lang; try { lang = localStorage.getItem('parent-language'); } catch { /* not allowed */ }
+  if (!TEXT[lang]) lang = navigator.language.startsWith('fr') ? 'fr' : 'en';
+  let t = TEXT[lang], data = null, drawn = '', timer = null, known = null;
+
+  async function send(path, body = {}) {
+    const reply = await fetch(`api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error(t.offline); });
+    if (reply.ok) return;
+    if (reply.status === 401) location.replace('login.html');
+    throw new Error((await reply.json()).error);
+  }
+  const time = at => new Date(at * 1000).toLocaleString(lang, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  const day = date => new Date(`${date}T12:00`).toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short' });
+  const make = (tag, text, name = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
+
+  function translate() {
+    t = TEXT[lang]; document.documentElement.lang = lang;
+    for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
+    $('tongue').textContent = lang === 'en' ? 'Français' : 'English';
+    drawn = ''; if (data) draw();
+  }
+
+  function ping() { // two soft notes. Browsers allow sound only after a click on the page
+    try {
+      const sound = new AudioContext();
+      for (const [i, note] of [660, 880].entries()) {
+        const tone = sound.createOscillator(), volume = sound.createGain(), at = sound.currentTime + i * 0.22;
+        tone.frequency.value = note; volume.gain.setValueAtTime(0.15, at); volume.gain.exponentialRampToValueAtTime(0.001, at + 0.5);
+        tone.connect(volume).connect(sound.destination); tone.start(at); tone.stop(at + 0.5);
+      }
+      setTimeout(() => sound.close(), 1200);
+    } catch { /* the alert is still on the screen */ }
+  }
+
+  function draw() {
+    const now = JSON.stringify(data);
+    if (now === drawn) return;
+    drawn = now;
+    const { profile, plan, moods, alerts } = data, alert = alerts.find(a => !a.seen);
+    $('hello').textContent = t.hello(profile.name);
+    $('today').textContent = new Date(`${data.today}T12:00`).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' });
+    document.title = `${alert ? '❗ ' : ''}Elvo: ${t.hello(profile.name)}`;
+
+    $('alert').hidden = !alert;
+    if (alert) { const [title, text] = alert.home ? t.calm : t.alert; $('alert-title').textContent = title(profile.name); $('alert-text').textContent = text; }
+
+    $('thinking').hidden = !data.thinking; $('plan-none').hidden = Boolean(plan) || data.thinking; $('plan-one').hidden = !plan || data.thinking;
+    $('plan').dataset.state = plan?.status || 'none';
+    if (plan) {
+      const done = plan.steps.filter(step => step.done).length;
+      $('plan-status').textContent = plan.status === 'approved' && done ? t.done(done, plan.steps.length) : t[plan.status] || '';
+      $('plan-title').textContent = plan.title + (plan.day > data.today ? ` (${t.tomorrow})` : ''); $('plan-reason').textContent = plan.reason;
+      drawSteps($('plan-steps'), plan.steps); $('answer').hidden = plan.status !== 'proposed';
+    }
+
+    const [mood] = moods;
+    $('mood-face').innerHTML = moodFace(mood?.mood || 'calm'); $('mood-face').style.opacity = mood ? 1 : 0.35;
+    $('mood-name').textContent = mood ? t.moods[mood.mood] : t.noMood; $('mood-text').textContent = mood ? mood.summary : t.noMoodText; $('mood-time').textContent = mood ? time(mood.at) : '';
+
+    const story = [
+      ...moods.map(m => ({ at: m.at, face: m.mood, title: `${t.noticed}: ${t.moods[m.mood]}`, text: m.summary })),
+      ...(plan ? [{ at: plan.at, picture: '🗺️', title: t.planned, text: plan.title }] : []),
+      ...(plan?.decided ? [{ at: plan.decided, picture: plan.status === 'approved' ? '👍' : '✋', title: plan.status === 'approved' ? t.saidYes : t.saidNo, text: '' }] : []),
+      ...alerts.map(a => ({ at: a.at, picture: '🔔', title: t.alerted, text: '' })),
+    ].sort((a, b) => b.at - a.at);
+    $('story-none').hidden = story.length > 0; $('story').hidden = !story.length;
+    $('story').replaceChildren(...story.map(row => {
+      const li = make('li', ''), picture = make('span', row.picture || '', 'pic'), words = make('div', ''), text = make('p', row.text);
+      if (row.face) picture.innerHTML = moodFace(row.face);
+      text.dir = 'auto'; words.append(make('b', row.title), text, make('small', time(row.at))); li.append(picture, words);
+      return li;
+    }));
+
+    $('sample').hidden = !data.sample;
+    const week = [...Array(7).keys()].map(i => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'short' })); // 1 January 2024 was a Monday
+    $('facts').replaceChildren(...[
+      ...profile.homework.map(h => ['📚', `${h.title}, ${t.due_on} ${day(h.due)}`]),
+      ...profile.sports.map(s => ['⚽', `${s.title}, ${s.days.map(d => week[d]).join(', ')}, ${s.start}–${s.end}`]),
+      ...profile.exams.map(e => ['🧠', `${e.title}, ${t.exam} ${day(e.date)}`]),
+      ['🏡', `${t.at_home} ${profile.home}, ${t.bedtime} ${profile.bed}`],
+    ].map(([picture, text]) => { const li = make('li', ''), icon = make('span', picture); icon.ariaHidden = 'true'; li.append(icon, make('span', text)); li.lastChild.style.flex = '1'; return li; }));
+  }
+
+  async function load() {
+    clearTimeout(timer);
+    try {
+      const reply = await fetch(`api/parent?now=${localNow()}`);
+      if (reply.status === 401) return location.replace('login.html');
+      if (reply.status === 403) return gate();
+      data = await reply.json(); $('problem').textContent = '';
+      const alerts = data.alerts.filter(a => !a.seen).map(a => a.id).join();
+      if (known !== null && alerts && alerts !== known) ping();
+      known = alerts; $('gate').hidden = true; $('page').hidden = false; draw();
+    } catch { $('problem').textContent = t.offline; }
+    timer = setTimeout(load, document.hidden ? 10000 : 2500);
+  }
+  function gate() { clearTimeout(timer); data = null; $('profile').close(); $('sure').close(); $('page').hidden = true; $('gate').hidden = false; $('pin').value = ''; $('pin').focus(); }
+  // Does one thing, then shows how it is now.
+  async function act(path, body, button) {
+    if (button) button.disabled = true;
+    try { await send(path, body); drawn = ''; await load(); return true; }
+    catch (error) { await load(); $('problem').textContent = error.message; }
+    finally { if (button) button.disabled = false; }
+  }
+
+  // ---- the form for the week
+  const field = (type, value, label, name) => { const e = document.createElement('input'); e.type = type; e.value = value; e.required = true; e.dataset.name = name; e.setAttribute('aria-label', label); if (type === 'text') { e.maxLength = 60; e.placeholder = label; e.dir = 'auto'; } return e; };
+  function addRow(list, row = {}) {
+    const box = make('div', '', 'line-row'), remove = make('button', '✕', 'remove');
+    remove.type = 'button'; remove.setAttribute('aria-label', t.remove); remove.onclick = () => box.remove();
+    box.append(field('text', row.title || '', t.what, 'title'));
+    if (list === 'sports') {
+      box.classList.add('sport'); box.append(remove);
+      const days = make('div', '', 'days'), times = make('div', '', 'two');
+      for (let i = 0; i < 7; i++) {
+        const date = new Date(2024, 0, 1 + i), b = make('button', date.toLocaleDateString(lang, { weekday: 'short' }).slice(0, 3));
+        b.type = 'button'; b.setAttribute('aria-pressed', String(Boolean(row.days?.includes(i)))); b.setAttribute('aria-label', date.toLocaleDateString(lang, { weekday: 'long' }));
+        b.onclick = () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); days.append(b);
+      }
+      for (const [name, label, value] of [['start', t.from, row.start || '17:00'], ['end', t.to, row.end || '18:00']]) { const l = make('label', label); l.append(field('time', value, label, name)); times.append(l); }
+      box.append(days, times);
+    } else { const name = list === 'homework' ? 'due' : 'date'; box.append(field('date', row[name] || data.today, t[name], name), remove); }
+    $(`p-${list}`).append(box);
+  }
+  const rows = list => [...$(`p-${list}`).children].map(box => ({
+    ...Object.fromEntries([...box.querySelectorAll('input')].map(e => [e.dataset.name, e.value])),
+    ...(list === 'sports' ? { days: [...box.querySelectorAll('.days button')].flatMap((b, i) => b.getAttribute('aria-pressed') === 'true' ? [i] : []) } : {}),
+  }));
+  $('edit').onclick = () => {
+    const { profile } = data;
+    for (const name of ['name', 'age', 'language', 'home', 'bed', 'likes', 'avoid']) $(`p-${name}`).value = profile[name];
+    for (const list of ['homework', 'sports', 'exams']) { $(`p-${list}`).replaceChildren(); profile[list].forEach(row => addRow(list, row)); }
+    $('profile-problem').textContent = ''; $('profile').showModal();
+  };
+  for (const b of document.querySelectorAll('[data-add]')) b.onclick = () => { addRow(b.dataset.add); $(`p-${b.dataset.add}`).lastChild.querySelector('input').focus(); };
+  $('profile-close').onclick = () => $('profile').close();
+  $('profile-form').onsubmit = async event => {
+    event.preventDefault();
+    const profile = { ...Object.fromEntries(['name', 'language', 'home', 'bed', 'likes', 'avoid'].map(name => [name, $(`p-${name}`).value])), age: Number($('p-age').value), homework: rows('homework'), sports: rows('sports'), exams: rows('exams') };
+    try { await send('parent/profile', { profile }); $('profile').close(); load(); } catch (error) { $('profile-problem').textContent = error.message; }
+  };
+
+  // ---- buttons
+  $('yes').onclick = async () => { const { left, top, width } = $('yes').getBoundingClientRect(); if (await act('parent/decide', { plan: data.plan.id, approve: true }, $('yes'))) party(left + width / 2, top); };
+  $('no').onclick = () => act('parent/decide', { plan: data.plan.id, approve: false }, $('no'));
+  $('alert-seen').onclick = () => act('parent/seen', { alert: data.alerts.find(a => !a.seen).id }, $('alert-seen'));
+  $('reset').onclick = () => $('sure').showModal(); $('sure-no').onclick = () => $('sure').close();
+  $('sure-yes').onclick = () => { $('sure').close(); act('parent/reset', {}, $('reset')); };
+  $('out').onclick = async () => { await send('parent/lock').catch(() => {}); gate(); };
+  $('to-elvo').onclick = async event => { event.preventDefault(); await send('parent/lock').catch(() => {}); location.href = './'; }; // the child gets the device, so the parent part closes
+  $('tongue').onclick = () => { lang = lang === 'en' ? 'fr' : 'en'; try { localStorage.setItem('parent-language', lang); } catch { /* only for this visit */ } translate(); };
+  $('gate-form').onsubmit = async event => {
+    event.preventDefault(); $('gate-problem').textContent = '';
+    try { await send('parent/unlock', { pin: $('pin').value }); known = null; load(); } catch (error) { $('gate-problem').textContent = error.message; $('pin').select(); }
+  };
+  for (const e of document.querySelectorAll('[data-elvo]')) e.innerHTML = elvoFace();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && data) load(); });
+
+  translate();
+  const me = await fetch('api/me').then(r => r.json()).catch(() => ({}));
+  if (!me.accounts) return location.replace('./');
+  if (!me.signed_in) return location.replace('login.html');
+  if (me.parent) load(); else gate();
+})();

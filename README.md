@@ -1,6 +1,6 @@
 # Elvo: Cartoon Character App
 
-A live call with Elvo, a cartoon character. Talk or type, and it answers in the same language. GPT-6 Luna (or a backup AI) writes a short reply, ElevenLabs says it, and the mouth moves to match. Without keys it runs in demo mode, with fixed replies and no sound. There is no login yet.
+A live call with Elvo, a cartoon character. Talk or type, and it answers in the same language. GPT-6 Luna (or a backup AI) writes a short reply, ElevenLabs says it, and the mouth moves to match. Without keys it runs in demo mode, with fixed replies and no sound. A family signs in, and an agent notices the child's mood, plans the day, asks the parent, and alerts the parent in case of distress.
 
 ## Project at a glance
 
@@ -16,7 +16,26 @@ How one turn works:
 3. ElevenLabs turns the reply into speech.
 4. The browser moves the character's mouth and face to match.
 
-**Status:** working on a local computer, not live yet. Before launch it needs online hosting with `https` (the server only accepts `localhost` now), login, and limits on how much each user can spend.
+**Status:** working on a local computer, not live yet. Before launch it needs online hosting with `https` and the points under "Before children use it".
+
+## Families, the agent and the parent page
+
+On your own computer, sign in with the name `demo` and the password `elvo-demo`. The parent PIN is `1234`. Online, set your own in `TEST_ACCOUNTS`, as `name:password:pin` with commas between accounts. Give each tester an account of their own, because everybody with the same account shares one family.
+
+| Step | What happens | Where |
+| --- | --- | --- |
+| Notice | Each thing the child says is read for mood and distress, at the same time as the reply is written | `notice` in `agent.py` |
+| Write down | The mood and a short summary go to the parent page. The child's words are not saved | `store.py` |
+| Plan | If a plan would help, the agent looks at homework, sports, exams, mood and bedtime. Fixed rules check the plan, and the agent corrects its mistakes once. If it still fails, a simple plan by rules is used | `make` and `check_plan` in `agent.py` |
+| Ask | The parent approves or declines at `/parent.html`. The child cannot approve, and cannot start a step before that | `web/parent.js` |
+| Tell | Elvo says the answer in the call, and the child ticks the finished steps | `web/family.js` |
+| Alert | Distress gives the fixed help line and an alert on the parent page. Clear phrases in English, French and Arabic are found without the AI | `DANGER` in `agent.py` |
+
+- **Someone at home:** if a person at home may be the reason for the distress, the parent page shows softer words and does not say what the child told. Ask a child protection expert to review this before real use.
+- **Sample family:** its dates are counted from today, so it stays usable. It is replaced when the parent saves a profile, and **Start the demo again** brings it back.
+- **Saved data:** one file in `DATA_DIR` (`data/` if empty). Entries older than 90 days are deleted when the server starts. The child's first name is not sent to the AI.
+- **Arabic:** Elvo and the plans speak it, but the parent page is only in English and French.
+- **Test page:** open `/?test` to see the link to moves, moods and speech.
 
 ## Production cost
 
@@ -218,7 +237,8 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 1. Push the code to GitHub. `.env` stays on your computer.
 2. On render.com, make a **Web Service** from the repository. Language: Python 3. Build command: `python --version` (there is nothing to install). Start command: `python server.py`. Health check path: `/health`.
 3. Under **Environment Variables**, add `APP_PASSWORD` (12 or more characters), `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY` and `GROQ_API_KEY`. Render gives the address and the port by itself.
-4. Deploy, open the `onrender.com` address, leave the user name empty or type anything, and enter the password.
+4. For families and the parent page, use a paid instance with a disk: the free one sleeps and forgets the saved data. Mount the disk at `/var/data`, then add `DATA_DIR=/var/data` and `TEST_ACCOUNTS`. `APP_PASSWORD` is not used then.
+5. Deploy and open the `onrender.com` address. Without `TEST_ACCOUNTS`, leave the user name empty or type anything, and enter `APP_PASSWORD`.
 
 ## Put it online with Railway
 

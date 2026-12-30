@@ -307,10 +307,13 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 .which{position:fixed;z-index:5;right:calc(8px + var(--right));bottom:calc(6px + var(--bottom));min-height:32px;padding:0 14px;border-radius:99px;background:#2e2150d9;color:#fff;font-size:13px}
 @media(max-width:820px) and (orientation:portrait){.stage:has(~.which:not([hidden])) .call{padding-bottom:calc(44px + var(--bottom))}} /* room below the call buttons */
 </style>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="kids.css">
 <script type="importmap">{"imports":{"three":"./elvo/three/three.module.min.js","three/addons/":"./elvo/three/"}}</script>
 </head>
 <body>
 <main class="stage" id="stage" data-view="home">
+  <div class="sky" aria-hidden="true"><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="shoot"></i></div>
   <div class="actor">
     <canvas id="character" role="img" aria-label="Elvo, a lavender cartoon character with the letter e on each palm"></canvas>
     <canvas id="mascot" role="img" aria-label="Elvo in 3D, a lilac character with the letter e on each palm" hidden></canvas>
@@ -339,18 +342,19 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <p class="invite" id="invite" dir="auto" aria-live="polite"></p>
   </div>
   <section class="talk" aria-label="Chat and controls">
-    <h1>Meet Elvo</h1>
+    <h1 id="title">Meet Elvo</h1>
 
     <div class="view" id="home">
-      <p class="lead">Choose your language and call. Elvo listens and answers in it.</p>
+      <p class="lead" id="lead" dir="auto">Talk about your day, ask anything, or make a plan together.</p>
       <div class="row" id="language" role="group" aria-label="Language" hidden></div>
       <button type="button" class="tap" id="start" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h7A2.5 2.5 0 0 1 15 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 16.5zM16.5 10.5 21 7.5v9l-4.5-3z" fill="currentColor"/></svg>
-        Tap to call</button>
+        <span id="start-text">Tap to call</span></button>
+      <div class="feel"><p id="feel-title" dir="auto">How do you feel today?</p><div class="feelings" id="feelings"></div></div>
+      <button type="button" class="toy my-plan" id="plan-home" hidden><span aria-hidden="true">🗺️</span> <span id="plan-home-text">My plan</span></button>
       <button type="button" class="link" id="install" hidden>Add Elvo to this device</button>
-      <p class="small">Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save the recording.</p>
-      <button type="button" class="link" id="open-controls">Moves, moods and speech test</button>
-    
+      <details class="small"><summary id="about">About Elvo and your privacy</summary><p>Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save the recording or the words. When a family is signed in, it saves the mood, a short summary, the plans and any alert for the parent page.</p></details>
+      <div class="foot"><a class="link" id="parents" href="parent.html" target="_blank" hidden>For parents</a><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
     </div>
 
     <div class="view" id="controls" hidden>
@@ -386,7 +390,8 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
     <button type="button" class="zoom" id="zoom">Close up</button>
     <button type="button" class="learn" id="learn">Lessons</button>
-    <div class="words" aria-live="polite"><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me">🔊</button><button type="button" id="next" aria-label="Next" title="Next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
+    <button type="button" class="learn plan-call" id="plan-call" hidden>My plan</button>
+    <div class="words" aria-live="polite"><div id="feel-call" hidden><div class="feelings" id="feelings-call"></div></div><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me">🔊</button><button type="button" id="next" aria-label="Next" title="Next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
       <div id="log" role="log" aria-label="Chat" tabindex="0"></div>
@@ -404,6 +409,12 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
       <button type="button" id="end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c5-5 13-5 18 0l-2.5 3-4-1.500V13a9 9 0 0 0-5 0v2.5L5.5 17z" fill="currentColor"/></svg><span>End</span></button>
     </div>
   </section>
+  <aside class="plan" id="plan" aria-labelledby="plan-name" hidden>
+    <header><b id="plan-name">My plan</b><button type="button" id="plan-close" aria-label="Close">✕</button></header>
+    <p class="plan-title"><b id="plan-title" dir="auto"></b> <span id="plan-day"></span></p>
+    <p class="plan-state" id="plan-state" role="status" dir="auto"></p>
+    <ol class="steps" id="plan-steps"></ol>
+  </aside>
 </main>
 <button type="button" class="which" id="which" title="Change character" hidden></button>
 <dialog id="choose" aria-labelledby="choose-title">
@@ -418,6 +429,8 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
   <button type="button" class="link" id="lessons-cancel">Not now</button>
 </dialog>
 <nav class="screens" id="screens" aria-label="See Elvo on another screen"><a href="screens.html#phone" aria-label="Phone" title="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></a><a href="screens.html#tablet" aria-label="Tablet" title="Tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></a><a href="screens.html#laptop" aria-label="Laptop" title="Laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="11" rx="2"/><path d="M2 19h20"/></svg></a></nav>
+<script src="faces.js"></script>
+<script src="family.js"></script>
 <script src="character.js"></script>
 <script src="lessons.js"></script>
 <script src="app.js"></script>

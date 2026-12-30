@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Elvo: sign in</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffeadf">
+<meta name="theme-color" content="#fdece2">
 <link rel="icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="theme.css">
@@ -19,15 +19,15 @@ main{position:relative;width:min(420px,100%);margin-top:124px}
 @keyframes breathe{50%{transform:scale(1.03,.98)}}
 .eyes{transform:translate(var(--look,0px),var(--down,0px));transition:transform .2s}
 .hands{transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-.shy .hands{transform:translateY(-104px)}
+.shy .hands{transform:translateY(-150px)}
 /* The password is shown: Elvo lowers one hand and peeks. */
 .hands ellipse{transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-.shy.peeking .hands ellipse:last-child{transform:translate(8px,52px)}
+.shy.peeking .hands ellipse:last-child{transform:translate(8px,48px)}
 .shy.peeking .eyes{transform:translate(4px,7px)}
-.card{position:relative;display:grid;gap:14px;padding:24px 28px 20px;border-radius:36px;background:var(--paper);box-shadow:0 10px 0 #d8c3f7,0 28px 60px #6a4bc440}
+.card{position:relative;display:grid;gap:14px;padding:24px 28px 20px;border-radius:44px;background:linear-gradient(#fffaf7,#f9f2fe);box-shadow:0 10px 0 #dccbf4,0 28px 60px #7d52bd40}
 form{display:grid;gap:14px}
 .who{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.who .toy{padding:0 10px}.who [aria-pressed=true]{--edge-colour:var(--sun-deep);background:var(--sun)}
+.who .toy{padding:0 10px}.who [aria-pressed=true]{--edge-colour:#b99bdf;background:linear-gradient(#e9dbfa,var(--body))}
 .secret{text-align:center}
 #pin{min-height:56px;font-size:30px;text-align:center;letter-spacing:.5em;padding-left:calc(18px + .5em)}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}.pad .toy{min-height:52px;padding:0;font-size:25px}
@@ -44,7 +44,7 @@ input:focus{outline:0;border-color:var(--violet)}
 .with-eye{position:relative}.with-eye input{padding-right:62px}
 input::-ms-reveal{display:none}
 .eye{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:46px;height:44px;padding:0;border:0;border-radius:14px;background:none;color:var(--violet);cursor:pointer;transition:background .15s,transform .15s}
-.eye:hover{background:#efe5fd}.eye:active{transform:scale(.88)}
+.eye:hover{background:#f1e8fc}.eye:active{transform:scale(.88)}
 .eye svg{width:28px;height:28px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .eye .open,.eye .closed{transform-origin:12px 12px;transition:transform .3s cubic-bezier(.3,1.5,.5,1),opacity .15s}
 .eye .open{transform:scaleY(.05);opacity:0}

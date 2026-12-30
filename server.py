@@ -125,6 +125,7 @@ class Handler(SimpleHTTPRequestHandler):
     # Set here because Windows can report the wrong type for some of these.
     extensions_map = SimpleHTTPRequestHandler.extensions_map | {
         ".js": "text/javascript",
+        ".webp": "image/webp",
         ".wasm": "application/wasm",
         ".riv": "application/octet-stream",
         ".glb": "model/gltf-binary",

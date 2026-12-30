@@ -38,7 +38,8 @@ Online, set your own accounts in `TEST_ACCOUNTS`, as `name:password` with commas
 | Tell | Elvo says the answer in the call, and the child ticks the finished steps | `web/family.js` |
 | Alert | Distress gives the fixed help line and an alert on the parent page. Clear phrases in English, French and Arabic are found without the AI | `DANGER` in `agent.py` |
 
-- **My child:** the first card on the parent page shows the name, age, likes, topics to avoid and times. **Edit details** changes them, and the homework, activities and exams.
+- **Four parts:** the menu of the parent page opens Today (plan, mood, what Elvo did), My child, Progress and Settings (Elvo's language, the PIN, start again). A dot in the menu shows where the parent is needed. An alert shows above every part.
+- **My child:** this part shows the name, age, likes, topics to avoid and times. **Edit details** changes them, and the homework, activities and exams.
 - **Progress:** a bar for each of the last 7 days, with the finished steps out of the steps in the plan. Only a plan that the parent approved counts, and only the newest one of a day. See `progress` in `store.py`.
 - **Someone at home:** if a person at home may be the reason for the distress, the parent page shows softer words and does not say what the child told. Ask a child protection expert to review this before real use.
 - **Sample family:** its dates are counted from today, so it stays usable. It is replaced when the parent saves a profile, and **Start the demo again** brings it back.

@@ -94,7 +94,7 @@
         if (canTick) { const b = document.createElement('button'); b.type = 'button'; b.className = 'toy yes did'; b.textContent = words.did; b.onclick = () => tick(i, true, b); li.children[1].append(b); }
       }
       return li;
-    }), stop(steps.length, { picture: '🏆', colour: '#ffc94d', title: words.finish, className: finished ? 'cup won-cup' : 'cup' }));
+    }), stop(steps.length, { picture: '🏆', colour: '#ffdc87', title: words.finish, className: finished ? 'cup won-cup' : 'cup' }));
   }
   async function tick(step, done, button) {
     const { left, top, width, height } = button.getBoundingClientRect();

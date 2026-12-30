@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Elvo for parents</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffeadf">
+<meta name="theme-color" content="#fdece2">
 <link rel="icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="theme.css">
@@ -16,28 +16,50 @@ h1,h2,h3{margin:0;font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-hei
 h1{font-size:clamp(26px,4vw,38px)}h2{font-size:23px}h3{font-size:18px}
 p{margin:0;overflow-wrap:anywhere}
 :focus-visible{outline:3px solid var(--violet);outline-offset:2px}
-.page{max-width:1120px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 18px 48px}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-bottom:22px}
-.top .mini{width:72px;animation:nod 4s ease-in-out infinite}@keyframes nod{0%,80%,100%{transform:none}86%{transform:rotate(-8deg)}93%{transform:rotate(8deg)}}
-.top>div:nth-child(2){flex:1 1 240px}
-.buttons{display:flex;flex-wrap:wrap;gap:10px}
-.buttons .toy{min-height:44px;padding:0 18px;font-size:16px;display:inline-flex;align-items:center;text-decoration:none}
-.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start}
+/* The page: a menu at the side and the panels of one part beside it. On a phone the menu is a bar at the bottom. */
+.page{display:grid;grid-template-columns:248px minmax(0,1fr);gap:24px;max-width:1320px;min-height:100dvh;margin:auto;padding:calc(22px + env(safe-area-inset-top)) 22px 40px;align-items:start;align-content:start}
+.side{position:sticky;top:22px;display:flex;flex-direction:column;gap:18px;min-height:min(680px,calc(100dvh - 44px));padding:20px 16px;border-radius:36px;background:linear-gradient(#fffaf7f2,#f4eafdf2);box-shadow:0 7px 0 #dccbf4cc,0 20px 44px #7d52bd24}
+.brand{display:flex;align-items:center;gap:12px;padding:0 6px}
+.brand .mini{flex:none;width:58px}.brand b{display:block;font:600 24px/1.1 Fredoka,Nunito,sans-serif}
+.menu{display:grid;gap:6px}
+.menu button{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;border:0;border-radius:22px;background:none;color:var(--ink);font:600 17px/1.2 Fredoka,Nunito,sans-serif;text-align:start;cursor:pointer;transition:background .15s}
+.menu button:hover{background:#fff}
+.menu [aria-current]{background:linear-gradient(#e6d8f8,var(--body))!important;box-shadow:inset 0 2px 0 #ffffff99,0 3px 0 #c3a8e6}
+.menu svg{flex:none;width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.menu .dot{width:12px;height:12px;margin-inline-start:auto;border-radius:50%;background:var(--coral-deep);box-shadow:0 0 0 3px #fffaf7}
+.actions{display:grid;gap:10px;margin-top:auto}
+.actions .toy{min-height:46px;padding:6px 14px;border-radius:22px;font-size:16px}
+/* The top panel is the place where Elvo lives. */
+.top{position:relative;display:grid;align-content:center;min-height:176px;margin-bottom:22px;padding:24px 250px 24px 34px;border-radius:40px;background:#fdece2 url(background.jpg) 50% 34%/cover;box-shadow:0 7px 0 #dccbf4cc,0 20px 44px #7d52bd24;overflow:hidden}
+.top .muted{color:var(--ink);font-size:17px}
+.top img{position:absolute;right:34px;top:16px;width:196px;height:auto;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-1.200deg)}50%{transform:rotate(1.200deg)}}
+.view{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:22px;align-items:start}
+.view.three{grid-template-columns:repeat(3,minmax(0,1fr))}.view .wide{grid-column:1/-1}
 .column{display:grid;gap:22px}
-.card{padding:24px;border-radius:32px;background:var(--paper);box-shadow:0 8px 0 #d8c3f7cc,0 20px 44px #6a4bc424;animation:settle .6s cubic-bezier(.3,1.3,.5,1) backwards}
-.column:nth-child(2) .card{animation-delay:.12s}
-@keyframes settle{from{opacity:0;transform:translateY(26px)}}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{padding:24px;border-radius:36px;background:linear-gradient(#fffaf7,#fbf6fe);box-shadow:0 7px 0 #dccbf4cc,0 20px 44px #7d52bd1f;animation:settle .5s cubic-bezier(.3,1.3,.5,1) backwards}
+@keyframes settle{from{opacity:0;transform:translateY(20px)}}
+@media(max-width:1100px){.view.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:980px){
+ .page{grid-template-columns:minmax(0,1fr);gap:16px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(104px + env(safe-area-inset-bottom))}
+ .side{display:contents}.brand{display:none}
+ .actions{order:-1;display:flex;flex-wrap:wrap;margin:0}.actions .toy{flex:1 1 auto}
+ .menu{position:fixed;z-index:4;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:560px;margin:auto;padding:7px;border-radius:30px;background:#fffaf7f7;box-shadow:0 0 0 1px #dccbf4,0 10px 34px #5a3a9647}
+ .menu button{flex-direction:column;justify-content:center;gap:3px;min-height:58px;padding:4px;font-size:13px;text-align:center}
+ .menu .dot{position:absolute;right:calc(50% - 22px);top:6px;margin:0}
+}
+@media(max-width:760px){.view{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.top{min-height:138px;padding:18px 138px 18px 22px;border-radius:32px;margin-bottom:16px}.top img{right:10px;top:14px;width:128px}.view,.column{gap:16px}}
 /* Alert */
-.alert{display:flex;gap:18px;align-items:flex-start;margin-bottom:22px;padding:22px 24px;border-radius:32px;background:#fff0ed;box-shadow:0 0 0 4px var(--coral),0 9px 0 4px var(--coral-deep);animation:settle .5s cubic-bezier(.3,1.5,.5,1)}
+.alert{display:flex;gap:18px;align-items:flex-start;margin-bottom:22px;padding:22px 24px;border-radius:36px;background:#fff0ed;box-shadow:0 0 0 4px var(--coral),0 9px 0 4px var(--coral-deep);animation:settle .5s cubic-bezier(.3,1.5,.5,1)}
 .alert .bell{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:22px;background:var(--coral);font-size:30px;animation:bell 1.6s ease-in-out infinite}
 @keyframes bell{0%,50%,100%{transform:none}10%,30%{transform:rotate(-13deg)}20%,40%{transform:rotate(13deg)}}
 .alert h2{color:#8c2017}.alert p{margin:6px 0 14px}
 /* Plan */
-.plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff1c9;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
-.plan[data-state=approved] .status{background:#cdf2e1}.plan[data-state=declined] .status{background:#f1e8e5}
-.plan[data-state=proposed]{box-shadow:0 8px 0 #ffd97f,0 20px 44px #6a4bc424}
-.why{margin:12px 0 18px;padding:13px 18px;border-radius:20px 20px 20px 6px;background:#efe5fd}
+.plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff3d6;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
+.plan[data-state=approved] .status{background:var(--lilac)}.plan[data-state=declined] .status{background:#f1e8e5}
+.plan[data-state=proposed]{box-shadow:0 7px 0 var(--glow-deep),0 20px 44px #7d52bd24}
+.why{margin:12px 0 18px;padding:13px 18px;border-radius:20px 20px 20px 6px;background:#f1e8fc}
 .why b{display:block;font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--violet)}
 .answer{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.answer .toy{flex:1 1 150px;min-height:60px;font-size:20px}
 .thinking{display:flex;align-items:center;gap:14px;font-weight:700}
@@ -50,7 +72,7 @@ p{margin:0;overflow-wrap:anywhere}
 small,.muted{color:var(--soft);font-size:15px}
 .story{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px;max-height:430px;overflow-y:auto}
 .story li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
-.story .pic{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#efe5fd;font-size:20px}.story .pic:has(svg){background:none}
+.story .pic{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#f1e8fc;font-size:20px}.story .pic:has(svg){background:none}
 .story b{display:block;font:600 16px/1.3 Fredoka,Nunito,sans-serif}
 /* The language of the child */
 .speak{display:grid;gap:10px}
@@ -60,25 +82,25 @@ small,.muted{color:var(--soft);font-size:15px}
 .tongues small{font:600 15px/1.2 Fredoka,Nunito,system-ui,sans-serif;color:inherit}
 .tongues [aria-pressed=true]{--edge-colour:var(--deep);background:var(--violet);color:#fff}
 .tongues [aria-pressed=true] .hi{color:var(--ink);animation:say-hi .6s cubic-bezier(.3,1.6,.5,1)}
-.tongues [aria-pressed=true]::after{content:"✓";position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--mint);color:#0f3d2a;font-size:16px;box-shadow:0 0 0 3px var(--paper)}
+.tongues [aria-pressed=true]::after{content:"✓";position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--glow);color:var(--ink);font-size:16px;box-shadow:0 0 0 3px var(--paper)}
 @keyframes say-hi{40%{transform:scale(1.18) rotate(-5deg)}}
 /* My child */
-.mychild{margin-bottom:22px;display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.4fr);gap:18px 26px;align-items:center}
+.mychild{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.2fr);gap:18px 26px;align-items:center}
 .who{display:flex;align-items:center;gap:16px}
-.who .icon{flex:none;display:grid;place-items:center;width:72px;height:72px;border-radius:26px;background:#efe5fd;font-size:38px}
-.who h2{font-size:27px;overflow-wrap:anywhere}.who h3{color:var(--violet);font-size:15px;margin-bottom:3px}
+.who .icon{flex:none;display:grid;place-items:center;width:84px;height:84px;border-radius:32px;background:linear-gradient(var(--lilac),var(--blush));font-size:44px}
+.who h2{font-size:28px;overflow-wrap:anywhere}
 .who .toy{margin-top:10px;min-height:44px;font-size:16px;padding:0 18px}
 .details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
-.details div{padding:12px 16px;border-radius:20px;background:var(--tint)}
+.details div{padding:12px 16px;border-radius:22px;background:var(--tint)}
 .details dt{font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--soft)}.details dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 .details .empty dd{font-weight:500;color:var(--soft)}
-#sample{grid-column:1/-1;padding:10px 16px;border-radius:16px;background:#fff1c9;color:var(--ink)}
-@media(max-width:860px){.mychild{grid-template-columns:minmax(0,1fr)}}
+#sample{grid-column:1/-1;padding:10px 16px;border-radius:16px;background:#fff3d6;color:var(--ink)}
+@media(max-width:760px){.mychild{grid-template-columns:minmax(0,1fr)}}
 /* Progress: one bar a day. The pale part is what was planned, the strong part is what is finished. */
 .progress p{min-height:1.5em}
 .bars{list-style:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:16px 0 0;padding:0}
 .bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%;height:190px;padding:0;border:0;border-radius:14px;background:none;color:inherit;font:700 14px/1.3 Nunito,system-ui,sans-serif;cursor:pointer}
-.bar:hover,.bar:focus-visible{background:#f5eefe}
+.bar:hover,.bar:focus-visible{background:#f7f1fd}
 .bar .track{display:flex;align-items:flex-end;width:24px;height:calc(var(--high)*130px);margin-top:5px;border-radius:4px 4px 0 0;background:#dccbf7;overflow:hidden}
 .bar .fill{width:100%;height:calc(var(--done)*100%);border-radius:4px 4px 0 0;background:var(--violet);transform-origin:bottom;animation:grow .7s cubic-bezier(.3,1,.5,1) backwards}
 @keyframes grow{from{transform:scaleY(0)}}
@@ -86,36 +108,42 @@ small,.muted{color:var(--soft);font-size:15px}
 .bar.now .day{color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:15px}
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;border-radius:4px;background:var(--violet)}.legend span+span::before{background:#dccbf7}
-/* The week */
-.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
-.head .toy{min-height:44px;font-size:16px;padding:0 18px}
-.facts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.facts li{display:flex;gap:12px;align-items:baseline}.facts span{flex:none}
+/* Homework, activities and exams: one panel each */
+.head{display:flex;align-items:center;gap:10px;margin-bottom:14px}.head h2{flex:1;font-size:20px}
+.head .icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:16px;background:var(--tint);font-size:21px}
+.head .toy{flex:none;min-height:44px;padding:0 16px;font-size:15px}
+.facts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.facts li{padding:10px 14px;border-radius:18px;background:var(--tint);overflow-wrap:anywhere}
+.facts b{display:block;font:600 16px/1.3 Fredoka,Nunito,sans-serif}.facts .muted{background:none;padding-inline:0}
+/* The last moods */
+.lately{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 8px}
+.lately li{display:grid;justify-items:center;gap:3px;text-align:center}.lately svg{width:54px}
+.lately b{font:600 15px/1.2 Fredoka,Nunito,sans-serif}.lately small{font-size:13px;line-height:1.3}
 /* Forms */
 dialog{width:min(480px,calc(100vw - 24px));padding:26px;border:0;border-radius:32px;background:var(--paper);color:inherit}
-dialog::backdrop{background:#2e2150a6;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+dialog::backdrop{background:#352a5ca6;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 dialog[open]{animation:settle .4s cubic-bezier(.3,1.4,.5,1)}
 form{display:grid;gap:16px}
 label{display:grid;gap:6px;align-content:start;font:600 15px/1.25 Fredoka,Nunito,sans-serif}
 input,select{width:100%;min-height:50px;padding:0 14px;border:2px solid #d9c8f5;border-radius:16px;background-color:#fff;color:inherit;font:700 16px Nunito,system-ui,sans-serif;accent-color:var(--violet);transition:border-color .15s,box-shadow .15s}
 input:hover,select:hover{border-color:#b99ae8}
-input:focus,select:focus{outline:0;border-color:var(--violet);box-shadow:0 0 0 4px #6a4bc42e}
+input:focus,select:focus{outline:0;border-color:var(--violet);box-shadow:0 0 0 4px #7d52bd2e}
 input::placeholder{color:#8576a6;font-weight:500}
 input[type=date],input[type=time]{padding-right:10px}
 ::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.65}
-select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#fff url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a4bc4' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") right 12px center/18px no-repeat}
+select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#fff url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d52bd' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") right 12px center/18px no-repeat}
 .problem{color:#a3261b;font-weight:700}
 /* The window for the week: its title and buttons stay, and only the middle scrolls. */
 #profile{width:min(720px,calc(100vw - 24px));height:min(860px,calc(100dvh - 32px));max-height:none;padding:0;overflow:hidden}
 #profile form{display:flex;flex-direction:column;gap:0;height:100%}
-#profile header{flex:none;display:flex;align-items:center;gap:14px;padding:18px 24px;background:linear-gradient(100deg,#e4d5fa,#fbe0ea)}
+#profile header{flex:none;display:flex;align-items:center;gap:14px;padding:18px 24px;background:linear-gradient(100deg,#e6d8f8,#fbe0ea)}
 #profile header div{flex:1}#profile header .mini{width:56px;flex:none}#profile header p{line-height:1.3}
-.shut{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);font-size:18px;cursor:pointer}.shut:hover{background:#f5eefe}
-.scroll{flex:1;min-height:0;display:grid;align-content:start;gap:18px;padding:22px 24px 26px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5aeea transparent}
+.shut{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);font-size:18px;cursor:pointer}.shut:hover{background:#f7f1fd}
+.scroll{flex:1;min-height:0;display:grid;align-content:start;gap:18px;padding:22px 24px 26px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c9b0e6 transparent}
 #profile footer{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:14px 24px 20px;border-top:2px solid #eee3fc}
 #profile footer .problem{flex:1 1 200px}#profile footer .problem:empty{flex-basis:0}#profile footer .toy{min-width:130px}
-.part{display:grid;gap:14px;margin:0;padding:18px;border:0;border-radius:26px;background:var(--tint,#f5eefe)}
-.part.homework{--tint:#eaf4fe}.part.sports{--tint:#e6f8f0}.part.exams{--tint:#fdeef5}
+.part{display:grid;gap:14px;margin:0;padding:18px;border:0;border-radius:26px;background:var(--tint,#f7f1fd)}
+.part.homework{--tint:#ebebfc}.part.sports{--tint:#f3e8fb}.part.exams{--tint:#fce9f3}
 /* A float puts the title inside the coloured box, which a legend does not do by itself. */
 .part legend{float:left;width:100%;display:flex;align-items:center;gap:10px;margin:0;padding:0;font:600 20px/1.2 Fredoka,Nunito,sans-serif}
 .part .icon{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#fff;font-size:21px}
@@ -144,7 +172,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 }
 /* The child's PIN */
 .key{display:grid;gap:12px}
-.key.new{order:-1;box-shadow:0 0 0 4px var(--sun),0 9px 0 4px var(--sun-deep)}
+.key.new{box-shadow:0 0 0 4px var(--glow),0 9px 0 4px var(--glow-deep)}
 #key-copied:empty{display:none}#key-copied{font-weight:700;font-size:15px}
 #pin-dialog form{text-align:center}
 #pin-dialog .mini{width:104px;margin:0 auto -6px}
@@ -156,23 +184,25 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 <div class="sky" aria-hidden="true"><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="shoot"></i></div>
 
 <div class="page" id="page" hidden>
-  <header class="top">
-    <div class="mini" data-elvo></div>
-    <div><h1 id="hello"></h1><p id="today" class="muted"></p></div>
-    <div class="buttons"><button class="toy" id="tongue"></button><button class="toy violet" id="to-elvo" data-t="toElvo"></button><button class="toy" id="out" data-t="out"></button></div>
-  </header>
-  <p class="problem" id="problem" role="alert"></p>
-  <section class="alert" id="alert" role="alert" hidden>
-    <div class="bell" aria-hidden="true">🔔</div>
-    <div><h2 id="alert-title"></h2><p id="alert-text"></p><button class="toy no" id="alert-seen" data-t="seen"></button></div>
-  </section>
-  <section class="card mychild" aria-labelledby="my-child">
-    <p id="sample" data-t="sample"></p>
-    <div class="who"><span class="icon" aria-hidden="true">🧒</span><div><h3 id="my-child" data-t="myChild"></h3><h2 id="child-name" dir="auto"></h2><p class="muted" id="child-age"></p><button class="toy violet" id="edit-child" data-t="editChild"></button></div></div>
-    <dl class="details" id="details"></dl>
-  </section>
-  <div class="grid">
-    <div class="column">
+  <div class="side">
+    <div class="brand"><div class="mini" data-elvo></div><div><b>Elvo</b><span class="muted" data-t="forParents"></span></div></div>
+    <nav class="menu" id="menu" data-label="menu">
+      <button type="button" id="go-today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/></svg><span data-t="todayTab"></span><i class="dot" id="dot-today" role="img" data-label="needsYou" hidden></i></button>
+      <button type="button" id="go-child"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500q3.500 3 7 0M9 10h.01M15 10h.01"/></svg><span data-t="myChild"></span></button>
+      <button type="button" id="go-progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V5M19 20v-9"/></svg><span data-t="progress"></span></button>
+      <button type="button" id="go-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.500"/><circle cx="8" cy="16" r="2.500"/></svg><span data-t="settings"></span><i class="dot" id="dot-settings" role="img" data-label="needsYou" hidden></i></button>
+    </nav>
+    <div class="actions"><button class="toy violet" id="to-elvo" data-t="toElvo"></button><button class="toy" id="tongue"></button><button class="toy" id="out" data-t="out"></button></div>
+  </div>
+  <main>
+    <header class="top"><h1 id="hello" dir="auto"></h1><p id="today" class="muted"></p><img src="mascot.webp" width="459" height="605" alt=""></header>
+    <p class="problem" id="problem" role="alert"></p>
+    <section class="alert" id="alert" role="alert" hidden>
+      <div class="bell" aria-hidden="true">🔔</div>
+      <div><h2 id="alert-title"></h2><p id="alert-text"></p><button class="toy no" id="alert-seen" data-t="seen"></button></div>
+    </section>
+
+    <div class="view" id="view-today">
       <section class="card plan" id="plan">
         <div class="thinking" id="thinking" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-t="thinking"></span></div>
         <div id="plan-none"><h2 data-t="noPlan"></h2><p class="muted" data-t="noPlanText"></p></div>
@@ -184,18 +214,35 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
           <div class="answer" id="answer"><button class="toy yes" id="yes" data-t="yes"></button><button class="toy no" id="no" data-t="no"></button></div>
         </div>
       </section>
-      <section class="card progress"><h2 data-t="progress"></h2><p class="muted" id="progress-text" role="status"></p>
-        <div id="progress-box" hidden><ol class="bars" id="bars"></ol><div class="legend"><span data-t="finishedSteps"></span><span data-t="leftSteps"></span></div></div></section>
-      <section class="card"><h2 data-t="story"></h2><p class="muted" id="story-none" data-t="storyNone"></p><ol class="story" id="story" tabindex="0"></ol></section>
+      <div class="column">
+        <section class="card"><h2 data-t="mood" style="margin-bottom:14px"></h2><div class="mood"><div class="big" id="mood-face"></div><div><b id="mood-name"></b><span id="mood-text" dir="auto"></span> <small id="mood-time"></small></div></div></section>
+        <section class="card"><h2 data-t="story"></h2><p class="muted" id="story-none" data-t="storyNone"></p><ol class="story" id="story" tabindex="0"></ol></section>
+      </div>
     </div>
-    <div class="column">
-      <section class="card"><h2 data-t="mood" style="margin-bottom:14px"></h2><div class="mood"><div class="big" id="mood-face"></div><div><b id="mood-name"></b><span id="mood-text" dir="auto"></span> <small id="mood-time"></small></div></div></section>
-      <section class="card"><div class="head"><h2 data-t="week"></h2><button class="toy" id="edit" data-t="edit"></button></div><p class="muted" id="week-none" data-t="weekNone"></p><ul class="facts" id="facts"></ul></section>
+
+    <div class="view three" id="view-child" hidden>
+      <section class="card mychild wide" aria-labelledby="child-name">
+        <p id="sample" data-t="sample"></p>
+        <div class="who"><span class="icon" aria-hidden="true">🧒</span><div><h2 id="child-name" dir="auto"></h2><p class="muted" id="child-age"></p><button class="toy violet" id="edit-child" data-t="editChild"></button></div></div>
+        <dl class="details" id="details"></dl>
+      </section>
+      <section class="card" style="--tint:#ebebfc"><div class="head"><span class="icon" aria-hidden="true">📚</span><h2 data-t="homework"></h2><button class="toy" id="edit-homework" data-t="edit"></button></div><ul class="facts" id="list-homework"></ul></section>
+      <section class="card" style="--tint:#f3e8fb"><div class="head"><span class="icon" aria-hidden="true">⚽</span><h2 data-t="sports"></h2><button class="toy" id="edit-sports" data-t="edit"></button></div><ul class="facts" id="list-sports"></ul></section>
+      <section class="card" style="--tint:#fce9f3"><div class="head"><span class="icon" aria-hidden="true">🧠</span><h2 data-t="exams"></h2><button class="toy" id="edit-exams" data-t="edit"></button></div><ul class="facts" id="list-exams"></ul></section>
+    </div>
+
+    <div class="view" id="view-progress" hidden>
+      <section class="card progress"><h2 data-t="stepsWeek"></h2><p class="muted" id="progress-text" role="status"></p>
+        <div id="progress-box" hidden><ol class="bars" id="bars"></ol><div class="legend"><span data-t="finishedSteps"></span><span data-t="leftSteps"></span></div></div></section>
+      <section class="card"><h2 data-t="lately"></h2><p class="muted" id="lately-none" data-t="noMoodText"></p><ol class="lately" id="lately"></ol></section>
+    </div>
+
+    <div class="view" id="view-settings" hidden>
       <section class="card speak"><h2 id="speak-title" data-t="speak"></h2><p class="muted" id="speak-text"></p><div class="tongues" id="tongues" role="group" aria-labelledby="speak-title"></div></section>
       <section class="card key" id="key"><h2 id="key-title"></h2><p id="key-text" class="muted"></p><div class="buttons"><button class="toy" id="key-set"></button><button class="toy" id="key-link" data-t="copyLink"></button></div><p id="key-copied" role="status"></p></section>
-      <section class="card"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>
+      <section class="card wide"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>
     </div>
-  </div>
+  </main>
 </div>
 
 <dialog id="profile" aria-labelledby="profile-title">

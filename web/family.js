@@ -3,24 +3,24 @@
 (root => {
   const $ = id => document.getElementById(id);
   const TEXT = {
-    en: { title: 'Meet Elvo', lead: 'Talk about your day, ask anything, or make a plan together.', start: 'Tap to call', feel: 'How do you feel today?', plan: 'My plan', parents: 'For parents',
+    en: { title: 'Meet Elvo', lead: 'Talk about your day, ask anything, or make a plan together.', start: 'Tap to call', feel: 'How do you feel today?', plan: 'My plan', out: 'Sign out',
       waiting: 'Waiting for your grown-up to say yes', approved: 'Your grown-up said yes! Tap ✓ when a step is done.', declined: 'Not this one. Tell Elvo what you want to do.', thinking: 'Elvo is thinking of a plan', none: 'No plan yet. Tell Elvo about your day!', all: 'You did it all! Elvo is proud of you.', tomorrow: 'For tomorrow', minutes: 'min', finished: 'Finished', first: 'First', close: 'Close', about: 'About Elvo and your privacy',
       moods: { happy: ['Happy', 'I feel happy'], excited: ['Excited', 'I feel excited'], calm: ['Calm', 'I feel calm'], tired: ['Tired', 'I feel tired'], worried: ['Worried', 'I feel worried'], sad: ['Sad', 'I feel sad'], angry: ['Angry', 'I feel angry'] } },
-    fr: { title: 'Voici Elvo', lead: 'Raconte ta journée, pose tes questions, ou faites un plan ensemble.', start: 'Appeler Elvo', feel: 'Comment te sens-tu ?', plan: 'Mon plan', parents: 'Pour les parents',
+    fr: { title: 'Voici Elvo', lead: 'Raconte ta journée, pose tes questions, ou faites un plan ensemble.', start: 'Appeler Elvo', feel: 'Comment te sens-tu ?', plan: 'Mon plan', out: 'Se déconnecter',
       waiting: 'On attend le oui de ton adulte', approved: 'Ton adulte a dit oui ! Touche ✓ après chaque étape.', declined: 'Pas celui-ci. Dis à Elvo ce que tu veux faire.', thinking: 'Elvo prépare un plan', none: 'Pas encore de plan. Raconte ta journée à Elvo !', all: 'Tu as tout fini ! Elvo est fière de toi.', tomorrow: 'Pour demain', minutes: 'min', finished: 'Terminé', first: "D'abord", close: 'Fermer', about: 'Elvo et ta vie privée',
       moods: { happy: ['Joie', 'Je me sens bien'], excited: ['Énergie', "J'ai plein d'énergie"], calm: ['Calme', 'Je suis calme'], tired: ['Fatigue', "J'ai sommeil"], worried: ['Souci', "Je m'inquiète"], sad: ['Tristesse', 'Je suis triste'], angry: ['Colère', 'Je suis en colère'] } },
-    ar: { title: 'تعرّف على إلفو', lead: 'احكِ عن يومك، أو اسأل أي سؤال، أو لنضع خطة معًا.', start: 'اتصل بإلفو', feel: 'كيف تشعر اليوم؟', plan: 'خطتي', parents: 'للوالدين',
+    ar: { title: 'تعرّف على إلفو', lead: 'احكِ عن يومك، أو اسأل أي سؤال، أو لنضع خطة معًا.', start: 'اتصل بإلفو', feel: 'كيف تشعر اليوم؟', plan: 'خطتي', out: 'تسجيل الخروج',
       waiting: 'ننتظر موافقة الشخص الكبير', approved: 'وافق الشخص الكبير! اضغط ✓ بعد كل خطوة.', declined: 'ليس هذه الخطة. قل لإلفو ماذا تريد أن تفعل.', thinking: 'إلفو تفكر في خطة', none: 'لا توجد خطة بعد. احكِ لإلفو عن يومك!', all: 'أنهيت كل شيء! إلفو فخورة بك.', tomorrow: 'للغد', minutes: 'دقيقة', finished: 'انتهى', first: 'أولًا', close: 'إغلاق', about: 'عن إلفو وخصوصيتك',
       moods: { happy: ['سعادة', 'أشعر بالسعادة'], excited: ['حماس', 'أشعر بالحماس'], calm: ['هدوء', 'أشعر بالهدوء'], tired: ['تعب', 'أشعر بالتعب'], worried: ['قلق', 'أشعر بالقلق'], sad: ['حزن', 'أشعر بالحزن'], angry: ['غضب', 'أشعر بالغضب'] } },
   };
   let app = null, on = false, plan = null, thinking = false, words = TEXT.en, drawn = '', timer = null, asking = false;
   const memory = { get: () => { try { return localStorage.getItem('told'); } catch { return memory.now; } }, set: value => { memory.now = value; try { localStorage.setItem('told', value); } catch { /* only for this visit */ } } };
-  const toSignIn = () => { location.replace('login.html'); return new Promise(() => {}); }; // nothing goes on while the page changes
+  const toSignIn = (page = 'login.html') => { location.replace(page); return new Promise(() => {}); }; // nothing goes on while the page changes
 
   const ready = fetch('api/me').then(r => r.json()).catch(() => ({})).then(me => {
-    if (me.accounts && !me.signed_in) return toSignIn();
+    if (me.accounts && me.role !== 'child') return toSignIn(me.role === 'parent' ? 'parent.html' : 'login.html');
     on = Boolean(me.accounts);
-    for (const id of ['plan-home', 'plan-call', 'parents']) $(id).hidden = !on;
+    for (const id of ['plan-home', 'plan-call', 'sign-out']) $(id).hidden = !on;
     return me;
   });
 
@@ -34,7 +34,7 @@
   }
   function language(code) {
     words = TEXT[code] || TEXT.en;
-    for (const [id, key] of Object.entries({ title: 'title', lead: 'lead', 'start-text': 'start', 'feel-title': 'feel', 'plan-home-text': 'plan', 'plan-call': 'plan', 'plan-name': 'plan', parents: 'parents', about: 'about' })) $(id).textContent = words[key];
+    for (const [id, key] of Object.entries({ title: 'title', lead: 'lead', 'start-text': 'start', 'feel-title': 'feel', 'plan-home-text': 'plan', 'plan-call': 'plan', 'plan-name': 'plan', 'sign-out': 'out', about: 'about' })) $(id).textContent = words[key];
     $('plan-close').setAttribute('aria-label', words.close);
     moodButtons($('feelings')); moodButtons($('feelings-call')); drawn = ''; draw();
   }
@@ -73,7 +73,7 @@
       asking = true;
       try {
         const reply = await fetch(`api/news?now=${localNow()}`);
-        if (reply.status === 401) return toSignIn();
+        if (reply.status === 401) return toSignIn('login.html#child');
         if (reply.ok) { ({ plan, thinking } = await reply.json()); draw(); await tell(); }
       } catch { /* no internet for a moment: the next try will work */ } finally { asking = false; }
     }
@@ -100,6 +100,7 @@
       app = page;
       for (const id of ['plan-home', 'plan-call']) $(id).onclick = () => open();
       $('plan-close').onclick = () => open(false);
+      $('sign-out').onclick = async () => { await fetch('api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); toSignIn('login.html#child'); };
       if (on) { news(); document.addEventListener('visibilitychange', () => { if (!document.hidden) news(); }); }
     },
   };

@@ -17,16 +17,17 @@ from pathlib import Path
 from voice import ROOT, read_env
 
 DAY = 86400
-SIGNED_IN = {"child": 30 * DAY, "parent": DAY / 2}  # seconds until the visitor signs in again. The parent's part closes sooner
+SIGNED_IN = {"child": 30 * DAY, "parent": DAY / 2}  # seconds until the visitor signs in again. The parent page closes sooner
 KEEP = 90 * DAY  # older moods, plans and alerts are deleted
 SAME_MOOD = 600  # seconds in which the same mood is not written down twice
 SAME_ALERT = 600  # seconds in which more signs of distress belong to the same alert
-TRIES, TRIES_TIME = 20, 900  # wrong passwords or PINs for one family, and the seconds until they are forgotten
+TRIES, TRIES_TIME = {"password": 20, "pin": 10}, 900  # wrong ones for one family, and the seconds until they are forgotten
 KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
 LANGUAGES = ("en", "fr", "ar")
+PIN = re.compile(r"[0-9]{4}")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 TABLES = """
-create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text not null, profile text);
+create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text);
 create table if not exists sessions (token text primary key, family integer not null, kind text not null, until real not null);
 create table if not exists moods (id integer primary key, family integer not null, at real not null, mood text not null, summary text not null);
 create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
@@ -134,12 +135,12 @@ def matches(secret, saved):
 
 
 def read_accounts(text, public):
-    """TEST_ACCOUNTS: "name:password:pin", with commas between accounts."""
+    """TEST_ACCOUNTS: "name:password", with commas between accounts. "name:password:1234" also gives the child a first PIN."""
     accounts = []
     for part in filter(None, (part.strip() for part in text.split(","))):
-        name, password, pin = (*part.split(":"), "", "", "")[:3] if part.count(":") == 2 else ("", "", "")
-        if not re.fullmatch(r"[a-z0-9_-]{2,30}", name) or not re.fullmatch(r"\d{4,8}", pin) or len(password) < (12 if public else 6):
-            raise ValueError(f"Each of TEST_ACCOUNTS must be name:password:pin, with a small-letter name, a password of {12 if public else 6} or more characters without : or , and a PIN of 4 to 8 digits.")
+        name, password, pin = (part.split(":") + [""] * 3)[:3] if part.count(":") < 3 else ("", "", "")
+        if not re.fullmatch(r"[a-z0-9_-]{2,30}", name) or pin and not PIN.fullmatch(pin) or len(password) < (12 if public else 6):
+            raise ValueError(f"Each of TEST_ACCOUNTS must be name:password or name:password:pin, with a small-letter name, a password of {12 if public else 6} or more characters without : or , and a PIN of 4 digits.")
         accounts.append((name, password, pin))
     if len({name for name, *_ in accounts}) < len(accounts):
         raise ValueError("Two of TEST_ACCOUNTS have the same name.")
@@ -154,15 +155,17 @@ class Store:
         self.db.row_factory = sqlite3.Row
         with self.open() as db:
             db.executescript(TABLES)
+            if any(column["name"] == "pin" and column["notnull"] for column in db.execute("pragma table_info(families)")):  # made before children had a PIN of their own
+                db.executescript("alter table families drop column pin; alter table families add column pin text; delete from sessions;")
             for table in ("moods", "plans", "alerts"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from sessions where until < ?", (clock(),))
             for name, password, pin in accounts:
                 old = db.execute("select * from families where name = ?", (name,)).fetchone()
                 if not old:
-                    db.execute("insert into families (name, password, pin) values (?, ?, ?)", (name, scramble(password), scramble(pin)))
-                elif not matches(password, old["password"]) or not matches(pin, old["pin"]):  # changed in the settings: everybody signs in again
-                    db.execute("update families set password = ?, pin = ? where id = ?", (scramble(password), scramble(pin), old["id"]))
+                    db.execute("insert into families (name, password, pin) values (?, ?, ?)", (name, scramble(password), scramble(pin) if pin else None))
+                elif not matches(password, old["password"]):  # changed in the settings: everybody signs in again. The PIN stays as the parent chose it
+                    db.execute("update families set password = ? where id = ?", (scramble(password), old["id"]))
                     db.execute("delete from sessions where family = ?", (old["id"],))
             names = [name for name, *_ in accounts]  # an account that was taken out of the settings can no longer be used
             db.execute(f"delete from sessions where family not in (select id from families where name in ({','.join('?' * len(names))}))", names)
@@ -178,7 +181,7 @@ class Store:
             return None
         folder = Path(get("DATA_DIR") or ROOT / "data")
         folder.mkdir(parents=True, exist_ok=True)
-        return cls(folder / "elvo.db", accounts or [("demo", "elvo-demo", "1234")])
+        return cls(folder / "elvo.db", accounts or [("demo", "elvo-demo", "")])
 
     @contextmanager
     def open(self):
@@ -192,7 +195,7 @@ class Store:
         now = self.clock()
         with self.lock:  # counted before the slow check, so many tries at once do not help
             recent = [at for at in self.wrong.get(key, []) if now - at < TRIES_TIME]
-            if len(recent) >= TRIES:
+            if len(recent) >= TRIES[key[0]]:
                 raise Wrong("Too many tries. Wait 15 minutes, then try again.", 429)
             self.wrong[key] = recent + [now]
         good = matches(secret, saved)
@@ -207,20 +210,39 @@ class Store:
             db.execute("insert into sessions values (?, ?, ?, ?)", (hashlib.sha256(token.encode()).hexdigest(), family, kind, self.clock() + SIGNED_IN[kind]))
         return token
 
-    def sign_in(self, name, password):
-        name = name.strip().lower()
+    def _find(self, name):
         with self.open() as db:
-            row = db.execute("select * from families where name = ?", (name,)).fetchone() if name in self.names else None
+            return db.execute("select * from families where name = ?", (name,)).fetchone() if name in self.names else None
+
+    def sign_in(self, name, password):
+        """The parent."""
+        name = name.strip().lower()
+        row = self._find(name)
         if not row or not self._try(("password", name), password, row["password"]):
             raise Wrong("That name or password is not right.", 401)
+        return self._start(row["id"], "parent")
+
+    def child_sign_in(self, name, pin):
+        """The child, with the PIN that the parent created."""
+        name = name.strip().lower()
+        row = self._find(name)
+        if not row or not row["pin"] or not self._try(("pin", name), pin, row["pin"]):
+            raise Wrong("That family name or PIN is not right. Ask your grown-up for help.", 401)
         return self._start(row["id"], "child")
 
-    def unlock(self, family, pin):
+    def set_pin(self, family, pin):
+        """A new PIN for the child. Whoever used the old one signs in again."""
+        if not PIN.fullmatch(pin):
+            raise Wrong("The PIN needs exactly 4 digits.")
         with self.open() as db:
-            saved = db.execute("select pin from families where id = ?", (family,)).fetchone()["pin"]
-        if not self._try(("pin", family), pin, saved):
-            raise Wrong("That PIN is not right.", 403)
-        return self._start(family, "parent")
+            db.execute("update families set pin = ? where id = ?", (scramble(pin), family))
+            db.execute("delete from sessions where family = ? and kind = 'child'", (family,))
+
+    def account(self, family):
+        """The name of the family, and True if the child has a PIN."""
+        with self.open() as db:
+            row = db.execute("select name, pin from families where id = ?", (family,)).fetchone()
+        return row["name"], bool(row["pin"])
 
     def who(self, token, kind):
         """The family of this sign-in, or None."""

@@ -2,7 +2,7 @@
 (async () => {
   const $ = id => document.getElementById(id);
   const TEXT = {
-    en: { gate: 'This part is for parents', pin: 'Parent PIN', open: 'Open', back: 'Back to Elvo', toElvo: 'Elvo for my child', out: 'Lock', hello: name => `${name}'s day`,
+    en: { toElvo: 'Open Elvo for my child', out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'On the sign-in page, choose Child and enter:', family: 'Family name', pinHidden: 'The 4 digits you chose', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', savePin: 'Save PIN', hello: name => `${name}'s day`,
       seen: 'I am taking care of it', thinking: 'Elvo is making a plan', noPlan: 'No plan yet', noPlanText: 'When your child talks with Elvo about the day, a plan appears here for you to approve.',
       why: 'Why Elvo suggests this', yes: 'Approve', no: 'Decline', proposed: 'Waiting for your answer', approved: 'You approved it', declined: 'You declined it', tomorrow: 'for tomorrow', done: (a, b) => `${a} of ${b} steps finished`,
       story: 'What Elvo did', storyNone: 'Nothing yet. Start a call and tell Elvo how you feel.', noticed: 'Noticed the mood', planned: 'Made a plan and asked you', saidYes: 'You approved the plan', saidNo: 'You declined the plan', alerted: 'Alerted you',
@@ -13,7 +13,7 @@
       alert: [name => `${name} may need you now`, 'Elvo noticed signs of serious distress and told your child to go to a trusted grown-up. Stay calm, sit together and listen. If anyone is in danger, call the emergency number.'],
       calm: [name => `${name} seems upset`, 'A calm moment without questions would help. Your child may also want to talk to another trusted grown-up, such as a teacher.'],
       moods: { happy: 'Happy', excited: 'Excited', calm: 'Calm', tired: 'Tired', worried: 'Worried', sad: 'Sad', angry: 'Angry' } },
-    fr: { gate: 'Cette partie est pour les parents', pin: 'Code parent', open: 'Ouvrir', back: 'Retour à Elvo', toElvo: 'Elvo pour mon enfant', out: 'Verrouiller', hello: name => `La journée de ${name}`,
+    fr: { toElvo: 'Ouvrir Elvo pour mon enfant', out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: 'Sur la page de connexion, choisir Enfant et entrer :', family: 'Nom de la famille', pinHidden: 'Les 4 chiffres choisis', makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', savePin: 'Enregistrer', hello: name => `La journée de ${name}`,
       seen: "Je m'en occupe", thinking: 'Elvo prépare un plan', noPlan: 'Pas encore de plan', noPlanText: 'Quand votre enfant raconte sa journée à Elvo, un plan apparaît ici pour votre accord.',
       why: 'Pourquoi Elvo propose cela', yes: 'Accepter', no: 'Refuser', proposed: 'En attente de votre réponse', approved: 'Vous avez accepté', declined: 'Vous avez refusé', tomorrow: 'pour demain', done: (a, b) => `${a} étape(s) sur ${b} terminée(s)`,
       story: "Ce qu'Elvo a fait", storyNone: "Rien pour l'instant. Commencez un appel et dites à Elvo comment vous vous sentez.", noticed: "A remarqué l'humeur", planned: 'A préparé un plan et vous a demandé', saidYes: 'Vous avez accepté le plan', saidNo: 'Vous avez refusé le plan', alerted: 'Vous a alerté',
@@ -27,7 +27,7 @@
   };
   let lang; try { lang = localStorage.getItem('parent-language'); } catch { /* not allowed */ }
   if (!TEXT[lang]) lang = navigator.language.startsWith('fr') ? 'fr' : 'en';
-  let t = TEXT[lang], data = null, drawn = '', timer = null, known = null;
+  let t = TEXT[lang], data = null, drawn = '', timer = null, known = null, asked = false;
 
   async function send(path, body = {}) {
     const reply = await fetch(`api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error(t.offline); });
@@ -99,6 +99,10 @@
       return li;
     }));
 
+    $('key').classList.toggle('new', !data.has_pin); $('key-facts').hidden = !data.has_pin; $('key-account').textContent = data.account;
+    $('key-title').textContent = data.has_pin ? t.key : t.newKey; $('key-text').textContent = data.has_pin ? t.keyText : t.newKeyText; $('key-set').textContent = data.has_pin ? t.changePin : t.makePin;
+    $('key-set').classList.toggle('violet', !data.has_pin);
+
     $('sample').hidden = !data.sample;
     const week = [...Array(7).keys()].map(i => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'short' })); // 1 January 2024 was a Monday
     $('facts').replaceChildren(...[
@@ -114,15 +118,15 @@
     try {
       const reply = await fetch(`api/parent?now=${localNow()}`);
       if (reply.status === 401) return location.replace('login.html');
-      if (reply.status === 403) return gate();
       data = await reply.json(); $('problem').textContent = '';
       const alerts = data.alerts.filter(a => !a.seen).map(a => a.id).join();
       if (known !== null && alerts && alerts !== known) ping();
-      known = alerts; $('gate').hidden = true; $('page').hidden = false; draw();
+      known = alerts; $('page').hidden = false; draw();
+      if (!data.has_pin && !asked) askPin(); // the first thing to do
+      asked = true;
     } catch { $('problem').textContent = t.offline; }
     timer = setTimeout(load, document.hidden ? 10000 : 2500);
   }
-  function gate() { clearTimeout(timer); data = null; $('profile').close(); $('sure').close(); $('page').hidden = true; $('gate').hidden = false; $('pin').value = ''; $('pin').focus(); }
   // Does one thing, then shows how it is now.
   async function act(path, body, button) {
     if (button) button.disabled = true;
@@ -168,25 +172,35 @@
     try { await send('parent/profile', { profile }); $('profile').close(); load(); } catch (error) { $('profile-problem').textContent = error.message; }
   };
 
+  // ---- the child's PIN
+  function askPin() { $('pin').value = ''; $('pin-problem').textContent = ''; $('pin-dialog').showModal(); }
+  $('key-set').onclick = askPin; $('pin-close').onclick = () => $('pin-dialog').close();
+  $('pin').oninput = () => { $('pin').value = $('pin').value.replace(/\D/g, ''); };
+  $('pin-form').onsubmit = async event => {
+    event.preventDefault();
+    try { await send('parent/pin', { pin: $('pin').value }); $('pin-dialog').close(); party(); drawn = ''; load(); } catch (error) { $('pin-problem').textContent = error.message; }
+  };
+
   // ---- buttons
   $('yes').onclick = async () => { const { left, top, width } = $('yes').getBoundingClientRect(); if (await act('parent/decide', { plan: data.plan.id, approve: true }, $('yes'))) party(left + width / 2, top); };
   $('no').onclick = () => act('parent/decide', { plan: data.plan.id, approve: false }, $('no'));
   $('alert-seen').onclick = () => act('parent/seen', { alert: data.alerts.find(a => !a.seen).id }, $('alert-seen'));
   $('reset').onclick = () => $('sure').showModal(); $('sure-no').onclick = () => $('sure').close();
   $('sure-yes').onclick = () => { $('sure').close(); act('parent/reset', {}, $('reset')); };
-  $('out').onclick = async () => { await send('parent/lock').catch(() => {}); gate(); };
-  $('to-elvo').onclick = async event => { event.preventDefault(); await send('parent/lock').catch(() => {}); location.href = './'; }; // the child gets the device, so the parent part closes
-  $('tongue').onclick = () => { lang = lang === 'en' ? 'fr' : 'en'; try { localStorage.setItem('parent-language', lang); } catch { /* only for this visit */ } translate(); };
-  $('gate-form').onsubmit = async event => {
-    event.preventDefault(); $('gate-problem').textContent = '';
-    try { await send('parent/unlock', { pin: $('pin').value }); known = null; load(); } catch (error) { $('gate-problem').textContent = error.message; $('pin').select(); }
+  const leave = async page => { await send('logout').catch(() => {}); location.replace(page); };
+  $('out').onclick = () => leave('login.html#parent');
+  $('to-elvo').onclick = () => { // the child gets this device, so the parent signs out first
+    if (!data.has_pin) return askPin();
+    try { localStorage.setItem('family', data.account); } catch { /* the child types the name */ }
+    leave('login.html#child');
   };
+  $('tongue').onclick = () => { lang = lang === 'en' ? 'fr' : 'en'; try { localStorage.setItem('parent-language', lang); } catch { /* only for this visit */ } translate(); };
   for (const e of document.querySelectorAll('[data-elvo]')) e.innerHTML = elvoFace();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && data) load(); });
 
   translate();
   const me = await fetch('api/me').then(r => r.json()).catch(() => ({}));
   if (!me.accounts) return location.replace('./');
-  if (!me.signed_in) return location.replace('login.html');
-  if (me.parent) load(); else gate();
+  if (me.role !== 'parent') return location.replace(me.role === 'child' ? './' : 'login.html'); // a child goes back to Elvo
+  load();
 })();

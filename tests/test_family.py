@@ -1,6 +1,8 @@
 """Families: signing in, the parent page, and the agent that notices, plans and alerts."""
 
+import contextlib
 import json
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -16,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent import CARE, DANGER, Agent, check_plan, fixed_steps, simple_plan, time_left
 from brain import HELP, UNSURE
 from server import Handler, Public, make_server
-from store import Store, Wrong, check_profile, read_accounts, sample
+from store import Store, Wrong, check_profile, read_accounts, sample, scramble
 from voice import VoiceError
 
 MONDAY = datetime(2027, 1, 4, 16, 10)
@@ -57,7 +59,7 @@ class FamilyTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path, self.now = Path(folder.name) / "elvo.db", 1000.0
         self.store = self.open(("demo", "secret-word", "1234"), ("other", "secret-word", "9876"))
-        self.demo, self.other = (self.store.who(self.store.sign_in(name, "secret-word"), "child") for name in ("demo", "other"))
+        self.demo, self.other = (self.store.who(self.store.sign_in(name, "secret-word"), "parent") for name in ("demo", "other"))
 
     def open(self, *accounts):
         store = Store(self.path, accounts, clock=lambda: self.now)
@@ -76,9 +78,9 @@ class FamilyTest(unittest.TestCase):
     # ---- signing in and saving
 
     def test_accounts(self):
-        self.assertEqual(read_accounts(" a1:long-password-1:1234 , b2:long-password-2:123456", True), [("a1", "long-password-1", "1234"), ("b2", "long-password-2", "123456")])
+        self.assertEqual(read_accounts(" a1:long-password-1:1234 , b2:long-password-2", True), [("a1", "long-password-1", "1234"), ("b2", "long-password-2", "")])
         self.assertEqual(read_accounts("", True), [])
-        for text in ("a1:short:1234", "a1:long-password-1", "a1:long-password-1:12", "A 1:long-password-1:1234", "a1:long-password-1:1234,a1:long-password-1:1234"):
+        for text in ("a1:short:1234", "a1", "a1:long-password-1:12", "a1:long-password-1:1234:5", "A 1:long-password-1:1234", "a1:long-password-1:1234,a1:long-password-1:1234"):
             with self.subTest(text), self.assertRaises(ValueError):
                 read_accounts(text, True)
 
@@ -88,27 +90,58 @@ class FamilyTest(unittest.TestCase):
                 self.store.sign_in(name, password)
         for _ in range(30):
             with self.assertRaises(Wrong) as caught:
-                self.store.unlock(self.demo, "0000")
+                self.store.child_sign_in("demo", "0000")
         self.assertEqual(caught.exception.status, 429)
         with self.assertRaises(Wrong):
-            self.store.unlock(self.demo, "1234")
+            self.store.child_sign_in("demo", "1234")
+        self.assertEqual(self.store.who(self.store.sign_in("demo", "secret-word"), "parent"), self.demo)  # the parent is not locked out by the child
         self.now += 901
-        self.assertEqual(self.store.who(self.store.unlock(self.demo, "1234"), "parent"), self.demo)
+        self.assertEqual(self.store.who(self.store.child_sign_in("demo", "1234"), "child"), self.demo)
 
     def test_sign_in_ends(self):
         token = self.store.sign_in("Demo ", "secret-word")
-        self.assertIsNone(self.store.who(token, "parent"))
-        self.assertIsNone(self.store.who("", "child"))
+        self.assertIsNone(self.store.who(token, "child"))
+        self.assertIsNone(self.store.who("", "parent"))
         again = self.open(("demo", "secret-word", "1234"))  # a restart keeps the sign-in
-        self.assertEqual(again.who(token, "child"), self.demo)
+        self.assertEqual(again.who(token, "parent"), self.demo)
         changed = self.open(("demo", "another-word", "1234"))
-        self.assertIsNone(changed.who(token, "child"))
+        self.assertIsNone(changed.who(token, "parent"))
         with self.assertRaises(Wrong):
             changed.sign_in("other", "secret-word")  # taken out of the settings
         token = changed.sign_in("demo", "another-word")
         changed.sign_out(token)
-        self.assertIsNone(changed.who(token, "child"))
+        self.assertIsNone(changed.who(token, "parent"))
         self.assertNotIn(b"another-word", self.path.read_bytes())
+
+    def test_the_pin_of_the_child(self):
+        store = self.open(("new", "secret-word", ""))
+        family = store.who(store.sign_in("new", "secret-word"), "parent")
+        self.assertEqual(store.account(family), ("new", False))
+        for pin in ("", "1234"):
+            with self.assertRaises(Wrong):
+                store.child_sign_in("new", pin)  # the parent has not made one yet
+        for pin in ("", "123", "12345", "abcd", "١٢٣٤"):
+            with self.assertRaises(Wrong):
+                store.set_pin(family, pin)
+        store.set_pin(family, "4821")
+        token = store.child_sign_in(" New", "4821")
+        self.assertEqual((store.who(token, "child"), store.who(token, "parent"), store.account(family)), (family, None, ("new", True)))
+        store.set_pin(family, "7350")
+        self.assertIsNone(store.who(token, "child"))
+        store.reset(family)
+        store = self.open(("new", "secret-word", "1111"))  # a restart keeps the PIN that the parent chose
+        self.assertTrue(store.child_sign_in("new", "7350"))
+
+    def test_data_from_the_first_version(self):
+        path = self.path.with_name("old.db")
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            db.executescript("create table families (id integer primary key, name text unique not null, password text not null, pin text not null, profile text);"
+                             "create table sessions (token text primary key, family integer not null, kind text not null, until real not null);")
+            db.execute("insert into families values (1, 'demo', ?, ?, ?)", (scramble("secret-word"), scramble("1234"), json.dumps({"name": "John"})))
+            db.commit()
+        store = Store(path, [("demo", "secret-word", ""), ("new", "secret-word", "")], clock=lambda: self.now)
+        self.addCleanup(store.db.close)
+        self.assertEqual((store.account(1), store.profile(1, MONDAY)[0]["name"]), (("demo", False), "John"))  # the old PIN opened the parent page, so it is not given to the child
 
     def test_profile(self):
         profile, is_sample = self.store.profile(self.demo, MONDAY)
@@ -238,14 +271,16 @@ class FamilyTest(unittest.TestCase):
     def test_the_whole_story(self):
         ask = self.serve(FakeBrain({**CALM, "mood": "tired", "summary": "Tired.", "plan": True}, [PLAN]))
         now, chat = "2027-01-04T16:10", {"messages": [{"role": "user", "text": "I am tired"}], "lang": "en", "now": datetime.now().strftime("%Y-%m-%dT16:10")}
-        self.assertEqual(ask("/api/me"), (200, {"accounts": True, "signed_in": False, "parent": False}))
+        self.assertEqual(ask("/api/me"), (200, {"accounts": True, "role": ""}))
         for path, data in (("/api/news", None), ("/api/parent", None), ("/api/chat", chat), ("/api/speak", {"text": "Hi"}), ("/api/step", {"plan": 1, "step": 0, "done": True}), ("/api/parent/decide", {"plan": 1, "approve": True}), ("/api/parent/reset", {})):
             with self.subTest(path):
                 self.assertEqual(ask(path, data)[0], 401)
         self.assertEqual(ask("/api/login", {"name": "demo", "password": "wrong"})[0], 401)
         self.assertEqual(ask("/api/login", {"name": "demo"})[0], 400)
         self.assertEqual(ask("/api/login", {"name": "demo", "password": "secret-word"}, host="evil.example")[0], 403)
-        self.assertEqual(ask("/api/login", {"name": "demo", "password": "secret-word"})[0], 200)
+        self.assertEqual(ask("/api/child/login", {"name": "demo", "pin": "0000"})[0], 401)
+        self.assertEqual(ask("/api/child/login", {"name": "demo", "pin": "1234"})[0], 200)
+        self.assertEqual(ask("/api/me")[1]["role"], "child")
         self.assertTrue(all("HttpOnly" in line and "SameSite=Strict" in line for line in self.headers))
         self.assertTrue(ask("/api/chat", chat)[1]["planning"])
         for _ in range(200):
@@ -254,30 +289,42 @@ class FamilyTest(unittest.TestCase):
                 break
             time.sleep(0.01)
         self.assertEqual((plan["status"], "reason" in plan), ("proposed", False))
-        for path, data in (("/api/parent", None), ("/api/parent/decide", {"plan": plan["id"], "approve": True}), ("/api/parent/profile", {"profile": {}}), ("/api/parent/reset", {})):
-            self.assertEqual(ask(path, data)[0], 403)  # the child cannot say yes itself
-        self.assertEqual(ask("/api/parent/unlock", {"pin": "0000"})[0], 403)
-        self.assertEqual(ask("/api/parent/unlock", {"pin": "1234"})[0], 200)
+        for path, data in (("/api/parent", None), ("/api/parent/decide", {"plan": plan["id"], "approve": True}), ("/api/parent/profile", {"profile": {}}), ("/api/parent/pin", {"pin": "1111"}), ("/api/parent/seen", {"alert": 1}), ("/api/parent/reset", {})):
+            self.assertEqual(ask(path, data)[0], 401)  # the child cannot say yes itself
+        child = dict(self.cookies)
+        self.assertEqual(ask("/api/login", {"name": "demo", "password": "secret-word"})[0], 200)
+        self.assertEqual((ask("/api/me")[1]["role"], ask("/api/news")[0], ask("/api/chat", chat)[0]), ("parent", 401, 401))
+        parent = dict(self.cookies)
+        self.cookies = child
+        self.assertEqual(ask("/api/news")[0], 401)  # the same browser changed to the parent, so this sign-in ended
+        ask("/api/child/login", {"name": "demo", "pin": "1234"}); child = dict(self.cookies)  # another device
+        self.cookies = parent
         page = ask("/api/parent")[1]
         self.assertEqual((page["moods"][0]["mood"], page["plan"]["status"], page["sample"]), ("tired", "proposed", True))
         self.assertEqual(ask("/api/parent/decide", {"plan": plan["id"], "approve": "yes"})[0], 400)
         self.assertEqual(ask("/api/parent/decide", {"plan": plan["id"], "approve": True})[0], 200)
+        self.cookies = child
         self.assertEqual(ask("/api/news")[1]["plan"]["status"], "approved")
         self.assertEqual(ask("/api/step", {"plan": plan["id"], "step": 0, "done": True})[0], 200)
+        self.cookies = parent
+        self.assertTrue(ask("/api/parent")[1]["plan"]["steps"][0]["done"])
         self.assertEqual(ask("/api/parent/reset", {})[0], 200)
-        self.assertEqual((ask("/api/parent")[1]["plan"], ask("/api/parent")[1]["moods"]), (None, []))
-        ask("/api/parent/lock", {})
-        self.assertEqual((ask("/api/parent")[0], ask("/api/news")[0]), (403, 200))
+        page = ask("/api/parent")[1]
+        self.assertEqual((page["plan"], page["moods"], page["account"], page["has_pin"]), (None, [], "demo", True))
+        self.assertEqual(ask("/api/parent/pin", {"pin": "12"})[0], 400)
+        self.assertEqual(ask("/api/parent/pin", {"pin": "9999"})[0], 200)
         ask("/api/logout", {})
-        self.assertEqual(ask("/api/news")[0], 401)
+        self.assertEqual(ask("/api/parent")[0], 401)
+        self.cookies = child
+        self.assertEqual(ask("/api/news")[0], 401)  # the PIN changed
 
     def test_online(self):
         public = Public("elvo.example", "", daily=100, per_minute=1, clock=lambda: self.now, families=True)  # no shared password is needed
         ask = self.serve(FakeBrain(), public)
         chat = {"messages": [{"role": "user", "text": "Hi"}]}
-        for name in ("demo", "other"):  # the minute is counted for each family
-            self.assertEqual(ask("/api/login", {"name": name, "password": "secret-word"}, host="elvo.example")[0], 200)
-            self.assertIn("Secure", self.headers[0])
+        for name, pin in (("demo", "1234"), ("other", "9876")):  # the minute is counted for each family
+            self.assertEqual(ask("/api/child/login", {"name": name, "pin": pin}, host="elvo.example")[0], 200)
+            self.assertTrue(all("Secure" in line for line in self.headers))
             self.assertEqual([ask("/api/chat", chat, host="elvo.example")[0] for _ in range(2)], [200, 429])
 
 

@@ -20,7 +20,14 @@ How one turn works:
 
 ## Families, the agent and the parent page
 
-On your own computer, sign in with the name `demo` and the password `elvo-demo`. The parent PIN is `1234`. Online, set your own in `TEST_ACCOUNTS`, as `name:password:pin` with commas between accounts. Give each tester an account of their own, because everybody with the same account shares one family.
+There are two ways to sign in, on the same page:
+
+- **Parent:** the account name and password. On your own computer: `demo` and `elvo-demo`. This opens the parent page, where the parent first creates a PIN of 4 digits for the child.
+- **Child:** the account name as the family name, and that PIN. This opens only Elvo. The server gives a child nothing from the parent page.
+
+One browser has one of them at a time: when the child signs in, the parent page closes there. To see both side by side, use a private window or a second browser for one of them. A new PIN signs the child out everywhere.
+
+Online, set your own accounts in `TEST_ACCOUNTS`, as `name:password` with commas between accounts. `name:password:4821` also gives the child a first PIN. Give each tester an account of their own, because everybody with the same account shares one family.
 
 | Step | What happens | Where |
 | --- | --- | --- |

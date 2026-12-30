@@ -108,32 +108,25 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
  .two{gap:10px}input[type=time]{padding-inline:10px 6px}
  .mood{grid-template-columns:80px minmax(0,1fr)}.card{padding:20px}
 }
-/* PIN */
-.gate{min-height:100dvh;display:grid;place-items:center;padding:20px}
-.gate form{width:min(400px,100%);text-align:center}
-.gate .mini{width:130px;margin:0 auto -4px}
-#pin{min-height:66px;font-size:30px;text-align:center;letter-spacing:.4em}
+/* The child's PIN */
+.key{display:grid;gap:12px}
+.key.new{box-shadow:0 0 0 4px var(--sun),0 9px 0 4px var(--sun-deep)}
+.key dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;padding:14px 18px;border-radius:20px;background:#f5eefe}
+.key dt{color:var(--soft)}.key dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+#pin-dialog form{text-align:center}
+#pin-dialog .mini{width:104px;margin:0 auto -6px}
+#pin{min-height:74px;font-size:36px;text-align:center;letter-spacing:.45em;padding-left:calc(14px + .45em)}
+.answer.flat{margin:0}
 </style>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="shoot"></i></div>
 
-<div class="gate" id="gate" hidden>
-  <form class="card" id="gate-form">
-    <div class="mini" data-elvo></div>
-    <h1 data-t="gate"></h1>
-    <label><span data-t="pin"></span><input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" required></label>
-    <p class="problem" id="gate-problem" role="alert"></p>
-    <button class="toy violet" data-t="open"></button>
-    <a href="./" data-t="back"></a>
-  </form>
-</div>
-
 <div class="page" id="page" hidden>
   <header class="top">
     <div class="mini" data-elvo></div>
     <div><h1 id="hello"></h1><p id="today" class="muted"></p></div>
-    <div class="buttons"><button class="toy" id="tongue"></button><a class="toy violet" id="to-elvo" href="./" data-t="toElvo"></a><button class="toy" id="out" data-t="out"></button></div>
+    <div class="buttons"><button class="toy" id="tongue"></button><button class="toy violet" id="to-elvo" data-t="toElvo"></button><button class="toy" id="out" data-t="out"></button></div>
   </header>
   <p class="problem" id="problem" role="alert"></p>
   <section class="alert" id="alert" role="alert" hidden>
@@ -156,6 +149,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
       <section class="card"><h2 data-t="story"></h2><p class="muted" id="story-none" data-t="storyNone"></p><ol class="story" id="story" tabindex="0"></ol></section>
     </div>
     <div class="column">
+      <section class="card key" id="key"><h2 id="key-title"></h2><p id="key-text" class="muted"></p><dl id="key-facts"><dt data-t="family"></dt><dd id="key-account"></dd><dt>PIN</dt><dd data-t="pinHidden"></dd></dl><div><button class="toy" id="key-set"></button></div></section>
       <section class="card"><h2 data-t="mood" style="margin-bottom:14px"></h2><div class="mood"><div class="big" id="mood-face"></div><div><b id="mood-name"></b><span id="mood-text" dir="auto"></span> <small id="mood-time"></small></div></div></section>
       <section class="card"><div class="head"><h2 data-t="week"></h2><button class="toy" id="edit" data-t="edit"></button></div><p class="muted" id="sample" data-t="sample" style="margin-bottom:12px"></p><ul class="facts" id="facts"></ul></section>
       <section class="card"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>
@@ -185,6 +179,16 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
       <fieldset class="part exams"><legend><span class="icon" aria-hidden="true">🧠</span><span data-t="exams"></span></legend><div class="rows" id="p-exams"></div><button type="button" class="add" data-add="exams"><span aria-hidden="true">+</span> <span data-t="addExam"></span></button></fieldset>
     </div>
     <footer><p class="problem" id="profile-problem" role="alert"></p><button type="button" class="toy" id="profile-close" data-t="cancel"></button><button class="toy yes" data-t="save"></button></footer>
+  </form>
+</dialog>
+<dialog id="pin-dialog" aria-labelledby="pin-title">
+  <form id="pin-form">
+    <div class="mini" data-elvo></div>
+    <h2 id="pin-title" data-t="pinTitle"></h2>
+    <p class="muted" data-t="pinText"></p>
+    <label><span data-t="pinLabel"></span><input id="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
+    <p class="problem" id="pin-problem" role="alert"></p>
+    <div class="answer flat"><button type="button" class="toy" id="pin-close" data-t="cancel"></button><button class="toy yes" data-t="savePin"></button></div>
   </form>
 </dialog>
 <dialog id="sure" aria-labelledby="sure-title"><h2 id="sure-title" data-t="sure"></h2><p data-t="sureText" style="margin:10px 0 20px"></p><div class="answer" style="margin:0"><button class="toy no" id="sure-yes" data-t="againDo"></button><button class="toy" id="sure-no" data-t="cancel"></button></div></dialog>

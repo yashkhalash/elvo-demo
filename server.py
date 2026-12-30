@@ -38,8 +38,8 @@ EARLY = {
 
 # What the pages of a family may change, with the kind of each value they send.
 CHANGES = {
-    "/api/login": {"name": str, "password": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
-    "/api/parent/unlock": {"pin": str}, "/api/parent/lock": {}, "/api/parent/decide": {"plan": int, "approve": bool},
+    "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
+    "/api/parent/pin": {"pin": str}, "/api/parent/decide": {"plan": int, "approve": bool},
     "/api/parent/seen": {"alert": int}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {},
 }
 
@@ -193,43 +193,35 @@ class Handler(SimpleHTTPRequestHandler):
         return f"elvo_{kind}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict{'; Secure' if self.public else ''}"
 
     def look(self, path, now):
-        """What the pages for the child and the parent show."""
+        """What the pages for the child and the parent show. Each has its own sign-in, and neither opens the other's page."""
+        child, parent = self.family("child"), self.family("parent")
         if path == "/api/me":
-            family = self.family()
-            return self.reply(200, {"accounts": bool(self.store), "signed_in": bool(family), "parent": bool(family) and self.family("parent") == family}
-                              | ({"name": self.store.profile(family, now)[0]["name"]} if family else {}))
-        family, today = self.family(), now.strftime("%Y-%m-%d")
+            return self.reply(200, {"accounts": bool(self.store), "role": "parent" if parent else "child" if child else ""})
+        family, today = child if path == "/api/news" else parent, now.strftime("%Y-%m-%d")
         if not family:
             return self.reply(401, {"error": "Please sign in again."})
         plan, thinking = self.store.plan(family, today), self.agent.busy(family)
         if path == "/api/news":  # the reason is for the parent
             return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking})
-        if self.family("parent") != family:
-            return self.reply(403, {"error": "Enter the parent PIN."})
-        profile, is_sample = self.store.profile(family, now)
-        self.reply(200, {"profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
+        (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
+        self.reply(200, {"account": account, "has_pin": has_pin, "profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
                          "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
 
     def change(self, path, data):
         """Signing in, and what the child and the parent change."""
         try:
-            if path == "/api/login":
-                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("child", self.store.sign_in(data["name"], data["password"]))), ("Set-Cookie", self.cookie("parent", ""))])
-            if path == "/api/logout":
+            if path in ("/api/login", "/api/child/login", "/api/logout"):  # one at a time: when the child signs in, the parent page closes in this browser
+                kind = {"/api/login": "parent", "/api/child/login": "child"}.get(path)
+                token = self.store.sign_in(data["name"], data["password"]) if kind == "parent" else self.store.child_sign_in(data["name"], data["pin"]) if kind else ""
                 self.store.sign_out(self.token("child"), self.token("parent"))
-                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("child", "")), ("Set-Cookie", self.cookie("parent", ""))])
-            if path == "/api/parent/lock":
-                self.store.sign_out(self.token("parent"))
-                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("parent", ""))])
-            family = self.family()
+                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie(name, token if name == kind else "")) for name in SIGNED_IN])
+            family = self.family("child" if path == "/api/step" else "parent")
             if not family:
                 raise Wrong("Please sign in again.", 401)
-            if path == "/api/parent/unlock":
-                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie("parent", self.store.unlock(family, data["pin"])))])
             if path == "/api/step":
                 self.store.tick(family, data["plan"], data["step"], data["done"] is True)
-            elif self.family("parent") != family:
-                raise Wrong("Enter the parent PIN.", 403)
+            elif path == "/api/parent/pin":
+                self.store.set_pin(family, data["pin"])
             elif path == "/api/parent/decide":
                 self.store.decide(family, data["plan"], data["approve"] is True)
             elif path == "/api/parent/seen":

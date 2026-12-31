@@ -21,6 +21,9 @@
     star: clay('#fbd873', 'M60 8q5 0 8 7l10 22 24 3q14 3 4 13L88 70l5 25q1 14-11 8L60 91l-22 12q-12 6-11-8l5-25L14 53q-10-10 4-13l24-3 10-22q3-7 8-7z') + face(60, 56, 1.15),
   };
   const NAMES = Object.keys(PRIZES);
+  // How Elvo plays with each prize when it is out of the box: moves of character.js, one after another.
+  const MOVES = { rocket: ['cheer', 'look', 'open'], crown: ['nod', 'wink', 'offer'], planet: ['look', 'open', 'idea'], whale: ['wave', 'giggle', 'open'], cupcake: ['wink', 'nod', 'giggle'], bear: ['lean', 'giggle', 'nod'],
+    boat: ['lean', 'look', 'offer left'], gem: ['idea', 'open', 'wink'], kite: ['look', 'cheer', 'lean'], snail: ['giggle', 'lean', 'look'], butterfly: ['look', 'open', 'wink'], star: ['cheer', 'wink', 'open'] };
   root.giftPicture = kind => { const found = PRIZES[NAMES[kind % NAMES.length]]; return typeof found === 'string' ? svg(found) : found(); };
   // The box is in three parts, so the lid can fly off: what is inside comes up between the back and the front.
   const BOX = { back: '<ellipse cx="120" cy="106" rx="86" ry="16" fill="#5a3a96"/>',
@@ -53,17 +56,22 @@
     const title = make('h2', '', words.ready), text = make('p', '', words.tap), scene = make('div', 'gift-scene'), elvo = make('div', 'gift-elvo'), lights = make('div', 'gift-lights'), stars = make('div', 'gift-stars'), present = make('button', 'gift-box');
     const [back, front, lid] = root.giftBox();
     title.id = 'gift-title'; title.setAttribute('aria-live', 'polite'); box.setAttribute('aria-labelledby', title.id);
-    elvo.innerHTML = root.elvoPicture(); stars.innerHTML = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i};--y:${10 + i * 37 % 78}%">${'★♥♪'[i % 3]}</i>`).join('');
+    const alive = root.playElvo(elvo), move = name => alive?.move(name); // the real Elvo where it can be, or else its picture
+    if (alive) elvo.className += ' alive'; else elvo.innerHTML = root.elvoPicture();
+    stars.innerHTML = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i};--y:${10 + i * 37 % 78}%">${'★♥♪'[i % 3]}</i>`).join('');
     for (const e of [elvo, lights, stars]) e.ariaHidden = 'true';
     present.type = 'button'; present.setAttribute('aria-label', words.box); present.innerHTML = `${back}<span class="gift-thing">${root.giftPicture(at)}</span>${front}${lid}`;
-    close.hidden = true; box.onclose = () => { box.remove(); closed(); };
-    let taps = 0;
+    let taps = 0, playing = null;
+    close.hidden = true; box.onclose = () => { clearInterval(playing); alive?.back(); box.remove(); closed(); };
+    const react = name => { elvo.classList.remove('peeks', 'jumps'); void elvo.offsetWidth; elvo.classList.add(name); };
     const middle = () => { const { left, top, width, height } = present.getBoundingClientRect(); return [left + width / 2, top + height * 0.4]; };
     present.onclick = () => {
       if (taps >= TAPS) return;
       taps++; present.classList.remove('shake'); void present.offsetWidth; present.style.setProperty('--taps', taps);
-      if (taps < TAPS) { present.classList.add('shake'); root.party(...middle(), 14, box); sing(440 + taps * 130, 660 + taps * 130, 0.18); return; }
-      box.classList.add('opened'); present.disabled = true;
+      if (taps < TAPS) { present.classList.add('shake'); react(taps === 1 ? 'peeks' : 'jumps'); move(taps === 1 ? 'look' : 'giggle'); // first it is curious, then it cannot wait
+        root.party(...middle(), 14, box); sing(440 + taps * 130, 660 + taps * 130, 0.18); return; }
+      box.classList.add('opened'); box.classList.add(at % 2 ? 'to-right' : 'to-left'); present.disabled = true;
+      let turn = 0; playing = setInterval(() => move(MOVES[NAMES[at]][turn++ % 3]), 3200); // it waits by itself while Elvo talks
       [0, 260, 620].forEach((wait, i) => setTimeout(() => { if (box.open) root.party(innerWidth * [0.5, 0.25, 0.75][i], innerHeight * [0.45, 0.35, 0.35][i], [90, 45, 45][i], box); }, wait));
       [523, 659, 784, 1047, 1319].forEach((tone, i) => sing(tone, tone, 0.4, 'sine', i * 0.1));
       title.textContent = words.open; text.textContent = `${words.names[at]}!`; text.className = 'gift-name';

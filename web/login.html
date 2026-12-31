@@ -46,20 +46,6 @@ input:focus{outline:0;border-color:var(--violet)}
 @media(max-height:740px){main{margin-top:78px}.peek{top:-94px;width:150px}h1{font-size:26px!important}.pad .toy{min-height:46px}}
 #problem{padding:9px 14px;border-radius:16px;background:#ffe9e5;line-height:1.35;color:#a3261b;font-weight:700}
 .no-way{animation:shake .45s}@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
-.with-eye{position:relative}.with-eye input{padding-right:62px}
-input::-ms-reveal{display:none}
-.eye{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:46px;height:44px;padding:0;border:0;border-radius:14px;background:none;color:var(--violet);cursor:pointer;transition:background .15s,transform .15s}
-.eye:hover{background:#f1e8fc}.eye:active{transform:scale(.88)}
-.eye svg{width:28px;height:28px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.eye .open,.eye .closed{transform-origin:12px 12px;transition:transform .3s cubic-bezier(.3,1.5,.5,1),opacity .15s}
-.eye .open{transform:scaleY(.05);opacity:0}
-.eye .pupil{fill:currentColor;stroke:none}
-.eye[aria-pressed=true] .open{transform:none;opacity:1}
-.eye[aria-pressed=true] .closed{transform:translateY(-5px) scaleY(.2);opacity:0}
-.eye[aria-pressed=true] svg{animation:wink 4s 1.5s infinite}
-.eye[aria-pressed=true] .pupil{animation:look-round 4s .3s ease-in-out infinite}
-@keyframes wink{0%,93%,100%{transform:none}96%{transform:scaleY(.1)}}
-@keyframes look-round{0%,30%,100%{transform:none}40%,55%{transform:translateX(-2.500px)}65%,80%{transform:translateX(2.500px)}}
 small{color:var(--soft);font-size:14px;line-height:1.4;text-align:center}
 </style>
 </head>
@@ -81,9 +67,7 @@ small{color:var(--soft);font-size:14px;line-height:1.4;text-align:center}
       <label><span data-en="Account name" data-fr="Nom du compte">Account name</span><input id="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
       <div class="with-eye">
         <label><span data-en="Password" data-fr="Mot de passe">Password</span><input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="100" required></label>
-        <button type="button" class="eye" id="eye" aria-pressed="false" aria-label="Show the password">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><g class="open"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z"/><circle class="pupil" cx="12" cy="12" r="3.400"/></g><path class="closed" d="M3 10.500c2.500 4 5.500 5.500 9 5.500s6.500-1.500 9-5.500M5.600 14 4 16.500M12 16v3M18.400 14l1.600 2.500"/></svg>
-        </button>
+        <button type="button" class="eye" id="eye" aria-pressed="false" aria-label="Show the password"></button>
       </div>
       <button class="toy violet go" data-en="Open the parent page" data-fr="Ouvrir la page parent">Open the parent page</button>
     </form>
@@ -91,7 +75,8 @@ small{color:var(--soft);font-size:14px;line-height:1.4;text-align:center}
       <label class="secret"><span data-en="Your secret PIN" data-fr="Ton code secret">Your secret PIN</span><input id="pin" type="password" inputmode="none" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
       <div class="pad" id="pad"></div>
     </form>
-    <small data-en="Test version, for adults only for now. Elvo is an AI and can make mistakes." data-fr="Version de test, réservée aux adultes pour l'instant. Elvo est une IA et peut se tromper.">Test version, for adults only for now. Elvo is an AI and can make mistakes.</small>
+    <!-- <small data-en="Test version, for adults only for now. Elvo is an AI and can make mistakes." data-fr="Version de test, réservée aux adultes pour l'instant. Elvo est une IA et peut se tromper.">Test version, for adults only for now. Elvo is an AI and can make mistakes.</small>
+  -->
   </div>
 </main>
 <script src="faces.js"></script>
@@ -122,7 +107,7 @@ function showPassword(shown) {
   $('eye').setAttribute('aria-pressed', String(shown));
   $('eye').setAttribute('aria-label', french ? shown ? 'Cacher le mot de passe' : 'Afficher le mot de passe' : shown ? 'Hide the password' : 'Show the password');
 }
-showPassword(false);
+$('eye').innerHTML = EYE; showPassword(false);
 $('eye').onpointerdown = event => event.preventDefault(); // the password keeps the cursor
 $('eye').onclick = () => {
   const box = $('password'), { selectionStart, selectionEnd } = box;
@@ -137,7 +122,7 @@ async function enter(path, body, next) {
   try {
     const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (reply.ok) { if (body.password) memory.set(body.name.trim().toLowerCase()); document.activeElement.blur(); $('peek').classList.remove('shy'); play('hooray'); party(innerWidth / 2, innerHeight * 0.35, 40); setTimeout(() => location.replace(next), 700); return; }
-    const inFrench = { 401: path.includes('child') ? "Ce code n'est pas correct. Demande à ton adulte." : "Ce nom ou ce mot de passe n'est pas correct.", 409: 'Cet appareil ne connaît pas encore ta famille. Demande à ton adulte de se connecter ici une fois.' };
+    const inFrench = { 401: path.includes('child') ? "Ce code n'est pas correct. Demande à tes parents." : "Ce nom ou ce mot de passe n'est pas correct.", 409: 'Cet appareil ne connaît pas encore ta famille. Demande à tes parents de se connecter ici une fois.' };
     $('problem').textContent = french && inFrench[reply.status] || (await reply.json()).error;
   } catch { $('problem').textContent = french ? 'Pas de connexion. Réessaie.' : 'No connection. Please try again.'; }
   busy = false; $('pin').value = ''; cover();
@@ -158,6 +143,7 @@ for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'])
   }
   $('pad').append(b);
 }
+try { sessionStorage.removeItem('call'); } catch { /* not allowed */ } // a call of the child before is not for the next one, see keepCall() in app.js
 fetch('api/me').then(r => r.json()).then(me => { if (!me.accounts || me.role) location.replace(me.role === 'parent' ? 'parent.html' : './'); }).catch(() => {}); // signed in already
 const [role, family] = location.hash.slice(1).split('='); // #child=name is the child link
 if (/^[a-z0-9_-]{2,30}$/.test(family || '')) memory.set(family);

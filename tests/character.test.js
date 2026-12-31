@@ -18,7 +18,7 @@ const fired = [], shapes = [];
 class Rive {
   constructor(options) { queueMicrotask(options.onLoad); }
   stateMachineInputs() {
-    const names = ['wave', 'nod', 'shake', 'open', 'offer', 'offer left', 'shrug', 'lean', 'cheer', 'idea', 'beat left', 'beat right', 'giggle', 'wink', 'look'];
+    const names = ['wave', 'nod', 'shake', 'open', 'offer', 'offer left', 'shrug', 'lean', 'cheer', 'idea', 'beat left', 'beat right', 'giggle', 'wink', 'look', 'umbrella'];
     return [{ name: 'mode' }, { name: 'mood' }, { name: 'mouth', set value(v) { shapes.push([clock, v]); } }, ...names.map(name => ({ name, fire: () => fired.push([name, clock / 1000]) }))];
   }
   resizeDrawingSurfaceToCanvas() {}
@@ -49,6 +49,10 @@ require(path.join(__dirname, '../web/character.js'));
   const wave = fired.find(([name]) => name === 'wave');
   assert(Math.abs(wave[1] + 0.75 - begin - 3.9) < 0.6, `waved at ${wave[1] - begin}`);
   assert.equal(fired.filter(([name]) => name === 'wave').length, 1);
+
+  // The rain does not wait: the umbrella comes in the middle of another move, and nothing else moves the arms until it is closed.
+  run(3000); fired.length = 0; elvo.setMode('still'); elvo.gesture('cheer'); run(300); elvo.gesture('umbrella'); run(3000); elvo.gesture('nod'); assert.deepEqual(fired.map(([name]) => name), ['cheer', 'umbrella']);
+  run(4000); elvo.gesture('nod'); assert.equal(fired.at(-1)[0], 'nod'); run(3000); elvo.setMode('talking');
 
   // Nothing goes on after the talk was stopped.
   fired.length = 0; begin = clock / 1000;

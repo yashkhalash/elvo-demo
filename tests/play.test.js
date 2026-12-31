@@ -15,6 +15,7 @@ class Element {
   addEventListener(name, run) { this.on[name] = run; }
   getBoundingClientRect() { return { left: 0, top: 0, width: 10, height: 10 }; }
   animate() {}
+  remove() { const all = this.parent.children; all.splice(all.indexOf(this), 1); }
 }
 const parties = [], moves = [], waiting = [];
 let place = 'home', tones = 0;
@@ -55,4 +56,26 @@ place = 'call'; tones = 0; moves.length = 0; tap(100); toys('flower')[0].onclick
 assert.deepEqual(moves, ['smile']); assert.equal(tones, 0, 'the microphone of a call must not hear the toys');
 place = ''; parties.length = 0; moves.length = 0; tap(100); toys('balloon')[0].onclick();
 assert.equal(moves.length + parties.length, 0, 'nobody plays while Elvo comforts the child');
+// A tap on a cloud, and only there: rain for five seconds, once at a time, and Elvo takes the umbrella
+{ const other = new Element(), stage = new Element(), sky = new Element(), clouds = [[100, 200], [600, 90]].map(([left, top]) => Object.assign(new Element('i'), { shaken: 0, animate() { this.shaken++; }, getBoundingClientRect: () => ({ left, top, right: left + 220, bottom: top + 64, width: 220, height: 64 }) }));
+  let shelters = 0, has = true, clock = 0, frames = [], drawn = {}, noise = 0, under = 0; const all = [];
+  const pen = new Proxy({}, { get: (_, name) => (...values) => { drawn[name] = (drawn[name] || 0) + 1; if (name === 'moveTo' && values[0] > 300 && values[0] < 750 && values[1] > 400) under++; for (const value of values) assert.ok(Number.isFinite(value), `${name} ${values}`); }, set: () => true });
+  document.createElement = tag => { const e = new Element(tag); if (tag === 'canvas') { e.getContext = () => pen; all.push(e); } return e; };
+  Object.defineProperty(globalThis, 'performance', { value: { now: () => clock }, configurable: true }); globalThis.requestAnimationFrame = run => frames.push(run);
+  AudioContext.prototype.createBuffer = () => { noise++; throw new Error('no speaker here'); };
+  const seconds = n => { for (let i = 0; i < n * 60; i++) { clock += 1000 / 60; for (const run of frames.splice(0)) run(clock); } }, big = { left: 0, top: 0, right: 1200, bottom: 900, width: 1200, height: 900 };
+  stage.getBoundingClientRect = other.getBoundingClientRect = Element.prototype.getBoundingClientRect = () => big;
+  other.querySelector = () => ({ getBoundingClientRect: () => big }); sky.querySelectorAll = () => clouds; moves.length = waiting.length = 0; place = 'home';
+  play.start({ actor: other, stage, sky, onElvo: x => x > 400 && x < 800, place: () => place, shelter: () => { shelters++; return has; }, cheer() {}, laugh: () => moves.push('laugh'), smile() {} });
+  const touch = (x, y, tagName = 'CANVAS', fits = true, moved = 0) => { const event = { clientX: x, clientY: y, target: { tagName, matches: () => fits, animate() {} } }; for (const e of [other, stage]) e.on.pointerdown({ clientX: x - moved, clientY: y }); other.on.click(event); stage.on.click(event); };
+  const wet = () => clouds.filter(cloud => / wet/.test(cloud.className)).length, dry = () => { waiting.splice(0).forEach(run => run()); };
+  touch(500, 300); assert.deepEqual([sky.children.length, moves.length], [0, 1], 'Elvo laughs, and it does not rain');
+  touch(100, 700); touch(180, 230, 'BUTTON', false); touch(180, 230, 'CANVAS', true, 50); assert.deepEqual([sky.children.length, moves.length], [0, 1], 'not on the ground, a button or while turning');
+  touch(100, 100); touch(350, 230); touch(900, 40, 'MAIN'); assert.deepEqual([sky.children.length, shelters], [0, 0], 'the sky beside a cloud brings no rain');
+  touch(180, 170); touch(120, 230); assert.equal(sky.children.length, 1, 'one shower at a time'); assert.deepEqual([shelters, wet(), clouds.map(cloud => cloud.shaken).join()], [1, 2, '1,0'], 'the round top of a cloud is the cloud too'); assert.equal(noise, 1);
+  assert.equal(all.length, 2, 'one sheet behind Elvo and one for the umbrella'); assert.ok(all.every(sheet => sheet.className === 'drops')); assert.ok(other.children.includes(all[1]));
+  seconds(0.7); assert.ok(drawn.lineTo > 1000, 'it rains'); assert.ok(under > 50, 'also where Elvo stands, until the umbrella is open'); seconds(1); assert.ok(drawn.arc > 100, 'drops jump up'); under = 0; seconds(2.7); assert.equal(under, 0, 'dry below the umbrella'); seconds(0.8); drawn = {}; seconds(0.8); const late = drawn.lineTo || 0; drawn = {}; seconds(0.5); assert.equal(drawn.lineTo || 0, 0, `the last drops have fallen, ${late} before`);
+  dry(); assert.deepEqual([sky.children.length, wet(), other.children.includes(all[1])], [0, 0, false]); frames = []; assert.equal(moves.length, 1, 'beside Elvo is not Elvo');
+  has = false; place = 'call'; tones = noise = 0; touch(180, 230, 'MAIN'); assert.deepEqual([sky.children.length, shelters, all.length], [1, 2, 3], 'the 3D Elvo has no umbrella'); assert.deepEqual(clouds.map(cloud => cloud.shaken), [2, 0]); assert.equal(tones + noise, 0, 'silent in a call'); under = 0; seconds(2.5); assert.ok(under > 500, 'nothing keeps the 3D Elvo dry');
+  dry(); place = ''; touch(180, 230); assert.equal(sky.children.length, 0); }
 console.log('play ok');

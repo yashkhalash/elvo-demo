@@ -190,6 +190,21 @@ class EarsTest(unittest.TestCase):
                 self.assertEqual(heard, {"text": kept, "language": {"en": "English", "fr": "French"}[only] if kept else ""})
                 self.assertEqual(asked, [3] if len(first.split()) == 1 else [])  # the child does not wait long for it
 
+    def test_words_in_a_loop(self):
+        """For noise Inworld wrote "Yeah, I mean, I mean, I mean, ...". A real call for help is never thrown away."""
+        noise, plea = "Yeah, I mean, I mean, I mean, I mean, I mean, I mean, I mean.", "Help me, help me, help me, help me!"
+        for first, second, kept in ((noise, " .", ""), (noise, " Thank you.", ""), (noise, URLError("offline"), ""), (noise, " I want to draw.", "I want to draw."), ("Yes yes yes yes!", " Yes, yes, yes, yes!", "Yes yes yes yes!"),
+                                    (plea, " .", plea), (plea, URLError("offline"), plea), ("Je veux dire je veux dire je veux dire je veux dire", " .", "Je veux dire je veux dire je veux dire je veux dire"), ("No, no, no!", None, "No, no, no!")):
+            with self.subTest(first, second=second), contextlib.redirect_stdout(io.StringIO()):
+                def send(request, timeout):
+                    if "groq" not in request.full_url:
+                        return io.BytesIO(json.dumps({"transcription": {"transcript": first}}).encode())
+                    if not isinstance(second, str):
+                        raise second or AssertionError("nobody needs to be asked")
+                    return io.BytesIO(json.dumps({"text": second, "segments": [{"text": second, "no_speech_prob": 0, "avg_logprob": -0.5}]}).encode())
+                only = "fr" if first.startswith("Je") else "en"
+                self.assertEqual(Ears(KEY, send, inworld_key="secret-inworld", languages=("en", "fr")).hear(b"x", "audio/webm", "", only)["text"], kept)
+
     def test_inworld_problems(self):
         failed = lambda code: HTTPError("", code, "", {}, io.BytesIO(b"secret-inworld"))
         self.assertEqual(self.inworld(failed(400)).hear(b"x", "audio/wav"), {"text": "", "language": ""})

@@ -149,24 +149,24 @@
  },
  "plan_asking": {
   "en": [
-   "I made a plan for you! I am asking your grown-up now."
+   "I made a plan for you! I am asking your parents now."
   ],
   "fr": [
-   "J'ai préparé un plan pour toi ! Je demande à ton adulte."
+   "J'ai préparé un plan pour toi ! Je demande à tes parents."
   ],
   "ar": [
-   "أعددت لك خطة! سأسأل الشخص الكبير الآن."
+   "أعددت لك خطة! سأسأل والديك الآن."
   ]
  },
  "plan_yes": {
   "en": [
-   "Good news! Your grown-up said yes to our plan. Let's start!"
+   "Good news! Your parents said yes to our plan. Let's start!"
   ],
   "fr": [
-   "Bonne nouvelle ! Ton adulte a dit oui à notre plan. On commence !"
+   "Bonne nouvelle ! Tes parents ont dit oui à notre plan. On commence !"
   ],
   "ar": [
-   "خبر رائع! وافق الشخص الكبير على خطتنا. هيا نبدأ!"
+   "خبر رائع! وافق والداك على خطتنا. هيا نبدأ!"
   ]
  },
  "plan_no": {
@@ -242,14 +242,14 @@
     "ar": ["هذا يومك المميز، وأنا سعيدة جدًا بأن أحتفل به معك! عمّ نتحدث أولًا؟"]
   },
   "open_plan": {
-    "en": ["Your plan for today is ready, and your grown-up said yes!"],
-    "fr": ["Ton plan d'aujourd'hui est prêt, et ton adulte a dit oui !"],
-    "ar": ["خطتك لليوم جاهزة، وقد وافق عليها الشخص الكبير!"]
+    "en": ["Your plan for today is ready, and your parents said yes!"],
+    "fr": ["Ton plan d'aujourd'hui est prêt, et tes parents ont dit oui !"],
+    "ar": ["خطتك لليوم جاهزة، وقد وافق عليها والداك!"]
   },
   "open_waiting": {
-    "en": ["Our plan is ready, and we are waiting for your grown-up to say yes. What shall we do until then?"],
-    "fr": ["Notre plan est prêt, et on attend le oui de ton adulte. On fait quoi en attendant ?"],
-    "ar": ["خطتنا جاهزة، وننتظر موافقة الشخص الكبير. ماذا نفعل حتى ذلك الوقت؟"]
+    "en": ["Our plan is ready, and we are waiting for your parents to say yes. What shall we do until then?"],
+    "fr": ["Notre plan est prêt, et on attend le oui de tes parents. On fait quoi en attendant ?"],
+    "ar": ["خطتنا جاهزة، وننتظر موافقة والديك. ماذا نفعل حتى ذلك الوقت؟"]
   },
   "open_done": {
     "en": ["You finished your whole plan today. Well done! What shall we talk about now?"],

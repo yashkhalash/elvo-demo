@@ -93,3 +93,19 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.orb,.shoot{display:none!important}.cloud:nth-child(1){left:8%}}
 /* Slim scrollbars that do not cut the round corners. */
 .plan,.story,#lessons,#choose{scrollbar-width:thin;scrollbar-color:#c9b0e6 transparent}
+
+/* ---- The eye in a password field: it opens when the password is shown. The picture is EYE in faces.js. */
+.with-eye{position:relative}.with-eye input{padding-right:62px}
+input::-ms-reveal{display:none}
+.eye{position:absolute;right:5px;bottom:5px;display:grid;place-items:center;width:46px;height:44px;padding:0;border:0;border-radius:14px;background:none;color:var(--violet);cursor:pointer;transition:background .15s,transform .15s}
+.eye:hover{background:#f1e8fc}.eye:active{transform:scale(.88)}
+.eye svg{width:28px;height:28px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.eye .open,.eye .closed{transform-origin:12px 12px;transition:transform .3s cubic-bezier(.3,1.5,.5,1),opacity .15s}
+.eye .open{transform:scaleY(.05);opacity:0}
+.eye .pupil{fill:currentColor;stroke:none}
+.eye[aria-pressed=true] .open{transform:none;opacity:1}
+.eye[aria-pressed=true] .closed{transform:translateY(-5px) scaleY(.2);opacity:0}
+.eye[aria-pressed=true] svg{animation:wink 4s 1.5s infinite}
+.eye[aria-pressed=true] .pupil{animation:look-round 4s .3s ease-in-out infinite}
+@keyframes wink{0%,93%,100%{transform:none}96%{transform:scaleY(.1)}}
+@keyframes look-round{0%,30%,100%{transform:none}40%,55%{transform:translateX(-2.500px)}65%,80%{transform:translateX(2.500px)}}

@@ -334,7 +334,6 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
       <div class="row" id="language" role="group" aria-label="Language" hidden></div>
       <button type="button" class="tap" id="start" disabled><span class="pic" data-pic="start"></span>
         <span id="start-text">Tap to call</span></button>
-      <div class="feel"><p id="feel-title" dir="auto">How do you feel today?</p><div class="feelings" id="feelings"></div></div>
       <button type="button" class="toy my-plan" id="plan-home" hidden><span class="badge pic" id="plan-badge" data-pic="plan" aria-hidden="true"></span><span class="my-plan-words"><b id="plan-home-text">My workflow</b><small id="plan-home-next" dir="auto"></small></span><span class="count" id="plan-count"></span><span class="track" aria-hidden="true"><span id="plan-track"></span></span></button>
       <button type="button" class="link" id="install" hidden>Add Elvo to this device</button>
       <details class="small" hidden><summary id="about">About Elvo and your privacy</summary><p>Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save your recording or your words. When a family is signed in, it keeps Elvo's answers to general questions, such as why the sky is blue, for up to 30 days, so it does not ask the AI again. It also saves the mood, a short summary, the plans, any alert, and how long and how often your child talks or types, with short notes of what it asks, for the parent page. Elvo remembers the moods and plans of the last 7 days, so these short notes are also sent to the AI service during a call.</p></details>
@@ -378,12 +377,13 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <button type="button" class="zoom" id="zoom"><span class="pic" data-pic="zoom"></span><span class="tag" id="zoom-text" data-word="closeup">Close up</span></button>
     <button type="button" class="learn" id="learn"><span class="pic" data-pic="learn"></span><span class="tag" data-word="learn">Lessons</span></button>
     <button type="button" class="learn plan-call" id="plan-call" hidden><span class="pic" data-pic="plan"></span><span class="tag" id="plan-call-text">My workflow</span></button>
-    <div class="words" aria-live="polite"><div id="feel-call" hidden><div class="feelings" id="feelings-call"></div></div><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board" data-say="shut">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me" data-say="aloud">🔊</button><button type="button" id="next" aria-label="Next" title="Next" data-say="next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
+    <div class="words" aria-live="polite"><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board" data-say="shut">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me" data-say="aloud">🔊</button><button type="button" id="next" aria-label="Next" title="Next" data-say="next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
+    <div class="go-on" id="go-on" hidden><button type="button" class="tap"><span class="pic" data-pic="start"></span><span data-word="goon">Tap to go on</span></button></div>
     <div class="typing" id="typing" hidden>
       <div id="log" role="log" aria-label="Chat" tabindex="0"></div>
       <form id="ask">
-        <input id="question" maxlength="300" dir="auto" autocomplete="off" aria-label="Your message" placeholder="Type here" data-hint="here">
+        <textarea id="question" rows="1" maxlength="300" dir="auto" autocomplete="off" enterkeyhint="send" aria-label="Your message" placeholder="Type here" data-hint="here"></textarea>
         <button type="submit" id="send"><span class="pic" data-pic="send"></span><span data-word="send">Send</span></button>
       </form>
     </div>
@@ -404,6 +404,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     </div>
     <div class="plan-body" id="plan-body">
       <p class="plan-state" id="plan-state" role="status" dir="auto"></p>
+      <div class="making" id="plan-making" aria-hidden="true" hidden></div>
       <ol class="path" id="plan-path"></ol>
       <button type="button" class="toy violet" id="plan-talk"><span class="pic" data-pic="start"></span><span id="plan-talk-text"></span></button>
       <button type="button" class="my-gifts" id="gifts" hidden><span class="gift-few" id="gifts-few" aria-hidden="true"></span><span id="gifts-text"></span></button>

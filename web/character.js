@@ -5,7 +5,7 @@
   const MOODS = { happy: 0, excited: 1, caring: 2, surprised: 3 };
   const MOUTHS = { closed: 0, aa: 1, ah: 2, ee: 3, oh: 4, oo: 5, fv: 6, ll: 7, ss: 8, rr: 9, kk: 10 };
   const GESTURES = { // name: seconds it takes, as in build_riv.py
-    wave: 3.4, nod: 1.3, shake: 1.5, open: 2.3, offer: 2.1, 'offer left': 2.1, shrug: 1.9, lean: 2.6, cheer: 1.9, idea: 1.8, 'beat left': 1.5, 'beat right': 1.5, giggle: 1.6, wink: 1.3, look: 2.4,
+    wave: 3.4, nod: 1.3, shake: 1.5, open: 2.3, offer: 2.1, 'offer left': 2.1, shrug: 1.9, lean: 2.6, cheer: 1.9, idea: 1.8, 'beat left': 1.5, 'beat right': 1.5, giggle: 1.6, wink: 1.3, look: 2.4, umbrella: 6,
   };
 
   // What the body does by itself in each mode: gestures to choose from, and the seconds between them.
@@ -122,8 +122,8 @@
           let mode = 'idle', mood = 'happy', mouthNow = null, timers = [], recent = [], busy = 0, playing = '', beat = null, shapeNow = '', shapeSince = 0;
           const left = () => Math.max(0, (busy - performance.now()) / 1000); // seconds until the body is at rest again
           const gesture = name => {
-            // Each gesture is played to its end. A wave says hello or goodbye, so it waits for its turn. Others are left out.
-            const wait = left() > SETTLE ? left() : 0;
+            // Each gesture is played to its end. A wave says hello or goodbye, so it waits for its turn. Others are left out. The rain does not wait.
+            const wait = name !== 'umbrella' && left() > SETTLE ? left() : 0;
             if (calm.matches || wait && (name !== 'wave' || playing === 'wave')) return;
             if (wait) setTimeout(() => input[name].fire(), wait * 1000); else input[name].fire();
             playing = name; recent = [name, ...recent].slice(0, 3);

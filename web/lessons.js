@@ -32,7 +32,7 @@
     }
     function clear() { teaching = null; go(); exercise = null; paused = null; }
 
-    async function teach(lesson, language, from = 0) {
+    async function teach(lesson, language, from = 0, at = 0) { // from: the first step, at: the first exercise
       clear();
       const lang = lesson.steps[language] ? language : 'en', steps = lesson.steps[lang], last = steps.at(-1);
       const mine = teaching = { lesson, lang, at: from };
@@ -45,8 +45,8 @@
         if (teaching !== mine) return;
       }
       teaching = null;
-      exercise = { lesson, lang, prompt: last.say, board: last.board, at: 0, wrong: [], mistakes: 0, solved: false };
-      draw(); await say(last.say); listen();
+      exercise = { lesson, lang, prompt: last.say, board: last.board, at, wrong: [], mistakes: 0, solved: false };
+      draw(); await say(at ? prompt() : last.say); listen();
     }
 
     const current = () => exercise?.lesson.exercises?.[exercise.at];
@@ -92,6 +92,11 @@
       teach, stop, clear, choose,
       teaching: () => teaching !== null,
       working: () => exercise !== null, // the child is busy with an exercise
+      // Where the lesson is, so teach() can go on from there after a refresh of the page.
+      place() {
+        const now = exercise || teaching || paused; if (!now) return null;
+        return { id: now.lesson.id, lang: now.lang, from: exercise ? now.lesson.steps[now.lang].length - 1 : now.at, at: exercise ? now.at : 0 };
+      },
       choosing: () => Boolean(current()), // and its answer can be checked here
       // True when the words were an answer that is checked here. Anything else goes to the AI.
       hears(text) {

@@ -57,6 +57,15 @@ def form(fields, name, data, kind):
 INVENTED = re.compile(r"thank(s| you)( so much)? for watching|subtitles? (by|made)|amara\.org|(like and|please|don't forget to) subscribe", re.I)
 POLITE = re.compile(r"\W*(thank you( very much)?|thanks|you|bye([\s-]bye)?|धन्यवाद|આભાર)\W*", re.I)  # may be real or invented
 
+# For noise a listening service may also write the same few words again and again, such as "Yeah, I mean, I mean, I mean, I mean."
+LOOP = re.compile(r"\b((?:\w+\W+){0,3}?\w+)(?:\W+\1\b){3,}", re.I)
+FILLER = set("i mean you know yeah yes yep so and the a oh ah uh um hmm mm okay ok well like just right it is it's that this to of euh ben bah oui voilà donc et le la je tu c'est ça يعني نعم اه آه و".split())
+
+
+def only_filler(text):
+    """True for a loop without any word that says something. A child who calls "help me" again and again is always heard."""
+    return bool(LOOP.search(text)) and all(word in FILLER for word in re.findall(r"[\w']+", text.lower().replace("’", "'")))
+
 
 def is_speech(part):
     """False if Whisper doubts that this part is speech, so it is probably noise."""
@@ -139,17 +148,24 @@ class Ears:
     def _certain(self, heard, sound, kind, only):
         """Inworld takes a language only as a hint, so it sometimes writes English as French words. When its words are not in
         the language of the call, Whisper is asked, which can be told the language. Inworld also invents a word for noise, such as
-        "Yeah.", so one word alone only counts when Whisper hears a word there too."""
+        "Yeah.", so one word alone only counts when Whisper hears a word there too, and for words in a loop Whisper is asked what was said."""
         other = bool(only and heard["text"]) and language_of(heard["text"], only) != only
-        if self.key and (other or len(heard["text"].split()) == 1):
+        loop, sure = not other and bool(LOOP.search(heard["text"])), False
+        if self.key and (other or loop or len(heard["text"].split()) == 1):
             try:
                 second = self._whisper(sound, kind, only, 20 if other else 3)
                 if other:
                     heard = second
+                elif loop:
+                    sure = bool(LOOP.search(second["text"]))  # a happy "yes yes yes yes", heard twice
+                    if not sure and len(second["text"].split()) > 1 and not POLITE.fullmatch(second["text"]):
+                        heard = heard | {"text": second["text"]}
                 elif not second["text"] or POLITE.fullmatch(second["text"]) and not POLITE.fullmatch(heard["text"]):
                     return {"text": "", "language": ""}
             except VoiceError as error:  # then the first answer counts
                 print(f"Groq could not check what was heard: {error}")
+        if not sure and only_filler(heard["text"]):
+            return {"text": "", "language": ""}
         if only and heard["text"] or other:
             heard["language"] = NAMES[only] if heard["text"] else ""
         return heard
@@ -200,7 +216,7 @@ class Ears:
             # An answer in another script than the one asked for did not fit. English words in it are normal.
             choices = [first] + [(other[0], name, *other[2:]) for (name, script), other in zip(self.tries.values(), others) if other and other[0] and scripts(other[0]) == ({script} if script else set())]
             text, language, *_ = max(choices, key=lambda choice: choice[2] + (SAME if choice[1] == before else 0))
-        if INVENTED.search(text):
+        if INVENTED.search(text) or only_filler(text):
             text = ""
         return {"text": text[:MAX_LETTERS], "language": language if text else ""}
 

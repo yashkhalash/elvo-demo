@@ -2,6 +2,7 @@
 
 Writes Rive's open runtime format (https://github.com/rive-app/rive-runtime) directly.
 Usage: python build_riv.py web/assets.js web/character.riv
+The umbrella for the rain and the arm that holds it are drawn by umbrella.py and umbrella_hand.py, and lie beside this file.
 """
 
 import base64
@@ -14,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+import umbrella_hand as holding
 
 # ---- file format -----------------------------------------------------------
 
@@ -112,6 +115,7 @@ SHOULDER, ELBOW, WRIST = (1310, 850), (1376, 926), (1445, 1012)  # of the arm on
 MIDDLE = 1026  # the lowered left arm is a mirror picture of the other arm
 LOW_SHOULDER, LOW_ELBOW, LOW_WRIST = ((2 * MIDDLE - x, y) for x, y in (SHOULDER, ELBOW, WRIST))
 GRID = 30
+LONG, TILT = 872, -0.14  # from the fist to the tip of the umbrella, and how the top leans on the stick
 
 
 def ease(a, b, x):
@@ -141,6 +145,12 @@ def weights_low_arm(x, y):
     return base, chest + head, 0, 0, 0, 0, *arm
 
 
+def weights_holding(x, y):
+    """The arm with the umbrella: the elbow follows the upper arm, and the rest turns."""
+    turned = ease(-70, 90, (x - holding.ELBOW[0]) * -0.85 + (y - holding.ELBOW[1]) * -0.5)
+    return 0, 0, 0, 0, 0, 0, 1 - turned, 0, 0, turned
+
+
 def picture(uri):
     return Image.open(BytesIO(base64.b64decode(uri.split(",", 1)[1]))).convert("RGBA")
 
@@ -150,7 +160,20 @@ def build(art):
     images = [("Body", art["bodyDown"], art["box"]), ("Left arm", art["armDown"], art["armBox"])]
     images += [(n, e["src"], e["box"]) for n, e in zip(("Left eye", "Right eye"), art["eyes"])]
     images.append(("Smile", art["smile"]["src"], art["smile"]["box"]))
-
+    cut = picture(art["armDown"])  # the same arm that ends behind the elbow of the other one
+    ys, xs = np.mgrid[0:cut.height, 0:cut.width]
+    x, y, (ux, uy) = xs + art["armBox"][0] - holding.ELBOW[0], ys + art["armBox"][1] - holding.ELBOW[1], holding.UPPER
+    along = x * ux + y * uy  # up the arm. Around the elbow it is only as thick as the other arm, so no corner of it stands out beside the body
+    away = np.hypot(x - ux * along.clip(0), y - uy * along.clip(0)) - (along * 0.15).clip(0, 6) - 3 * (along - 100).clip(0)
+    alpha = np.asarray(cut.getchannel("A")) * np.clip((holding.THICK - 8 - away) / 5, 0, 1)
+    cut.putalpha(Image.fromarray(alpha.astype(np.uint8)))
+    file = BytesIO()
+    cut.save(file, "WEBP", quality=92, method=6)
+    images.append(("Upper arm", "webp," + base64.b64encode(file.getvalue()).decode(), art["armBox"]))
+    for name in ("top", "stick", "hand"):
+        data = Path(__file__).with_name(f"umbrella_{name}.webp").read_bytes()
+        w, h = Image.open(BytesIO(data)).size
+        images.append((f"Umbrella {name}", "webp," + base64.b64encode(data).decode(), holding.BOX if name == "hand" else (0, 0, w, h)))
 
     riv.add("Backboard")
     for i, (name, uri, box) in enumerate(images):
@@ -172,8 +195,10 @@ def build(art):
     low_elbow = bone("Left elbow", LOW_ELBOW, low, LOW_SHOULDER)
     low_fore = bone("Left wrist", LOW_WRIST, low_elbow, LOW_ELBOW)
     bones = [(base, FEET), (chest, CHEST), (head, NECK), (other, SHOULDER), (elbow, ELBOW), (fore, WRIST), (low, LOW_SHOULDER), (low_elbow, LOW_ELBOW), (low_fore, LOW_WRIST)]
+    turn = riv.part("RootBone", name="Umbrella arm", parentId=low, x=holding.ELBOW[0] - LOW_SHOULDER[0], y=holding.ELBOW[1] - LOW_SHOULDER[1], length=100, opacity=0)
+    bones.append((turn, holding.ELBOW))
 
-    def skinned(index, pull):
+    def skinned(index, pull, **look):
         name, uri, (x0, y0, x1, y1) = images[index]
         alpha = np.asarray(picture(uri))[..., 3]
         nx, ny = math.ceil((x1 - x0) / GRID), math.ceil((y1 - y0) / GRID)
@@ -187,7 +212,7 @@ def build(art):
                 a, b, c, d = (used.setdefault(p, len(used)) for p in ((i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)))
                 for corner in (a, b, c, b, d, c):
                     triangles += varint(corner)
-        image = riv.part("Image", name=name, parentId=root, assetId=index)
+        image = riv.part("Image", name=name, parentId=root, assetId=index, **look)
         mesh = riv.part("Mesh", parentId=image, triangleIndexBytes=bytes(triangles))
         for i, j in used:
             x, y = float(xs[i]), float(ys[j])
@@ -210,6 +235,18 @@ def build(art):
     def paint(shape, color):
         fill = riv.part("Fill", parentId=shape)
         riv.part("SolidColor", parentId=fill, colorValue=color)
+
+    # The umbrella and the arm that holds it, see the gesture "umbrella". This arm is in front of the body and bends at the elbow.
+    # The stick grows out of the fist, and then the top opens from its tip.
+    CLOTH, POLE, HAND = 6, 7, 8
+    size = lambda index: images[index][2][2:]
+    fist = [holding.FIST[i] - holding.ELBOW[i] for i in (0, 1)]
+    held = riv.part("Node", name="Umbrella", parentId=turn, x=fist[0], y=fist[1], rotation=holding.LEAN)
+    cloth = riv.part("Node", name="Umbrella cloth", parentId=held, y=-LONG, rotation=TILT)
+    riv.part("Image", name="Umbrella top", parentId=cloth, assetId=CLOTH, y=size(CLOTH)[1] / 2)
+    hand = skinned(HAND, weights_holding, opacity=0)
+    pole = riv.part("Node", name="Umbrella pole", parentId=held, y=-150)
+    riv.part("Image", name="Umbrella stick", parentId=pole, assetId=POLE, y=-size(POLE)[1] / 2)
 
     # Rive draws the first part on top, so the face comes before the body.
     eyes_at = (1055, 449)
@@ -243,7 +280,8 @@ def build(art):
         riv.part("CubicDetachedVertex", parentId=path, x=x, y=y, inRotation=ra, inDistance=da, outRotation=rb, outDistance=db)
     paint(lips, 0xFF3B2358)
     skinned(0, weights)
-    skinned(1, weights_low_arm)
+    open_arm = skinned(1, weights_low_arm)
+    short_arm = skinned(5, weights_low_arm, opacity=0)
     smooth = riv.part("CubicEaseInterpolator", x1=0.42, y1=0, x2=0.58, y2=1)
 
     # ---- animations: {(object, property): [(frame, value), ...]} at 60 frames a second
@@ -367,6 +405,8 @@ def build(art):
             if part in ("near", "low_near"):  # a bigger hand looks closer
                 for side in ("scaleX", "scaleY"):
                     tracks[fore if part == "near" else low_fore, side] = curve(keys, 1, 0.05)
+            elif part == "tracks":
+                tracks |= keys
             elif part == "jump":
                 tracks[base, "y"] = tuple(2 * base_y - v for v in curve(keys, base_y, soft=2))
             elif part in ("left_eye", "right_eye"):
@@ -414,9 +454,27 @@ def build(art):
     gesture("wink", 1.3, right_eye=[(0.25, 0), (0.36, -0.9), (0.62, -0.9), (0.76, 0)], head=[(0.35, 0.1), (0.9, 0.08)], face_x=[(0.35, -6), (0.9, -5)], low_fore=[(0.4, 0.2), (0.8, 0.15)])
     gesture("look", 2.4, eyes_x=[(0.12, 9), (0.95, 9), (1.1, -8), (1.8, -8), (1.95, 0)], face_x=[(0.4, 18), (0.95, 18), (1.45, -16), (1.8, -16)], head=[(0.45, 0.03), (0.95, 0.03), (1.45, -0.03), (1.8, -0.03)])
 
+    # A shower: a small step back, so there is room above the head. The arm swings up with the closed umbrella in its fist, the stick grows and
+    # the top pops open over the whole body. Elvo looks up at it and feels the drops with the other hand.
+    end, small = 6.0, 0.82
+    last = round(end * 60)
+    away = [(0, 1), (36, small), (last - 48, small), (last, 1)]
+    down, swap, shut, late, grown = -1.15, 14, (0.1, 0.62), last - 66, (LONG - 140) / 700  # the arm at its lowest, when the hands change, the closed top, when it closes, and how long the stick gets
+    seen = lambda on, off: [(0, off), (swap, off), (swap + 5, on), (late + 26, on), (late + 31, off), (last, off)]
+    gesture("umbrella", end, low=[(0.24, 0.12), (0.6, 0.35), (4.9, 0.35), (5.35, 0.12)], low_fore=[(0.24, 0.5), (0.6, 0.5), (4.9, 0.5), (5.35, 0.5)],
+            other=[(1.2, 0), (1.7, -0.1), (2.4, -0.12), (3.0, -0.09), (3.7, 0)], fore=[(1.2, 0), (1.7, -0.2), (2.4, -0.04), (3.0, -0.2), (3.7, 0)], near=[(1.2, 0), (1.8, 0.06), (3.0, 0.05), (3.7, 0)],
+            head=[(0.5, -0.03), (1.6, 0.05), (3.2, 0.04), (4.1, -0.03), (4.9, -0.02)],
+            face_y=[(0.5, -10), (1.4, -10), (2.0, 0), (4.9, 0)], face_x=[(0.5, -8), (1.8, 12), (3.0, 12), (3.8, -8), (4.8, -6)], eyes_y=[(0.4, -8), (1.4, -8), (1.7, 0)], eyes_x=[(1.6, 0), (1.8, 7), (3.0, 7), (3.4, -7), (4.5, -7), (4.8, 0)],
+            tracks={(base, "scaleX"): away, (base, "scaleY"): away, (turn, "opacity"): seen(1, 0), (hand, "opacity"): seen(1, 0), (short_arm, "opacity"): seen(1, 0), (open_arm, "opacity"): seen(0, 1),
+                    (turn, "rotation"): [(0, down), (swap - 2, down), (36, 0.05), (46, 0), (120, 0.025), (190, -0.015), (260, 0.02), (late + 8, 0), (late + 30, down), (last, down)],
+                    (pole, "scaleY"): [(0, 0.12), (30, 0.12), (44, grown), (late + 6, grown), (late + 18, 0.12), (last, 0.12)],
+                    (cloth, "y"): [(0, -330), (30, -330), (44, -LONG), (late + 6, -LONG), (late + 18, -330), (last, -330)],
+                    (cloth, "scaleX"): [(0, shut[0]), (42, shut[0]), (55, 1.05), (63, 0.985), (72, 1), (late - 6, 1), (late + 8, shut[0])],
+                    (cloth, "scaleY"): [(0, shut[1]), (42, shut[1]), (55, 0.95), (63, 1.02), (72, 1), (late - 6, 1), (late + 8, shut[1])]})
+
     blink = [(0, 1), (150, 1), (155, 0.08), (160, 1), (390, 1), (395, 0.08), (400, 1), (412, 1), (417, 0.08), (422, 1), (560, 1)]
     animation("blink", 560, {(eye_l, "scaleY"): blink, (eye_r, "scaleY"): blink})
-    ground = {(base, "y"): base_y}
+    ground = {(base, "y"): base_y, (turn, "opacity"): 0, (hand, "opacity"): 0, (short_arm, "opacity"): 0, (open_arm, "opacity"): 1}  # the umbrella is gone again whatever comes after it
     def feeling(eye_width, eye_height, lip_width, lip_height, lip_tilt=0):
         return {(eyes, "scaleX"): eye_width, (eyes, "scaleY"): eye_height, (around, "scaleX"): lip_width, (around, "scaleY"): lip_height, (around, "rotation"): lip_tilt}
 

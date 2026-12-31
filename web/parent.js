@@ -7,20 +7,21 @@
       toast: { clear: () => 'The history of this day is cleared.', told: (name, title) => `Added! Elvo remembers it: ${title}.`, untold: (name, title) => `Not added: ${title}. Elvo will not ask again.`, yes: name => `Workflow approved! Elvo will tell ${name}.`, no: name => `Workflow declined. ${name} can make a new one with Elvo.`, seen: name => `Thank you for being there for ${name}.`, reset: () => 'The demo starts again from the beginning.', speak: (name, language) => `Saved! Elvo now speaks ${language} with ${name}.`,
         me: () => 'Saved! Your details are changed.', password: () => 'Your password is changed. Use the new one from now on.',
         profile: () => 'Saved! Elvo will use the new details.', plan: () => 'Saved! Now approve or decline the workflow.', remind: name => `Reminder sent! Elvo invites ${name} on the Elvo page.`, dropped: () => 'The workflow is deleted.', pinNew: name => `PIN created! ${name} can open Elvo now.`, pin: name => `PIN changed. ${name} needs the new one from now on.` },
-      close: 'Close', notSent: 'No connection, so nothing was changed. Please try again.', out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'On this device, your child chooses Child and types only the PIN. For another device, open the child link there once.', copyLink: 'Copy child link', copied: 'Copied. Open it on the device of your child.', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', pinAgain: 'Type the same 4 digits again', pinOther: 'The two PINs are not the same. Type the second one again.', savePin: 'Save PIN',
-      me: 'My account', meText: 'Your own details. Only you see them on this page, and Elvo never tells them to your child.', meEdit: 'Edit my details', meTitle: 'My details', meHelp: 'You can leave them empty.', meName: 'Your name', meEmail: 'Email', meSign: 'Account name for signing in',
-      emailWrong: 'This email address is not right. It looks like name@example.com.',
-      passwordEdit: 'Change password', passwordHelp: 'Your other devices are signed out. The PIN of your child stays the same.', passwordOld: 'Current password', passwordNew: n => `New password (${n} or more letters, numbers or signs)`, passwordAgain: 'Type the new password again', passwordShow: 'Show the passwords',
+      close: 'Close', notSent: 'No connection, so nothing was changed. Please try again.', out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'Your child needs no password, only a PIN.', pinRow: 'PIN with 4 digits', pinRowText: 'On this device, your child chooses Child and types the PIN.', pinReady: '✓ Ready', pinMissing: 'Not created yet', deviceRow: 'Another phone or tablet', deviceRowText: 'Open the child link there once. After that, the PIN is enough.', copyLink: 'Copy child link', copied: 'Copied. Open it on the device of your child.', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', pinAgain: 'Type the same 4 digits again', pinOther: 'The two PINs are not the same. Type the second one again.', savePin: 'Save PIN',
+      me: 'My account', meText: 'Your own details. Only you see them on this page, and Elvo never tells them to your child.', meEdit: 'Edit my details', meTitle: 'My details', meHelp: 'You can leave them empty.', meFirst: 'First name', meLast: 'Last name', mePhone: 'Phone', meChildren: 'How many children do you have?', meCount: 'Children', meEmail: 'Email', meSign: 'Account name for signing in',
+      emailWrong: 'This email address is not right. It looks like name@example.com.', phoneWrong: 'This phone number is not right. It looks like +33 6 12 34 56 78.',
+      passwordEdit: 'Change password', passwordHelp: 'Your other devices are signed out. The PIN of your child stays the same.', passwordOld: 'Current password', passwordNew: n => `New password (${n} or more letters, numbers or signs)`, passwordAgain: 'Type the new password again', passwordShow: 'Show', passwordHide: 'Hide',
       passwordShort: n => `The new password needs ${n} or more letters, numbers or signs.`, passwordOther: 'The two new passwords are not the same. Type the second one again.', passwordSame: 'The new password is the same as the old one.', passwordWrong: 'Your current password is not right.', passwordTries: 'Too many tries. Wait 15 minutes, then try again.',
       hello: name => `${name}'s day`,
-      seen: 'I am taking care of it', thinking: 'Elvo is making a workflow', noPlan: 'No workflow yet', freeDay: 'No workflow today', freeText: name => `It is ${name}'s birthday, so Elvo makes no workflow. Enjoy the day together!`, noPlanText: 'When your child talks with Elvo about the day, a workflow appears here for you to approve.',
+      seen: 'I am taking care of it', thinking: 'Elvo is making a workflow', noPlan: 'No workflow yet', freeDay: 'No workflow today', replaced: 'Replaced by a newer one', moreToday: n => `Other workflows of today (${n})`, openPlan: title => `Open the workflow: ${title}`, madeAt: (time, n) => `Made at ${time} · ${n} ${n === 1 ? 'step' : 'steps'}`, freeText: name => `It is ${name}'s birthday, so Elvo makes no workflow. Enjoy the day together!`, noPlanText: 'When your child talks with Elvo about the day, a workflow appears here for you to approve.',
       why: 'Why Elvo suggests this', yes: 'Approve', no: 'Decline', proposed: 'Waiting for your answer', approved: 'You approved it', declined: 'You declined it', completed: 'Completed', completedPlans: 'Completed workflows', completedNone: 'A workflow appears here when your child finished every step and opened the gift from Elvo.', completedAll: 'Finished the whole workflow and opened a gift', stepsOn: (date, n) => `${date} · ${n} ${n === 1 ? 'step' : 'steps'}`, tomorrow: 'for tomorrow', done: (a, b) => `${a} of ${b} steps finished`,
       editPlan: 'Edit workflow', editWaits: 'Save your changes, then approve or decline the workflow.', showPlan: 'Show', hidePlan: 'Hide', deletePlan: 'Delete', planBrief: (n, minutes) => `${n} ${n === 1 ? 'step' : 'steps'} · ${minutes} min`, dropTitle: 'Delete this workflow?', dropNo: 'Keep it', dropYes: 'Yes, delete',
       dropText: (plan, title, name) => `"${title}" cannot be brought back.${plan.status === 'approved' ? ` ${plan.opened ? '' : `${name} will not see it any more. `}Its steps no longer count in Progress. ${name} keeps the gifts.` : ''}`, planName: 'Name of the workflow', addStep: 'Add a step', kind: 'Type', start: 'Start', minutes: 'Minutes',
       kinds: { snack: 'Snack', rest: 'Rest', homework: 'Homework', revision: 'Revision', sport: 'Activity', play: 'Play', family: 'Family' },
       story: 'What Elvo did', storyNone: 'Nothing yet. Start a call and tell Elvo how you feel.', noticed: 'Noticed the mood', planned: 'Made a workflow and asked you', saidYes: 'You approved the workflow', saidNo: 'You declined the workflow', alerted: 'Alerted you',
       mood: 'How your child feels', noMood: 'Not known yet', noMoodText: 'Elvo writes the mood here after a talk.', edit: 'Edit', sample: 'This is a sample child. Press "Edit details" to write about your own.', nothing: 'Nothing yet',
-      forParents: 'For parents', menu: 'Menu', todayTab: 'Today', settings: 'Settings', needsYou: 'Needs you', lately: 'Feelings lately', tileToday: 'Steps in the workflow', tileWeek: 'Steps in 7 days', tileHomework: 'Homework to do', tileExam: 'Next exam', none: 'None',
+      alertsTab: 'Alerts', profileTab: 'Profile', alertsNow: 'Needs you now', alertsNone: 'Nothing needs you now.', alertsBefore: 'Earlier alerts', alertsBeforeNone: 'There are none. When Elvo notices that your child may need you, you see it here.', look: 'Open', readOne: 'Mark as read', readAll: 'Mark all as read', isRead: '✓ Read', caredFor: date => `You took care of it: ${date}`, waitsFor: n => `${n} ${n === 1 ? 'thing needs' : 'things need'} you`,
+      menu: 'Menu', todayTab: 'Today', settings: 'Settings', needsYou: 'Needs you', lately: 'Feelings this week', weekFrom: name => `From ${name}'s chats with Elvo this week`, weekMostly: names => `Mostly ${names.join(' and ').toLowerCase()}`, weekMixed: 'Good and hard moments', felt: name => `felt ${name.toLowerCase()}.`, noFeeling: 'no feeling noted', tileToday: 'Steps in the workflow', tileWeek: 'Steps in 7 days', tileHomework: 'Homework to do', tileExam: 'Next exam', none: 'None',
       myChild: 'My child', editChild: 'Edit details', years: n => `${n} ${n === 1 ? 'year' : 'years'} old`, empty: 'Not filled in yet',
       activity: 'Weekly activity', activeDays: (a, b) => `Talked on ${a} of ${b} ${b === 1 ? 'day' : 'days'}`, activityNone: 'A bar appears here for each day on which your child talks with Elvo.', allDays: 'A talk with Elvo on every day. Wonderful!', quiet: days => `No talk with Elvo on ${days}`, quietDays: n => `${n} ${n === 1 ? 'day' : 'days'}`,
       minutesOn: (date, n, talks, talked) => `${date}: ${talks ? `${n || 'less than 1'} ${n > 1 ? 'minutes' : 'minute'} in ${talks} ${talks === 1 ? 'talk' : 'talks'}` : talked ? 'talked with Elvo, the minutes were not counted yet' : 'no talk with Elvo'}`, minutesWeek: (n, talks) => `Last 7 days: ${n} min in ${talks} ${talks === 1 ? 'talk' : 'talks'}`, said: (voice, text) => `Messages: ${voice} spoken, ${text} typed`, withElvo: 'Talked with Elvo', tapDay: 'Tap a day to see its talks.',
@@ -34,10 +35,10 @@
       topics: { animals: 'Animals', cartoons: 'Cartoons and films', stories: 'Stories and books', games: 'Games and toys', sports: 'Sports', art: 'Drawing and crafts', music: 'Music', space: 'Space', nature: 'Nature', science: 'How things work', maths: 'Maths', words: 'Words and languages', school: 'School and homework', friends: 'Friends', food: 'Food', trips: 'Trips and places', vehicles: 'Cars, trains and planes', technology: 'Computers and robots', jokes: 'Jokes and riddles', plans: 'Workflows for the day' },
       showQuiet: 'View inactivity', quietTitle: 'Days without a talk in the last 4 weeks', quietNone: 'There are none. Well done!', remind: name => `Remind ${name}`, waits: name => `${name} has not seen it yet`,
       progress: 'Progress',
-      again: 'Start the demo again', againText: 'Deletes what you wrote about your child, the moods, workflows and alerts, and brings the sample child back. You are asked first.', againDo: 'Start again', sure: 'Delete everything and start again?', sureText: 'This cannot be undone. The sample child comes back after it.',
-      goes: 'This is deleted', stays: 'This stays', sureYes: 'Yes, delete everything', sureNo: 'No, keep everything', keeps: ['Your account: your name, email and password', "Your child's PIN"],
+      again: 'Start the demo again', againText: 'Deletes what you wrote about your child, the moods, workflows and alerts, and brings the sample child back. You are asked first.', againStays: 'Your account and the PIN of your child stay.', againDo: 'Start again', sure: 'Delete everything and start again?', sureText: 'This cannot be undone. The sample child comes back after it.',
+      goes: 'This is deleted', stays: 'This stays', sureYes: 'Yes, delete everything', sureNo: 'No, keep everything', keeps: ['Your account: your details and password', "Your child's PIN"],
       loses: (name, own) => [...(own ? [`Everything you wrote about ${name}: age, date of birth, gender, likes, topics to avoid, times and languages`, 'Homework, activities and exams'] : []), 'All moods that Elvo wrote down', 'All workflows, with the finished steps, stars and gifts', 'All alerts and the history of the talks', 'The saved greeting and answers of Elvo'], cancel: 'Cancel', save: 'Save',
-      likesHint: 'animals, drawing, space', likesText: 'Elvo talks only about these topics, and about feelings, the day and school work. Leave it empty to allow every topic.', avoidText: 'Elvo never talks about these. It kindly tells your child to ask a grown-up at home.',
+      likesHint: 'animals, drawing, space', likesText: 'Elvo talks only about these topics, and about feelings, the day and school work. Leave it empty to allow every topic.', avoidText: 'Elvo never talks about these. It kindly tells your child to ask you.',
       profile: 'My child', profileText: 'Elvo uses this to talk with your child and make workflows.', child: 'About your child', addHomework: 'Add homework', addSport: 'Add an activity', addExam: 'Add an exam', monthBefore: 'Earlier', monthAfter: 'Later', noDates: 'No homework or exams in these weeks.', pickToday: 'Today', pickHour: 'Hour', pickMinute: 'Minutes', pickDone: 'Done', minuteLess: 'One minute earlier', minuteMore: 'One minute later', avoidHint: 'For example: war, scary films', name: 'First name', age: 'Age', birth: 'Date of birth', birthText: 'Not required. Elvo uses it for the age and a birthday wish. The full date is never sent to the AI.', noBirth: 'Choose a date', birthHint: 'Tap the month at the top to open any year.', gender: 'Gender', genders: { girl: 'Girl', boy: 'Boy' }, birthdayNow: name => `🎂 ${name}'s birthday today!`, knows: 'Languages your child knows', knowsText: 'Tap every language that your child speaks. Elvo begins in the one with the star, and your child can change to the others.', isFirst: '⭐ Default', makeFirst: 'Make default', isDefault: name => `${name} (default)`, oneLanguage: 'Your child needs at least one language.', home: 'Home from school', bed: 'Bedtime', likes: 'Likes', avoid: 'Topics Elvo should avoid', homework: 'Homework', sports: 'Sports and activities', exams: 'Exams', what: 'What', due: 'Due', date: 'Date', from: 'From', to: 'To', remove: 'Remove',
       due_on: 'due', oldServer: 'Nothing was changed. Elvo has an update: restart the server, then try again.', offline: 'No connection. Trying again.',
       alert: [name => `${name} may need you now`, 'Elvo noticed signs of serious distress and told your child to go to a trusted grown-up. Stay calm, sit together and listen. If anyone is in danger, call the emergency number.'],
@@ -48,20 +49,21 @@
       toast: { clear: () => "L'historique de ce jour est effacé.", told: (name, title) => `Ajouté ! Elvo s'en souvient : ${title}.`, untold: (name, title) => `Pas ajouté : ${title}. Elvo ne le demandera plus.`, yes: name => `Workflow accepté ! Elvo le dira à ${name}.`, no: name => `Workflow refusé. ${name} peut en faire un autre avec Elvo.`, seen: name => `Merci d'être là pour ${name}.`, reset: () => 'La démo recommence depuis le début.', speak: (name, language) => `Enregistré ! Elvo parle maintenant en ${language} avec ${name}.`,
         me: () => 'Enregistré ! Vos informations sont à jour.', password: () => 'Mot de passe changé. Utilisez le nouveau à partir de maintenant.',
         profile: () => 'Enregistré ! Elvo utilisera les nouveaux détails.', plan: () => 'Enregistré ! Acceptez ou refusez maintenant le workflow.', remind: name => `Invitation envoyée ! Elvo la montre à ${name} sur sa page.`, dropped: () => 'Le workflow est supprimé.', pinNew: name => `Code créé ! ${name} peut maintenant ouvrir Elvo.`, pin: name => `Code changé. ${name} doit utiliser le nouveau.` },
-      close: 'Fermer', notSent: "Pas de connexion : rien n'a changé. Veuillez réessayer.", out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: "Sur cet appareil, votre enfant choisit Enfant et tape seulement le code. Pour un autre appareil, ouvrez-y une fois le lien enfant.", copyLink: 'Copier le lien enfant', copied: "Copié. Ouvrez-le sur l'appareil de votre enfant.", makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', pinAgain: 'Tapez encore les 4 mêmes chiffres', pinOther: 'Les deux codes ne sont pas pareils. Tapez encore le deuxième.', savePin: 'Enregistrer',
-      me: 'Mon compte', meText: "Vos propres informations. Vous seul·e les voyez sur cette page, et Elvo ne les dit jamais à votre enfant.", meEdit: 'Modifier mes informations', meTitle: 'Mes informations', meHelp: 'Vous pouvez les laisser vides.', meName: 'Votre nom', meEmail: 'E-mail', meSign: 'Nom du compte pour se connecter',
-      emailWrong: "Cette adresse e-mail n'est pas correcte. Elle ressemble à nom@exemple.com.",
-      passwordEdit: 'Changer le mot de passe', passwordHelp: 'Vos autres appareils seront déconnectés. Le code de votre enfant ne change pas.', passwordOld: 'Votre mot de passe actuel', passwordNew: n => `Nouveau mot de passe (au moins ${n} caractères)`, passwordAgain: 'Tapez encore le nouveau mot de passe', passwordShow: 'Afficher les mots de passe',
+      close: 'Fermer', notSent: "Pas de connexion : rien n'a changé. Veuillez réessayer.", out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: "Votre enfant n'a pas besoin de mot de passe, seulement d'un code.", pinRow: 'Code à 4 chiffres', pinRowText: 'Sur cet appareil, votre enfant choisit Enfant et tape le code.', pinReady: '✓ Prêt', pinMissing: 'Pas encore créé', deviceRow: 'Un autre téléphone ou une tablette', deviceRowText: "Ouvrez-y une fois le lien enfant. Ensuite, le code suffit.", copyLink: 'Copier le lien enfant', copied: "Copié. Ouvrez-le sur l'appareil de votre enfant.", makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', pinAgain: 'Tapez encore les 4 mêmes chiffres', pinOther: 'Les deux codes ne sont pas pareils. Tapez encore le deuxième.', savePin: 'Enregistrer',
+      me: 'Mon compte', meText: "Vos propres informations. Vous seul·e les voyez sur cette page, et Elvo ne les dit jamais à votre enfant.", meEdit: 'Modifier mes informations', meTitle: 'Mes informations', meHelp: 'Vous pouvez les laisser vides.', meFirst: 'Prénom', meLast: 'Nom', mePhone: 'Téléphone', meChildren: "Combien d'enfants avez-vous ?", meCount: 'Enfants', meEmail: 'E-mail', meSign: 'Nom du compte pour se connecter',
+      emailWrong: "Cette adresse e-mail n'est pas correcte. Elle ressemble à nom@exemple.com.", phoneWrong: "Ce numéro de téléphone n'est pas correct. Il ressemble à +33 6 12 34 56 78.",
+      passwordEdit: 'Changer le mot de passe', passwordHelp: 'Vos autres appareils seront déconnectés. Le code de votre enfant ne change pas.', passwordOld: 'Votre mot de passe actuel', passwordNew: n => `Nouveau mot de passe (au moins ${n} caractères)`, passwordAgain: 'Tapez encore le nouveau mot de passe', passwordShow: 'Afficher', passwordHide: 'Cacher',
       passwordShort: n => `Le nouveau mot de passe doit avoir au moins ${n} caractères.`, passwordOther: 'Les deux nouveaux mots de passe ne sont pas pareils. Tapez encore le deuxième.', passwordSame: "Le nouveau mot de passe est le même que l'ancien.", passwordWrong: "Votre mot de passe actuel n'est pas correct.", passwordTries: 'Trop de tentatives. Attendez 15 minutes, puis réessayez.',
       hello: name => `La journée de ${name}`,
-      seen: "Je m'en occupe", thinking: 'Elvo prépare un workflow', noPlan: 'Pas encore de workflow', freeDay: "Pas de workflow aujourd'hui", freeText: name => `C'est l'anniversaire de ${name}, alors Elvo ne prépare pas de workflow. Profitez de la journée ensemble !`, noPlanText: 'Quand votre enfant raconte sa journée à Elvo, un workflow apparaît ici pour votre accord.',
+      seen: "Je m'en occupe", thinking: 'Elvo prépare un workflow', noPlan: 'Pas encore de workflow', freeDay: "Pas de workflow aujourd'hui", replaced: 'Remplacé par un plus récent', moreToday: n => `Autres workflows du jour (${n})`, openPlan: title => `Ouvrir le workflow : ${title}`, madeAt: (time, n) => `Préparé à ${time} · ${n} étape${n > 1 ? 's' : ''}`, freeText: name => `C'est l'anniversaire de ${name}, alors Elvo ne prépare pas de workflow. Profitez de la journée ensemble !`, noPlanText: 'Quand votre enfant raconte sa journée à Elvo, un workflow apparaît ici pour votre accord.',
       why: 'Pourquoi Elvo propose cela', yes: 'Accepter', no: 'Refuser', proposed: 'En attente de votre réponse', approved: 'Vous avez accepté', declined: 'Vous avez refusé', tomorrow: 'pour demain', done: (a, b) => `${a} étape(s) sur ${b} terminée(s)`,
       editPlan: 'Modifier le workflow', editWaits: 'Enregistrez vos changements, puis acceptez ou refusez le workflow.', showPlan: 'Afficher', hidePlan: 'Masquer', deletePlan: 'Supprimer', planBrief: (n, minutes) => `${n} étape${n > 1 ? 's' : ''} · ${minutes} min`, dropTitle: 'Supprimer ce workflow ?', dropNo: 'Le garder', dropYes: 'Oui, supprimer',
       dropText: (plan, title, name) => `« ${title} » ne pourra pas être récupéré.${plan.status === 'approved' ? ` ${plan.opened ? '' : `${name} ne le verra plus. `}Ses étapes ne comptent plus dans Progrès. ${name} garde les cadeaux.` : ''}`, planName: 'Nom du workflow', addStep: 'Ajouter une étape', kind: 'Type', start: 'Début', minutes: 'Minutes',
       kinds: { snack: 'Goûter', rest: 'Repos', homework: 'Devoirs', revision: 'Révision', sport: 'Activité', play: 'Jeu', family: 'Famille' },
       story: "Ce qu'Elvo a fait", storyNone: "Rien pour l'instant. Commencez un appel et dites à Elvo comment vous vous sentez.", noticed: "A remarqué l'humeur", planned: 'A préparé un workflow et vous a demandé', completed: 'Terminé', completedPlans: 'Workflows terminés', completedNone: "Un workflow apparaît ici quand votre enfant a fini toutes les étapes et ouvert le cadeau d'Elvo.", completedAll: 'A fini tout le workflow et ouvert un cadeau', stepsOn: (date, n) => `${date} · ${n} étape${n > 1 ? 's' : ''}`, saidYes: 'Vous avez accepté le workflow', saidNo: 'Vous avez refusé le workflow', alerted: 'Vous a alerté',
       mood: 'Comment va votre enfant', noMood: 'Pas encore connu', noMoodText: "Elvo note l'humeur ici après une discussion.", edit: 'Modifier', sample: "Voici un enfant d'exemple. Touchez « Modifier les détails » pour décrire le vôtre.", nothing: "Rien pour l'instant",
-      forParents: 'Pour les parents', menu: 'Menu', todayTab: "Aujourd'hui", settings: 'Réglages', needsYou: 'À voir', lately: 'Humeurs récentes', tileToday: 'Étapes du workflow', tileWeek: 'Étapes en 7 jours', tileHomework: 'Devoirs à faire', tileExam: 'Prochain contrôle', none: 'Aucun',
+      alertsTab: 'Alertes', profileTab: 'Profil', alertsNow: 'À voir maintenant', alertsNone: "Rien à voir pour l'instant.", alertsBefore: 'Alertes précédentes', alertsBeforeNone: "Il n'y en a pas. Quand Elvo remarque que votre enfant a peut-être besoin de vous, vous le voyez ici.", look: 'Ouvrir', readOne: 'Marquer comme lu', readAll: 'Tout marquer comme lu', isRead: '✓ Lu', caredFor: date => `Vous vous en êtes occupé : ${date}`, waitsFor: n => `${n} ${n > 1 ? 'choses à voir' : 'chose à voir'}`,
+      menu: 'Menu', todayTab: "Aujourd'hui", settings: 'Réglages', needsYou: 'À voir', lately: 'Humeurs de la semaine', weekFrom: name => `D'après les discussions de ${name} avec Elvo cette semaine`, weekMostly: names => `Surtout : ${names.join(' et ').toLowerCase()}`, weekMixed: 'Des hauts et des bas', felt: name => `${name.toLowerCase()}.`, noFeeling: 'aucune humeur notée', tileToday: 'Étapes du workflow', tileWeek: 'Étapes en 7 jours', tileHomework: 'Devoirs à faire', tileExam: 'Prochain contrôle', none: 'Aucun',
       myChild: 'Mon enfant', editChild: 'Modifier les détails', years: n => `${n} ${n < 2 ? 'an' : 'ans'}`, empty: 'Pas encore rempli',
       activity: 'Activité de la semaine', activeDays: (a, b) => `A parlé ${a} ${a > 1 ? 'jours' : 'jour'} sur ${b}`, activityNone: 'Une barre apparaît ici pour chaque jour où votre enfant parle avec Elvo.', allDays: 'Une discussion avec Elvo chaque jour. Bravo !', quiet: days => `Pas de discussion avec Elvo : ${days}`, quietDays: n => `${n} ${n > 1 ? 'jours' : 'jour'}`,
       minutesOn: (date, n, talks, talked) => `${date} : ${talks ? `${n || 'moins de 1'} ${n > 1 ? 'minutes' : 'minute'} en ${talks} ${talks > 1 ? 'discussions' : 'discussion'}` : talked ? "a parlé avec Elvo, les minutes n'étaient pas encore comptées" : 'pas de discussion avec Elvo'}`, minutesWeek: (n, talks) => `7 derniers jours : ${n} min en ${talks} ${talks > 1 ? 'discussions' : 'discussion'}`, said: (voice, text) => `Messages : ${voice} à l'oral, ${text} à l'écrit`, withElvo: 'A parlé avec Elvo', tapDay: 'Touchez un jour pour voir ses discussions.',
@@ -75,10 +77,10 @@
       topics: { animals: 'Animaux', cartoons: 'Dessins animés et films', stories: 'Histoires et livres', games: 'Jeux et jouets', sports: 'Sport', art: 'Dessin et bricolage', music: 'Musique', space: 'Espace', nature: 'Nature', science: 'Comment ça marche', maths: 'Maths', words: 'Mots et langues', school: 'École et devoirs', friends: 'Amis', food: 'Nourriture', trips: 'Voyages et lieux', vehicles: 'Voitures, trains et avions', technology: 'Ordinateurs et robots', jokes: 'Blagues et devinettes', plans: 'Programme du jour' },
       showQuiet: "Voir l'inactivité", quietTitle: 'Jours sans discussion ces 4 dernières semaines', quietNone: "Il n'y en a pas. Bravo !", remind: name => `Inviter ${name}`, waits: name => `${name} ne l'a pas encore vu`,
       progress: 'Progrès',
-      again: 'Recommencer la démo', againText: "Efface ce que vous avez écrit sur votre enfant, les humeurs, les workflows et les alertes, et remet l'enfant d'exemple. Une question vous est posée avant.", againDo: 'Recommencer', sure: 'Tout effacer et recommencer ?', sureText: "C'est définitif. L'enfant d'exemple revient ensuite.",
-      goes: 'Ce qui est effacé', stays: 'Ce qui reste', sureYes: 'Oui, tout effacer', sureNo: 'Non, tout garder', keeps: ['Votre compte : nom, e-mail et mot de passe', 'Le code de votre enfant'],
+      again: 'Recommencer la démo', againText: "Efface ce que vous avez écrit sur votre enfant, les humeurs, les workflows et les alertes, et remet l'enfant d'exemple. Une question vous est posée avant.", againStays: 'Votre compte et le code de votre enfant restent.', againDo: 'Recommencer', sure: 'Tout effacer et recommencer ?', sureText: "C'est définitif. L'enfant d'exemple revient ensuite.",
+      goes: 'Ce qui est effacé', stays: 'Ce qui reste', sureYes: 'Oui, tout effacer', sureNo: 'Non, tout garder', keeps: ['Votre compte : vos informations et votre mot de passe', 'Le code de votre enfant'],
       loses: (name, own) => [...(own ? [`Tout ce que vous avez écrit sur ${name} : âge, date de naissance, genre, goûts, sujets à éviter, horaires et langues`, 'Les devoirs, les activités et les contrôles'] : []), "Toutes les humeurs notées par Elvo", 'Tous les workflows, avec les étapes terminées, les étoiles et les cadeaux', "Toutes les alertes et l'historique des discussions", "L'accueil et les réponses enregistrés d'Elvo"], cancel: 'Annuler', save: 'Enregistrer',
-      likesHint: 'les animaux, le dessin, l\'espace', likesText: "Elvo parle seulement de ces sujets, et des émotions, de la journée et de l'école. Laissez vide pour permettre tous les sujets.", avoidText: "Elvo n'en parle jamais. Elle propose gentiment à votre enfant de demander à un adulte à la maison.",
+      likesHint: 'les animaux, le dessin, l\'espace', likesText: "Elvo parle seulement de ces sujets, et des émotions, de la journée et de l'école. Laissez vide pour permettre tous les sujets.", avoidText: "Elvo n'en parle jamais. Elle propose gentiment à votre enfant de vous demander.",
       profile: 'Mon enfant', profileText: 'Elvo utilise ces informations pour parler et préparer des workflows avec votre enfant.', child: 'Votre enfant', addHomework: 'Ajouter un devoir', addSport: 'Ajouter une activité', addExam: 'Ajouter un contrôle', monthBefore: 'Avant', monthAfter: 'Après', noDates: 'Pas de devoirs ni de contrôles ces semaines-là.', pickToday: "Aujourd'hui", pickHour: 'Heure', pickMinute: 'Minutes', pickDone: 'Valider', minuteLess: 'Une minute plus tôt', minuteMore: 'Une minute plus tard', avoidHint: 'Par exemple : la guerre, les films qui font peur', name: 'Prénom', age: 'Âge', birth: 'Date de naissance', birthText: "Facultatif. Elvo l'utilise pour l'âge et pour souhaiter l'anniversaire. La date complète n'est jamais envoyée à l'IA.", noBirth: 'Choisir une date', birthHint: "Touchez le mois en haut pour ouvrir une autre année.", gender: 'Genre', genders: { girl: 'Fille', boy: 'Garçon' }, birthdayNow: name => `🎂 C'est l'anniversaire de ${name} !`, knows: 'Les langues de votre enfant', knowsText: "Touchez chaque langue que votre enfant parle. Elvo commence dans celle qui a l'étoile, et votre enfant peut passer aux autres.", isFirst: '⭐ Par défaut', makeFirst: 'Choisir par défaut', isDefault: name => `${name} (par défaut)`, oneLanguage: 'Votre enfant a besoin d’au moins une langue.', home: "Retour de l'école", bed: 'Coucher', likes: 'Aime', avoid: 'Sujets à éviter', homework: 'Devoirs', sports: 'Sports et activités', exams: 'Contrôles', what: 'Quoi', due: 'Pour le', date: 'Date', from: 'De', to: 'À', remove: 'Enlever',
       due_on: 'pour', oldServer: "Rien n'a changé. Elvo a une mise à jour : redémarrez le serveur, puis réessayez.", offline: 'Pas de connexion. Nouvel essai.',
       alert: [name => `${name} a peut-être besoin de vous`, "Elvo a remarqué des signes de détresse et a dit à votre enfant d'aller voir un adulte de confiance. Restez calme, asseyez-vous ensemble et écoutez. Si quelqu'un est en danger, appelez les urgences."],
@@ -88,7 +90,7 @@
   const FACES = CHILD_FACES;
   const TONGUES = { en: ['Hello!', 'English', '#ebebfc'], fr: ['Bonjour !', 'Français', '#fbe4ee'], ar: ['مرحبًا!', 'العربية', '#fff3d6'] }; // each language in its own words
   const lang = navigator.language.startsWith('fr') ? 'fr' : 'en'; // the language of the browser
-  const VIEWS = { today: 'todayTab', child: 'myChild', progress: 'progress', settings: 'settings' }, LISTS = ['homework', 'sports', 'exams'];
+  const VIEWS = { today: 'todayTab', child: 'myChild', progress: 'progress', alerts: 'alertsTab', profile: 'profileTab', settings: 'settings' }, LISTS = ['homework', 'sports', 'exams'];
   const t = TEXT[lang];
   let view = 'today', data = null, drawn = '', timer = null, known = null, asked = false;
 
@@ -135,6 +137,7 @@
     } catch { /* the alert is still on the screen */ }
   }
 
+  let urgent = false; // an alert waits. It shows above every part, and in Alerts it is in the list
   // The menu shows one part of the page. The address remembers it, so a reload stays there.
   function show(name) {
     view = VIEWS[name] ? name : 'today';
@@ -142,10 +145,37 @@
       $(`view-${part}`).hidden = part !== view;
       if (part === view) $(`go-${part}`).setAttribute('aria-current', 'page'); else $(`go-${part}`).removeAttribute('aria-current');
     }
-    $('open-report').hidden = !['today', 'progress'].includes(view); title();
+    $('open-report').hidden = !['today', 'progress'].includes(view); $('alert').hidden = !urgent || view === 'alerts'; title();
   }
   function open(part) { history.replaceState(null, '', `#${part}`); show(part); scrollTo(0, 0); }
   function title() { if (data) $('hello').textContent = view === 'today' ? t.hello(data.profile.name) : t[VIEWS[view]]; }
+
+  // The part Alerts: everything that waits for the parent, each with a button to its place, and the alerts that the parent took care of.
+  // Marked as read, a thing still waits for its answer, but the number in the menu does not count it. A serious alert has only its own button, so it is never gone by "Mark all as read".
+  let unread = []; // the names of what is not read yet, as in notice() in store.py
+  function drawAlerts() {
+    const { profile, plan, told = [], alerts, thinking } = data, words = one => { const [title, text] = one.home ? t.calm : t.alert; return [title(profile.name), text]; }, full = at => new Date(at * 1000).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    const row = (icon, title, text, small, look = '', ...presses) => {
+      const li = make('li', '', look), picture = make('i', icon), box = make('div', ''), name = make('b', title); picture.ariaHidden = 'true'; name.dir = 'auto';
+      box.append(name, ...[[text, ''], [small, 'muted']].filter(([line]) => line).map(([line, look]) => { const p = make('p', line, look); p.dir = 'auto'; return p; })); li.append(picture, box);
+      if (presses.length) { const all = make('div', '', 'press'); all.append(...presses.map(([words, look, go]) => { const b = make('button', words, look); b.type = 'button'; b.setAttribute('aria-label', `${words}: ${title}`); b.onclick = () => go(b); return b; })); li.append(all); }
+      return li;
+    };
+    const read = new Set(data.read || []); unread = [];
+    const wait = (names, part, icon, title, text) => { // to open it is to read it
+      const fresh = names.filter(name => !read.has(name)); unread.push(...fresh);
+      return row(icon, title, text, fresh.length ? '' : t.isRead, fresh.length ? 'new' : 'read', ...(fresh.length ? [[t.readOne, 'toy', b => act('parent/read', { items: fresh }, b)]] : []), [t.look, 'toy violet', () => { if (fresh.length) act('parent/read', { items: fresh }); open(part); }]);
+    };
+    const waits = [
+      ...alerts.filter(one => !one.seen).map(one => row('🔔', ...words(one), full(one.at), 'urgent', [t.seen, 'toy no', async b => { if (await act('parent/seen', { alert: one.id }, b)) tell('seen'); }])),
+      ...(told.length ? [wait(told.map(one => `told:${one.id}`), 'today', '💬', t.told(profile.name), told.map(one => `${t.toldKinds[one.kind]}: ${one.title}`).join(', '))] : []),
+      ...(plan?.status === 'proposed' && !thinking ? [wait([`plan:${plan.id}`], 'today', '🗺️', plan.title, t.proposed)] : []),
+      ...(data.has_pin ? [] : [wait(['pin'], 'settings', '🔑', t.newKey, t.newKeyText)]),
+    ], past = alerts.filter(one => one.seen).map(one => row('🔔', words(one)[0], full(one.at), t.caredFor(full(one.seen))));
+    $('waits').replaceChildren(...waits); $('waits-none').hidden = waits.length > 0; $('past').replaceChildren(...past); $('past-none').hidden = past.length > 0;
+    const count = waits.filter(li => li.className !== 'read').length; $('read-all').hidden = !unread.length;
+    $('dot-alerts').hidden = !count; $('dot-alerts').textContent = count; $('dot-alerts').setAttribute('aria-label', t.waitsFor(count));
+  }
 
   // What the child told Elvo and is not in the details yet. The parent says yes or no to each. When a workflow was made with it, the yes for the workflow counts too, see decide() in store.py.
   const TOLD = { exam: 'revision', homework: 'homework', activity: 'sport', like: 'play' };
@@ -193,7 +223,7 @@
       bar.type = 'button'; bar.setAttribute('aria-label', words); track.style.setProperty('--high', row.minutes / most);
       bar.append(make('span', row.minutes || (row.talks ? '<1' : row.talked ? '✓' : none ? '0' : '')), track, make('span', new Date(`${row.day}T12:00`).toLocaleDateString(lang, { weekday: 'short' }), 'day'));
       bar.onpointerenter = bar.onfocus = () => say(words); bar.onpointerleave = bar.onblur = () => say(text);
-      bar.setAttribute('aria-haspopup', 'dialog'); bar.onclick = () => { shownDay = row.day; askClear(false); drawDay(); $('history').showModal(); $('history-scroll').scrollTop = 0; };
+      bar.setAttribute('aria-haspopup', 'dialog'); bar.onclick = () => openDay(row.day);
       li.append(bar);
       return li;
     }));
@@ -230,6 +260,39 @@
     $('history-list').replaceChildren(...cards.length || !row.talked ? cards.sort((a, b) => b.at - a.at).map(one => one.li) : [make('li', t.cleared, 'muted')]);
     $('history-clear').hidden = !cards.length;
   }
+  function openDay(date) { shownDay = date; askClear(false); drawDay(); $('history').showModal(); $('history-scroll').scrollTop = 0; }
+
+  // The feelings from Monday to Sunday, one face a day. A tap on a day opens all its feelings with their times.
+  const TONES = { happy: 'good', excited: 'good', calm: 'good', worried: 'hard', sad: 'hard', angry: 'hard', frustrated: 'hard', discouraged: 'hard' }; // tired is in between
+  const MOUTHS = { good: 'M8 14.200q4 3.800 8 0', hard: 'M8 16.200q4-3.800 8 0', mixed: 'M8 15h8' };
+  const tone = list => { // good or hard when it is at least twice as many as the other
+    const [good, hard] = ['good', 'hard'].map(name => list.filter(one => TONES[one.mood] === name).length);
+    return good && good >= hard * 2 ? 'good' : hard && hard >= good * 2 ? 'hard' : 'mixed';
+  };
+  function weekTitle(list) {
+    if (!list.length) return t.lately;
+    const main = tone(list), hasTone = list.some(one => TONES[one.mood]), counts = {};
+    if (main === 'mixed' && hasTone) return t.weekMixed;
+    for (const { mood } of list) if (!hasTone || TONES[mood] === main) counts[mood] = (counts[mood] || 0) + 1;
+    const [first, second] = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    return t.weekMostly([first, ...(second && second[1] * 2 >= first[1] ? [second] : [])].map(([mood]) => t.moods[mood]));
+  }
+  function drawWeek() {
+    const monday = plus(data.today, -((new Date(`${data.today}T12:00Z`).getUTCDay() + 6) % 7)), days = [...Array(7).keys()].map(i => plus(monday, i));
+    const felt = (data.history?.moods || []).filter(one => one.day >= monday && t.moods[one.mood]), name = (date, weekday) => new Date(`${date}T12:00`).toLocaleDateString(lang, { weekday });
+    $('week-title').textContent = weekTitle(felt); $('week-from').textContent = felt.length ? t.weekFrom(data.profile.name) : t.noMoodText;
+    $('week').replaceChildren(...days.map(date => {
+      const list = felt.filter(one => one.day === date), li = make('li', ''), box = make(list.length ? 'button' : 'div', '', list.length ? tone(list) : ''), face = make('i', ''), words = `${name(date, 'long')}: ${list.length ? [...new Set(list.map(one => t.moods[one.mood]))].join(', ') : t.noFeeling}`;
+      if (list.length) { face.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.800 9.500v.1M15.200 9.500v.1M${MOUTHS[tone(list)].slice(1)}"/></svg>`; box.type = 'button'; box.setAttribute('aria-haspopup', 'dialog'); box.onclick = () => openDay(date); }
+      else box.setAttribute('role', 'img');
+      box.title = words; box.setAttribute('aria-label', words); box.append(face, make('span', name(date, 'narrow'))); li.append(box);
+      return li;
+    }));
+    // One moment in words: the last hard one, because it may need the parent, or else the last one with a note.
+    const hard = felt.filter(one => TONES[one.mood] === 'hard'), last = list => list.filter(one => one.summary).at(-1), one = last(hard) || hard.at(-1) || last(felt);
+    $('week-note').hidden = !one;
+    if (one) { const long = name(one.day, 'long'); $('week-day').textContent = `${long[0].toUpperCase()}${long.slice(1)}${lang === 'fr' ? ' ' : ''}:`; $('week-text').textContent = [t.felt(t.moods[one.mood]), one.summary].filter(Boolean).join(' '); }
+  }
   // Clearing asks first, at the bottom of the same window.
   function askClear(on) { $('history-ask').hidden = !on; $('history-foot').hidden = on; if (on) $('history-keep').focus(); }
   $('history-clear').onclick = () => askClear(true);
@@ -262,6 +325,26 @@
   $('open-report').onclick = () => { drawReport(); $('report').showModal(); $('report-scroll').scrollTop = 0; };
   $('report-shut').onclick = $('report-close').onclick = () => $('report').close();
 
+  // Elvo may make many workflows on one day. Each one opens in a window of its own, with its reason and its steps
+  const statusOf = plan => { const done = plan.steps.filter(step => step.done).length; return plan.opened ? `✓ ${t.completed}` : plan.status === 'approved' && done ? t.done(done, plan.steps.length) : t[plan.status] || ''; };
+  let opened = null; // the plan in the window
+  function openPlan(plan) {
+    opened = plan; $('one-title').textContent = plan.title; $('one-sum').textContent = `${new Date(`${plan.day}T12:00`).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' })} · ${t.planBrief(plan.steps.length, plan.steps.reduce((all, step) => all + step.minutes, 0))}`;
+    $('one').dataset.state = plan.opened ? 'completed' : plan.status; $('one-status').textContent = statusOf(plan);
+    $('one-why').hidden = !plan.reason; $('one-reason').textContent = plan.reason || ''; drawSteps($('one-steps'), plan.steps);
+    $('one-delete').hidden = !['approved', 'declined'].includes(plan.status); $('one').showModal(); $('one-scroll').scrollTop = 0;
+  }
+  function drawMore(plans, now) {
+    const others = plans.filter(plan => plan.day >= data.today && plan.id !== now?.id);
+    $('more-plans').hidden = !others.length; $('more-title').textContent = t.moreToday(others.length);
+    $('more-list').replaceChildren(...others.map(plan => {
+      const li = make('li', ''), b = make('button', ''), words = make('span', '', 'words'), name = make('b', plan.title);
+      b.type = 'button'; name.dir = 'auto'; b.dataset.state = plan.opened ? 'completed' : plan.status; b.setAttribute('aria-haspopup', 'dialog'); b.onclick = () => openPlan(plan);
+      words.append(name, make('small', t.madeAt(new Date(plan.at * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }), plan.steps.length)));
+      b.append(words, make('span', statusOf(plan), 'status')); li.append(b); return li;
+    }));
+  }
+
   // A plan that waits can be changed. After the answer it is closed: the parent can only look at it, or delete it.
   let looked = 0; // the number of the answered plan whose steps are open
   function drawActs(plan) {
@@ -282,16 +365,17 @@
     $('today').textContent = new Date(`${data.today}T12:00`).toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }) + (isBirthday(profile.birthday) ? ` · ${t.birthdayNow(profile.name)}` : '');
     document.title = `${alert ? '❗ ' : ''}Elvo: ${t.hello(profile.name)}`;
 
-    $('alert').hidden = !alert;
+    urgent = Boolean(alert); $('alert').hidden = !urgent || view === 'alerts'; drawAlerts();
     if (alert) { const [title, text] = alert.home ? t.calm : t.alert; $('alert-title').textContent = title(profile.name); $('alert-text').textContent = text; }
 
     drawTold(data.told || []);
     const free = isBirthday(profile.birthday); $('none-title').textContent = free ? t.freeDay : t.noPlan; $('none-text').textContent = free ? t.freeText(profile.name) : t.noPlanText;
     $('thinking').hidden = !data.thinking; $('plan-none').hidden = Boolean(plan) || data.thinking; $('plan-one').hidden = !plan || data.thinking;
     $('plan').dataset.state = plan?.opened ? 'completed' : plan?.status || 'none';
+    const plans = data.plans || [...new Map([...(plan ? [plan] : []), ...(data.completed || [])].map(one => [one.id, one])).values()]; // a server from before sends only these
+    drawMore(plans, data.thinking ? null : plan);
     if (plan) {
-      const done = plan.steps.filter(step => step.done).length;
-      $('plan-status').textContent = plan.opened ? `✓ ${t.completed}` : plan.status === 'approved' && done ? t.done(done, plan.steps.length) : t[plan.status] || '';
+      $('plan-status').textContent = statusOf(plan);
       $('plan-title').textContent = plan.title + (plan.day > data.today ? ` (${t.tomorrow})` : ''); $('plan-reason').textContent = plan.reason;
       drawSteps($('plan-steps'), plan.steps); drawActs(plan);
       const also = plan.status === 'proposed' ? (data.told || []).filter(one => one.kind !== 'like' && one.at <= plan.at) : [];
@@ -314,19 +398,14 @@
     $('mood-face').innerHTML = moodFace(mood?.mood || 'calm'); $('mood-face').style.opacity = mood ? 1 : 0.35;
     $('mood-name').textContent = mood ? t.moods[mood.mood] : t.noMood; $('mood-text').textContent = mood ? mood.summary : t.noMoodText; $('mood-time').textContent = mood ? time(mood.at) : '';
 
-    $('lately-none').hidden = moods.length > 0;
-    $('lately').replaceChildren(...moods.slice(0, 9).map(m => {
-      const li = make('li', ''), face = make('span', ''); face.innerHTML = moodFace(m.mood);
-      li.append(face, make('b', t.moods[m.mood]), make('small', time(m.at)));
-      return li;
-    }));
+    drawWeek();
 
     const weekAgo = new Date(Date.parse(`${data.today}T12:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
     const story = [
       ...moods.map(m => ({ at: m.at, face: m.mood, title: `${t.noticed}: ${t.moods[m.mood]}`, text: m.summary })),
-      ...(data.completed || []).filter(one => one.day > weekAgo).flatMap(one => [{ at: one.opened, picture: '🎁', title: t.completedAll, text: one.title }, ...(one.id === plan?.id ? [] : [{ at: one.at, picture: '🗺️', title: t.planned, text: one.title }, { at: one.decided, picture: '👍', title: t.saidYes, text: one.title }])]),
-      ...(plan ? [{ at: plan.at, picture: '🗺️', title: t.planned, text: plan.title }] : []),
-      ...(plan?.decided ? [{ at: plan.decided, picture: plan.status === 'approved' ? '👍' : '✋', title: plan.status === 'approved' ? t.saidYes : t.saidNo, text: '' }] : []),
+      ...plans.filter(one => one.day > weekAgo).flatMap(one => [{ at: one.at, picture: '🗺️', title: t.planned },
+        ...(one.decided && ['approved', 'declined'].includes(one.status) ? [{ at: one.decided, picture: one.status === 'approved' ? '👍' : '✋', title: one.status === 'approved' ? t.saidYes : t.saidNo }] : []),
+        ...(one.opened ? [{ at: one.opened, picture: '🎁', title: t.completedAll }] : [])].map(row => ({ ...row, text: one.title, plan: one }))),
       ...(data.activity?.days || []).slice(-7).filter(row => row.talks && row.at).map(row => ({ at: row.at, picture: '💬', title: t.withElvo, text: [t.minutesOn(day(row.day), row.minutes, row.talks, true), messages([row])].filter(Boolean).join('. ') })),
       ...alerts.map(a => ({ at: a.at, picture: '🔔', title: t.alerted, text: '' })),
     ].sort((a, b) => b.at - a.at);
@@ -334,17 +413,19 @@
     $('story').replaceChildren(...story.map(row => {
       const li = make('li', ''), picture = make('span', row.picture || '', 'pic'), words = make('div', ''), text = make('p', row.text);
       if (row.face) picture.innerHTML = moodFace(row.face);
-      text.dir = 'auto'; words.append(make('b', row.title), text, make('small', time(row.at))); li.append(picture, words);
+      text.dir = 'auto'; words.append(make('b', row.title), text, make('small', time(row.at)));
+      if (row.plan) { const b = make('button', ''); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-label', `${row.title}, ${time(row.at)}. ${t.openPlan(row.plan.title)}`); b.onclick = () => openPlan(row.plan); b.append(picture, words); li.className = 'opens'; li.append(b); }
+      else li.append(picture, words);
       return li;
     }));
 
-    $('key').classList.toggle('new', !data.has_pin); $('key-link').hidden = !data.has_pin;
+    $('key').classList.toggle('new', !data.has_pin); $('key-device').hidden = !data.has_pin; $('pin-state').className = `pin-state${data.has_pin ? ' ready' : ''}`; $('pin-state').textContent = data.has_pin ? t.pinReady : t.pinMissing;
     $('key-title').textContent = data.has_pin ? t.key : t.newKey; $('key-text').textContent = data.has_pin ? t.keyText : t.newKeyText; $('key-set').textContent = data.has_pin ? t.changePin : t.makePin;
     $('key-set').classList.toggle('violet', !data.has_pin);
 
     const me = data.me || {}; // an older server does not send it
-    $('me-name').textContent = me.name || t.me; $('me-side').textContent = me.name || t.forParents;
-    $('me-details').replaceChildren(...[[t.meSign, data.account], [t.meEmail, me.email]].map(([name, value]) => { const box = make('div', '', value ? '' : 'empty'), dd = make('dd', value || t.empty); dd.dir = 'auto'; box.append(make('dt', name), dd); return box; }));
+    const mine = [me.first, me.last].filter(Boolean).join(' ') || me.name; $('me-name').textContent = mine || t.me;
+    $('me-details').replaceChildren(...[[t.meSign, data.account], [t.meEmail, me.email], [t.mePhone, me.phone], [t.birth, me.birthday && birthText(me.birthday)], [t.meCount, me.children && countText(me.children)]].map(([name, value]) => { const box = make('div', '', value ? '' : 'empty'), dd = make('dd', value || t.empty); dd.dir = 'auto'; box.append(make('dt', name), dd); return box; }));
 
     $('sample').hidden = !data.sample;
     const week = [...Array(7).keys()].map(i => new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'short' })); // 1 January 2024 was a Monday
@@ -512,16 +593,21 @@
     const now = data.today.slice(5), leap = new Date(Number(data.today.slice(0, 4)), 1, 29).getMonth() === 1;
     return birthday.slice(5) === now || birthday.endsWith('02-29') && now === '02-28' && !leap;
   }
-  const birthWords = pickButton($('birth-date'), CALENDAR);
-  function setBirth(date) {
-    $('p-birthday').value = date; birthWords.textContent = date ? birthText(date) : t.noBirth; birthWords.className = date ? '' : 'unset'; $('birth-date').setAttribute('aria-label', `${t.birth}: ${birthWords.textContent}`);
-    $('p-age').readOnly = Boolean(date); if (date) $('p-age').value = ageOn(date, data.today); // the age follows the date
+  const yearsAgo = years => `${Number(data.today.slice(0, 4)) - years}${data.today.slice(4)}`;
+  // The same calendar for a date of birth. youngest: the age that is needed. guess: the age that it opens at
+  function birthField(input, button, youngest, guess, changed = () => {}) {
+    const words = pickButton($(button), CALENDAR), set = date => {
+      $(input).value = date; words.textContent = date ? birthText(date) : t.noBirth; words.className = date ? '' : 'unset'; $(button).setAttribute('aria-label', `${t.birth}: ${words.textContent}`); changed(date);
+    };
+    $(button).onclick = () => {
+      const chosen = $(input).value, last = yearsAgo(youngest);
+      picking = { set, chosen, birth: true, view: 'days', marks: [], from: '1900-01', until: last.slice(0, 7), can: date => date >= '1900-01-01' && date <= last, month: (chosen || yearsAgo(guess())).slice(0, 7) };
+      drawCalendar(); openAt($('calendar'), $(button)); if (chosen) focusDay(chosen);
+    };
+    return set;
   }
-  $('birth-date').onclick = () => { // the same calendar. Every day until today can be chosen
-    const now = Number(data.today.slice(0, 4)), rest = data.today.slice(4), chosen = $('p-birthday').value;
-    picking = { set: setBirth, chosen, birth: true, view: 'days', marks: [], from: '1900-01', until: data.today.slice(0, 7), can: date => date >= '1900-01-01' && date <= data.today, month: chosen.slice(0, 7) || `${now - (Number($('p-age').value) || 6)}${rest.slice(0, 3)}` };
-    drawCalendar(); openAt($('calendar'), $('birth-date')); if (chosen) focusDay(chosen);
-  };
+  const setBirth = birthField('p-birthday', 'birth-date', 0, () => Number($('p-age').value) || 6, date => { $('p-age').readOnly = Boolean(date); if (date) $('p-age').value = ageOn(date, data.today); }); // the age follows the date
+  const setMyBirth = birthField('me-birthday', 'me-birth', 18, () => 35);
   $('cal-remove').onclick = () => { picking.set(''); $('calendar').close(); };
   let gender = '';
   const genderPaints = []; chips(genderPaints, 'genders', ['girl', 'boy'], value => `${FACES[value]} ${t.genders[value]}`, value => value === gender, value => setGender(value === gender ? '' : value)); // a second tap takes it back
@@ -629,9 +715,11 @@
 
   $('show-plan').onclick = () => { looked = looked === data.plan.id ? 0 : data.plan.id; drawActs(data.plan); };
   let dropping = null; // the number of the plan in the question
-  $('delete-plan').onclick = () => { const { plan, profile } = data; dropping = plan.id; $('drop-text').textContent = t.dropText(plan, plan.title, profile.name); $('drop').showModal(); };
+  const askDrop = (plan, button) => { dropping = { plan: plan.id, button }; $('drop-text').textContent = t.dropText(plan, plan.title, data.profile.name); $('drop').showModal(); };
+  $('delete-plan').onclick = () => askDrop(data.plan, $('delete-plan')); $('one-delete').onclick = () => askDrop(opened, $('one-delete'));
+  $('one-close').onclick = $('one-shut').onclick = () => $('one').close();
   $('drop-no').onclick = () => $('drop').close();
-  $('drop-yes').onclick = async () => { $('drop').close(); if (await act('parent/plan/delete', { plan: dropping }, $('delete-plan'))) tell('dropped'); };
+  $('drop-yes').onclick = async () => { $('drop').close(); const { plan, button } = dropping; if (await act('parent/plan/delete', { plan }, button)) { $('one').close(); tell('dropped'); } };
 
   // ---- the child's PIN
   function askPin() { $('pin').value = $('pin-again').value = ''; $('pin-problem').textContent = ''; $('pin-dialog').showModal(); }
@@ -651,20 +739,39 @@
   };
 
   // ---- the parent's own account
-  $('me-edit').onclick = () => { $('me-own').value = data.me?.name || ''; $('me-email').value = data.me?.email || ''; $('me-problem').textContent = ''; $('me-dialog').showModal(); };
+  let children = 0; // 0: not filled in
+  const countText = value => value > 5 ? '6+' : String(value), childrenPaints = [];
+  function setChildren(value) { children = value; childrenPaints.forEach(paint => paint()); }
+  chips(childrenPaints, 'me-children', [1, 2, 3, 4, 5, 6], countText, value => value === children, value => setChildren(value === children ? 0 : value)); // a second tap takes it back
+  $('me-edit').onclick = () => {
+    const me = data.me || {}; for (const name of ['first', 'last', 'email', 'phone']) $(`me-${name}`).value = me[name] || '';
+    setMyBirth(me.birthday || ''); setChildren(me.children || 0); $('me-problem').textContent = ''; $('me-dialog').showModal();
+  };
   $('me-close').onclick = () => $('me-dialog').close();
   $('me-form').onsubmit = async event => {
-    event.preventDefault(); $('me-save').disabled = true;
-    try { await send('parent/me', { name: $('me-own').value, email: $('me-email').value }); $('me-dialog').close(); await load(); tell('me'); }
-    catch (error) { $('me-problem').textContent = error.status === 400 ? t.emailWrong : error.message; } finally { $('me-save').disabled = false; }
+    event.preventDefault();
+    const [first, last, email, phone] = ['first', 'last', 'email', 'phone'].map(name => $(`me-${name}`).value.trim()), digits = phone.replace(/\D/g, '').length;
+    const wrong = (text, id) => { $('me-problem').textContent = text; if (id) $(id).focus(); };
+    if (data.me?.first === undefined) return wrong(t.oldServer);
+    if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>".]+$/.test(email)) return wrong(t.emailWrong, 'me-email'); // the same rules as check_parent in store.py
+    if (phone && !(/^\+?[0-9 ()./-]{7,24}$/.test(phone) && digits >= 7 && digits <= 15)) return wrong(t.phoneWrong, 'me-phone');
+    $('me-save').disabled = true;
+    try { await send('parent/me', { first, last, email, phone, birthday: $('me-birthday').value, children }); $('me-dialog').close(); await load(); tell('me'); }
+    catch (error) { wrong(error.message); } finally { $('me-save').disabled = false; }
   };
   const PASSWORDS = ['password-old', 'password-new', 'password-again'];
-  const showPasswords = shown => { $('password-show').checked = shown; for (const id of PASSWORDS) $(id).type = shown ? 'text' : 'password'; };
-  const emptyPasswords = () => { for (const id of PASSWORDS) $(id).value = ''; showPasswords(false); }; // they do not stay in the page
-  $('password-edit').onclick = () => { emptyPasswords(); $('password-user').value = data.account; $('password-label').textContent = t.passwordNew(data.shortest || 12); $('password-problem').textContent = ''; $('password-dialog').showModal(); };
+  function showPassword(id, shown) { // each field has its own eye
+    const eye = $(`${id}-eye`), name = { 'password-old': t.passwordOld, 'password-new': $('password-label').textContent, 'password-again': t.passwordAgain }[id];
+    $(id).type = shown ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(shown)); eye.setAttribute('aria-label', `${shown ? t.passwordHide : t.passwordShow}: ${name}`);
+  }
+  for (const id of PASSWORDS) {
+    $(`${id}-eye`).innerHTML = EYE; $(`${id}-eye`).onpointerdown = event => event.preventDefault(); // the typing goes on where it was
+    $(`${id}-eye`).onclick = () => { const box = $(id), { selectionStart, selectionEnd } = box; showPassword(id, box.type === 'password'); box.focus(); box.setSelectionRange(selectionStart, selectionEnd); };
+  }
+  const emptyPasswords = () => { for (const id of PASSWORDS) { $(id).value = ''; showPassword(id, false); } }; // they do not stay in the page
+  $('password-edit').onclick = () => { $('password-label').textContent = t.passwordNew(data.shortest || 12); emptyPasswords(); $('password-user').value = data.account; $('password-problem').textContent = ''; $('password-dialog').showModal(); };
   $('password-close').onclick = () => $('password-dialog').close();
   $('password-dialog').onclose = emptyPasswords;
-  $('password-show').onchange = () => showPasswords($('password-show').checked);
   $('password-form').onsubmit = async event => {
     event.preventDefault();
     const [old, fresh, again] = PASSWORDS.map(id => $(id).value), shortest = data.shortest || 12;
@@ -682,6 +789,7 @@
   for (const [tile, part] of [['today', 'progress'], ['week', 'progress'], ['homework', 'child'], ['exam', 'child']]) $(`tile-${tile}`).onclick = () => open(part);
   $('yes').onclick = async () => { const { left, top, width } = $('yes').getBoundingClientRect(); if (await act('parent/decide', { plan: data.plan.id, approve: true }, $('yes'))) { party(left + width / 2, top); tell('yes'); } };
   $('no').onclick = async () => { if (await act('parent/decide', { plan: data.plan.id, approve: false }, $('no'))) tell('no'); };
+  $('read-all').onclick = () => act('parent/read', { items: unread.slice(0, 50) }, $('read-all'));
   $('alert-seen').onclick = async () => { if (await act('parent/seen', { alert: data.alerts.find(a => !a.seen).id }, $('alert-seen'))) tell('seen'); };
   $('reset').onclick = () => { // the parent sees exactly what is lost, see reset() in store.py
     const rows = (list, texts) => $(list).replaceChildren(...texts.map(text => { const li = make('li', text); li.dir = 'auto'; return li; }));

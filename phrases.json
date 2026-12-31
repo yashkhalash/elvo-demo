@@ -14,11 +14,11 @@
     "gu": ["વાદળી અને પીળો મળીને લીલો બને છે.", "ત્રિકોણને ત્રણ બાજુ હોય છે."]
   },
   "unsure": {
-    "en": ["Hmm, I'm not sure about that one. Please ask a grown-up you trust. Shall we talk about animals?"],
-    "fr": ["Hmm, je ne suis pas sûre. Demande à un adulte en qui tu as confiance. On parle des animaux ?"],
-    "ar": ["لست متأكدة من ذلك. اسأل شخصًا كبيرًا تثق به. هل نتحدث عن الحيوانات؟"],
-    "hi": ["हम्म, यह मुझे ठीक से नहीं पता। किसी भरोसेमंद बड़े से पूछो। क्या हम जानवरों की बात करें?"],
-    "gu": ["હમ્મ, આ મને બરાબર ખબર નથી. તમને ભરોસો હોય એવા મોટા વ્યક્તિને પૂછો. શું આપણે પ્રાણીઓની વાત કરીએ?"]
+    "en": ["Hmm, I'm not sure about that one. Please ask your parents. Shall we talk about animals?"],
+    "fr": ["Hmm, je ne suis pas sûre. Demande à tes parents. On parle des animaux ?"],
+    "ar": ["لست متأكدة من ذلك. اسأل والديك. هل نتحدث عن الحيوانات؟"],
+    "hi": ["हम्म, यह मुझे ठीक से नहीं पता। अपने मम्मी-पापा से पूछो। क्या हम जानवरों की बात करें?"],
+    "gu": ["હમ્મ, આ મને બરાબર ખબર નથી. તમારા મમ્મી-પપ્પાને પૂછો. શું આપણે પ્રાણીઓની વાત કરીએ?"]
   },
   "help": {
     "en": ["Thank you for telling me. If someone hurt you, or you feel scared or very sad, it is not your fault. Please go to a grown-up you trust right now."],

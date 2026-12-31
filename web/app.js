@@ -139,7 +139,7 @@
   async function* fetchSpeech(text, signal, keep, mood) {
     const reply = await fetch('api/speak', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, keep, mood }), signal,
-    }).catch(error => { throw signal.aborted ? error : new Error('The server is not running. Start it with "python server.py".'); });
+    }).catch(error => { throw signal.aborted ? error : new Error('Something went wrong'); });
     if (!reply.ok) throw new Error((await reply.json()).error);
     for await (const part of lines(reply.body)) {
       if (part.error) throw new Error(part.error);
@@ -148,7 +148,7 @@
   }
   async function say(text, done, kept, mood) {
     stopTour(); stopSpeech(); setMode(call ? 'thinking' : 'idle');
-    const mine = speech = { request: new AbortController(), sources: [], done };
+    const mine = speech = { request: new AbortController(), sources: [], done, text, fixed: Boolean(kept) };
     $('speak').disabled = true; $('stop').disabled = false;
     note(); if (!call) $('state').textContent = 'Getting ready';
     try {
@@ -191,6 +191,7 @@
   const READY = 'Just talk, I am listening'; // shown while Elvo waits for the child, so nobody looks for a button
   const READING = 'Write to me, I am waiting'; // the same while the child types. The microphone is off then
   let call = null, history = [], turn = null;
+  let chat = []; // [who, text] of every message in the chat of this call
   let mic = null; // { stream, meter, muted, levels, floor, near, leak, tape, length }: tape holds the last seconds of sound, near is how loud the child was
   let ear = null; // what the child is saying now: { from, spoken, sure, quiet, age, loud, run }. from is its place on the tape, run counts the ticks with a voice in a row
   let cutIn = null; // the same, while the child may be starting to talk over the character
@@ -225,7 +226,7 @@
     const line = document.createElement('div'), face = document.createElement('span'), p = document.createElement('p');
     line.className = `line ${who}`; face.className = 'pic'; face.ariaHidden = 'true'; face.innerHTML = who === 'child' ? buttons.you() : buttons.picture('elvo');
     p.dir = 'auto'; p.textContent = text; line.append(face, p);
-    dots.remove(); $('log').append(line); newest();
+    dots.remove(); $('log').append(line); newest(); chat.push([who, text]);
     $(who === 'child' ? 'said' : 'answer').textContent = text;
     if (who === 'child') $('answer').textContent = '';
   }
@@ -304,7 +305,7 @@
 
   async function post(path, type, body, signal, headers) {
     const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': type, ...headers }, body, signal })
-      .catch(error => { throw signal.aborted ? error : new Error('The server is not running. Start it with "python server.py".'); });
+      .catch(error => { throw signal.aborted ? error : new Error('Something went wrong'); });
     const answer = await reply.json();
     if (!reply.ok) throw new Error(answer.error);
     return answer;
@@ -329,7 +330,7 @@
     text = text.trim().slice(0, 300);
     if (!text) return;
     if (call) call.silent = 0;
-    quiet(); wakeSound(); bubble('child', text); family.heard();
+    quiet(); wakeSound(); bubble('child', text);
     if (meansStop(text)) return listen();
     if (lessons.hears(text)) return; // an answer that is known here, without the AI
     const lesson = lessons.wanted(text, LESSONS, CODES[language] || lang);
@@ -486,6 +487,7 @@
     if (call === mine) listen();
   }
 
+  const borrowed = []; // the windows and cards that Elvo is in now, see lendElvo()
   // Something to celebrate, such as the gift for a finished plan: Elvo stops what it was saying, and cheers. It works in a call and on the home page.
   async function celebrate(group) {
     const words = (LINES[group]?.[call ? language() : lang] || LINES[group]?.en)?.[0], mine = call;
@@ -526,7 +528,7 @@
       b.append(name); b.onclick = () => { $('lessons').close('picked'); startLesson(lesson); };
       return b;
     }));
-    $('lessons').returnValue = ''; $('lessons').showModal();
+    $('lessons').returnValue = ''; $('lessons').showModal(); character.gesture('idea');
   }
   function startLesson(lesson) {
     if (!call?.connected) return;
@@ -644,6 +646,7 @@
     removeEventListener('click', firstClick); wakeSound(); clicked = true; onClick();
   }
   async function invite(pause = 0.4) {
+    if (borrowed.length) return; // it goes on when Elvo is home again
     const mine = ++inviting, home = () => mine === inviting && $('stage').dataset.view === 'home' && !call;
     const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
     const canSpeak = () => voice && (clicked || sound.state === 'running');
@@ -694,24 +697,23 @@
     for (const part of opening.parts) if (!await (part.fixed ? sayFixed(part.text) : speak(part.text, undefined, opening.mood)) || call !== mine) return false;
     return true;
   }
-  // A face that is tapped during a call gets its answer without the AI.
-  async function feels(text, mood) {
-    const mine = call; mine.silent = 0;
-    quiet(); wakeSound(); family.heard();
-    const opening = await step(() => family.hello(lang, mood, true));
-    if (opening === undefined || call !== mine) return; // stopped
-    if (!opening) return ask(text);
-    bubble('child', text); history = [...history, { role: 'user', text }];
-    await sayParts(opening, mine);
-    if (call === mine) listen();
+  // The clock, the ears and the minutes of a call that is connected
+  function startClock(mine) {
+    const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
+    let counted = Date.now(); // for the minutes on the parent page. Not while the page is hidden, or when the child said nothing for 3 minutes
+    mine.count = (how = '') => { // how: the child said something now, by 'voice' or 'text'
+      const seconds = document.hidden || mine.silent >= 180000 ? 0 : Math.round((Date.now() - counted) / 1000);
+      counted = Date.now(); if (seconds || how) family.active(seconds, false, how);
+    };
+    clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK), setInterval(() => mine.count(), 30000)];
   }
-
-  let feeling = null; // the face that the child tapped on the home page: { text, mood }. The call begins with it
+  let feeling = null; // the face that the child tapped before the call: { text, mood }. The call begins with it
   async function startCall() {
     stopTour(); quiet(); wakeSound(); show('call'); note();
-    const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0 }; board();
+    const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0, first: feeling }; board();
     stayAwake();
     for (const id of ['log', 'said', 'answer']) $(id).replaceChildren();
+    chat = [];
     $('clock').textContent = 'Calling';
     tongue = Object.keys(CODES).find(name => CODES[name] === lang); showTongue();
     setMode('idle'); setMood('happy'); startRinging();
@@ -720,14 +722,7 @@
     const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
     if (call !== mine) return;
     mine.connected = true; stopRinging(); $('stage').classList.add('answered'); party(innerWidth / 2, innerHeight * 0.3, 40); answerTone(); navigator.vibrate?.(60);
-    const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
-    let counted = Date.now(); // for the minutes on the parent page. Not while the page is hidden, or when the child said nothing for 3 minutes
-    mine.count = (how = '') => { // how: the child said something now, by 'voice' or 'text'
-      const seconds = document.hidden || mine.silent >= 180000 ? 0 : Math.round((Date.now() - counted) / 1000);
-      counted = Date.now(); if (seconds || how) family.active(seconds, false, how);
-    };
-    family.active(0, true);
-    clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK), setInterval(() => mine.count(), 30000)];
+    family.active(0, true); startClock(mine);
     const opening = await Promise.race([known, new Promise(done => setTimeout(done, 2000))]);
     if (call !== mine || history.length) return; // the child was faster
     const [hello] = LINES.hello[lang] || LINES.hello.en, tapped = opening && first;
@@ -739,7 +734,58 @@
     const finished = await greeting;
     if (call !== mine) return;
     if (first && !tapped && history === begun && !turn && !ear?.spoken) return ask(first.text);
-    listen(); if (history === begun && !first && (!opening || opening.ask)) family.greeted(); if (finished && mood !== 'caring') smile();
+    listen(); if (finished && mood !== 'caring') smile();
+  }
+
+  // A refresh does not end the call, only the button End does. When the page goes away, the call is written down in this tab, and the new page goes on with it.
+  // It never leaves the device, and it is deleted when it is read, when the call ends, when somebody signs in, and when the tab is closed.
+  const BACK = 5 * 60000, alone = self === top; // milliseconds: who comes back later finds the home page, so a microphone never opens by surprise. Not inside screens.html
+  const forgetCall = () => { try { sessionStorage.removeItem('call'); } catch { /* not allowed: then a refresh ends the call */ } };
+  function keepCall() {
+    if (!call || !alone) return;
+    const { connected, seconds, waits, first } = call, lesson = lessons.place();
+    const kept = {
+      at: Date.now(), connected: Boolean(connected && history.length), seconds, waits, first, feeling: call.feeling, lang, tongue, mood, engine: shown, fullBody, history, chat: chat.slice(-40), lesson,
+      board: lesson || $('board').hidden ? '' : $('board-text').textContent, typing: !$('typing').hidden, draft: $('question').value, muted: mic ? mic.muted : Boolean(call.muted), saying: speech && { text: speech.text, fixed: speech.fixed },
+    };
+    try { sessionStorage.setItem('call', JSON.stringify(kept)); } catch { /* not allowed or full */ }
+  }
+  addEventListener('pagehide', keepCall);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keepCall(); }); // a phone may drop a page in the background without a word
+  function leftCall() {
+    let kept = null; try { kept = alone && JSON.parse(sessionStorage.getItem('call')); } catch { /* not allowed */ }
+    forgetCall();
+    return kept && Date.now() - kept.at < BACK ? kept : null;
+  }
+  async function goOn(kept) {
+    if (kept.lang !== lang && languages.includes(kept.lang)) setLanguage(kept.lang);
+    if (kept.engine !== shown && MODELS[kept.engine]) await useEngine(kept.engine);
+    if (!kept.connected) { feeling = kept.first; startCall(); return askTap(); } // it was still ringing
+    stopTour(); quiet(); wakeSound(); show('call'); note();
+    const mine = call = { connected: true, seconds: kept.seconds, silent: 0, waits: kept.waits, first: kept.first, feeling: kept.feeling, muted: kept.muted };
+    stayAwake(); $('stage').classList.add('answered'); $('log').replaceChildren(); chat = [];
+    for (const [who, text] of kept.chat) bubble(who, text);
+    ({ history, tongue } = kept); setMood(kept.mood); board(kept.board); if (!kept.fullBody) zoom();
+    startClock(mine); $('question').value = kept.draft; grow(); if (kept.typing) typing(true);
+    const opened = openMic(mine), { lesson, saying } = kept, taught = lesson && LESSONS.find(one => one.id === lesson.id);
+    askTap();
+    if (taught) lessons.teach(taught, lesson.lang, lesson.from, lesson.at);
+    else if (history.at(-1).role === 'user') answer(tongue); // the question that was not answered yet
+    else if (saying) (saying.fixed ? sayFixed(saying.text) : speak(saying.text, undefined, mood)).then(listen); // the sentence that was cut off, again from its first word
+    else character.gesture('wave');
+    const problem = await opened;
+    if (call !== mine) return;
+    if (problem) { typing(true); note(problem); } else if (kept.muted) mute(); else microphone();
+    listen();
+  }
+  // Some browsers play no sound on a new page before the first tap. Then a big button asks for it, and a tap anywhere is enough.
+  function askTap() {
+    const wake = () => { if (call) sound.resume(); }, look = () => {
+      $('go-on').hidden = !call || sound.state === 'running'; if (call && sound.state !== 'running') return;
+      removeEventListener('click', wake, true); removeEventListener('keydown', wake, true); sound.onstatechange = null;
+    };
+    addEventListener('click', wake, true); addEventListener('keydown', wake, true);
+    sound.onstatechange = look; setTimeout(look, 600);
   }
 
   // Keeps a phone's screen on during a call. The browser drops this when the page is hidden, so it is asked again.
@@ -755,13 +801,13 @@
   document.addEventListener('visibilitychange', stayAwake);
 
   function endCall() {
-    const old = call; call = null;
+    const old = call; call = null; forgetCall(); $('go-on').hidden = true;
     awake?.release(); awake = null; navigator.vibrate?.(30);
     lowerHand(); quiet(); setMood('happy'); note();
     old?.timers?.forEach(clearInterval); old?.count?.();
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
-    feeling = null; family.heard(); family.ended(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
+    feeling = null; family.ended(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
   }
 
   function zoom() {
@@ -803,7 +849,11 @@
   function typing(open) {
     $('typing').hidden = !open; $('type').setAttribute('aria-pressed', String(open)); microphone();
     if (call) call.silent = 0;
-    if (open) { newest(); $('question').focus(); }
+    if (open) { newest(); $('question').focus(); if (!speech) character.gesture('look'); }
+    if (open && hearing) { // a sound from just before is still being read: it is not written into the chat any more
+      const { asked } = hearing; quiet();
+      if (asked) return answer(asked.language, true); // the question before it still gets its answer
+    }
     listen();
   }
   function microphone() {
@@ -814,8 +864,19 @@
   }
   function mute() {
     if (!mic) return note('The microphone is off. Allow it in your browser and call again.');
-    mic.muted = !mic.muted; $('mute').setAttribute('aria-pressed', String(mic.muted)); microphone(); listen();
+    mic.muted = !mic.muted; $('mute').setAttribute('aria-pressed', String(mic.muted)); microphone(); listen(); if (!speech) character.gesture(mic.muted ? 'shrug' : 'nod');
   }
+  // The picture is a wide square with Elvo in the middle, and the rest of it is empty, so there it is the sky. True when Elvo is drawn under this finger.
+  function onElvo(x, y) {
+    if (shown !== 'rive') return true; // the 3D ones are turned with a finger everywhere
+    const canvas = $('character'), { left, top, width, height } = canvas.getBoundingClientRect(), look = document.createElement('canvas'), near = 12; // a finger is not exact
+    look.width = look.height = 8;
+    const pen = look.getContext('2d'), wide = canvas.width / width, high = canvas.height / height;
+    pen.drawImage(canvas, (x - left - near) * wide, (y - top - near) * high, near * 2 * wide, near * 2 * high, 0, 0, 8, 8);
+    return pen.getImageData(0, 0, 8, 8).data.some((value, i) => i % 4 === 3 && value > 100); // every fourth number says how solid the point is
+  }
+  // A tap on Elvo stops its talking, but never the answer that it is still thinking about: the child would wait for nothing. The button Stop talking stops both.
+  function tapElvo(event) { if (!turn && onElvo(event.clientX, event.clientY)) interrupt(); }
   function interrupt() { if (call && (speech || turn || lessons.teaching())) { quiet(); listen(); } }
 
   function addButtons(group, names, choose) {
@@ -924,18 +985,41 @@
   requestAnimationFrame(() => requestAnimationFrame(() => { $('waiting').classList.add('gone'); setTimeout(() => $('waiting').remove(), 500); }));
 
   const openCall = only ? () => startCall() : choose;
-  $('start').onclick = openCall; $('start').disabled = false;
+  // "Tap to call" first asks how the child feels. The answer begins the call.
+  function tapCall() {
+    if (call || $('start').disabled) return;
+    wakeSound(); stopTour(); inviting++; stopSpeech(); $('invite').textContent = ''; // no talking behind the question
+    const asked = family.askFeeling(answer => { if (answer === undefined) return invite(8); feeling = answer || null; openCall(); });
+    if (!asked) invite(8); // another window is open
+  }
+  $('start').onclick = tapCall; $('start').disabled = false;
   family.start({
-    announce, celebrate, free, languages: parentLanguages, calling: () => Boolean(call?.connected), call: () => { if (!call && !$('start').disabled) openCall(); },
-    feel(text, mood) { // a tapped face: during a call it is answered at once, on the home page it starts the call
-      if (call) { if (call.connected) feels(text, mood); return; }
-      if ($('start').disabled) return;
-      feeling = { text, mood }; wakeSound(); openCall();
-    },
+    announce, celebrate, free, languages: parentLanguages, calling: () => Boolean(call?.connected), call: tapCall, move: name => act(name),
   });
+  // A window or a card borrows the Elvo of this page, so there it moves and talks too. The newest one has it, then the one before, and at last it goes home, see faces.js, gift.js and family.js.
+  const elvo = $('character'), home = elvo.parentNode, after = elvo.nextSibling, calm = () => !call && $('stage').dataset.view === 'home';
+  const settle = () => { const into = borrowed.at(-1); if (into) into.append(elvo); else home.insertBefore(elvo, after); };
+  globalThis.lendElvo = into => {
+    if (shown !== 'rive') return null; // the 3D ones stay where they are
+    if (calm()) { inviting++; stopSpeech(); $('invite').textContent = ''; } // no jokes there
+    borrowed.push(into); settle();
+    return {
+      move(name, face) { if (!speech) character.gesture(name); if (face) character.setMood(face); },
+      back() {
+        const at = borrowed.indexOf(into); if (at < 0) return;
+        borrowed.splice(at, 1); settle(); character.setMood(mood);
+        if (!borrowed.length && calm() && !speech) invite(4);
+      },
+    };
+  };
+  // Elvo joins in with what happens on the page, when it is not talking.
+  const act = name => { if (!speech && !tourTimer && mood !== 'caring') character.gesture(name); };
+  $('start').onpointerenter = $('plan-home').onpointerenter = () => act('offer'); // points to the button
+  $('sign-out').onpointerenter = () => act('lean');
   play.start({
-    actor: document.querySelector('.actor'), place: () => { const view = $('stage').dataset.view; return view === 'home' && !call ? view : view === 'call' && call?.connected && mood !== 'caring' ? view : ''; },
-    cheer: () => character.gesture('cheer'), laugh: () => { smile(true); character.gesture('giggle'); }, smile: () => smile(true),
+    actor: document.querySelector('.actor'), stage: $('stage'), sky: document.querySelector('.sky'), onElvo, place: () => { const view = $('stage').dataset.view; return view === 'home' && !call ? view : view === 'call' && call?.connected && mood !== 'caring' ? view : ''; },
+    shelter() { const has = character.gestures.includes('umbrella'); character.gesture(has ? 'umbrella' : 'open'); return has; }, // also while it talks. The 3D ones have no umbrella and feel the drops with open hands
+    act, cheer: () => character.gesture('cheer'), laugh: () => { smile(true); character.gesture('giggle'); }, smile: () => smile(true),
   });
   for (const b of document.querySelectorAll('#choose [data-name]')) b.onclick = () => { picked = b.dataset.name; wakeSound(); $('choose').close(); };
   // A tap on the name changes to the other character until the page is reloaded, also during a call.
@@ -963,9 +1047,12 @@
   hold.onkeyup = hold.onblur = holdEnd;
   hold.oncontextmenu = event => event.preventDefault(); // a long press on a phone
   $('raise').onclick = raiseHand;
-  $('hush').onclick = $('character').onclick = $('mascot').onclick = interrupt;
-  $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (!call?.connected) return; if (text.trim()) call.count('text'); ask(text); };
-  $('question').oninput = () => { if (call) call.silent = 0; };
+  $('hush').onclick = interrupt; $('character').onclick = $('mascot').onclick = tapElvo;
+  $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; grow(); if (!call?.connected) return; if (text.trim()) call.count('text'); ask(text); };
+  // The field grows with a long message, up to four lines. Then it scrolls.
+  function grow() { const box = $('question'), high = box.offsetHeight; box.style.height = 'auto'; box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`; if (box.offsetHeight !== high) newest(); }
+  $('question').oninput = () => { grow(); if (call) call.silent = 0; };
+  $('question').onkeydown = event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); $('ask').requestSubmit(); } };
   $('open-controls').hidden = !new URLSearchParams(location.search).has('test'); // open /?test to see the link
   if ($('open-controls')) $('open-controls').onclick = () => { stopSpeech(); show('controls'); spent(); }; // the link may be left out of the page
   $('close-controls').onclick = () => { stopTour(); quiet(); useEngine(only || 'rive'); note(); show('home'); invite(8); };
@@ -989,5 +1076,5 @@
   if (missing.length) resting = `Demo mode: add your ${missing.join(' and ')} key${missing[1] ? 's' : ''}`;
   if (!speech && !$('note').textContent) note();
   addEventListener('click', firstClick);
-  if (!inviting && !call) invite();
+  const left = leftCall(); if (left) goOn(left); else if (!inviting && !call) invite();
 })();

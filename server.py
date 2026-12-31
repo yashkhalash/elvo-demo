@@ -39,8 +39,8 @@ EARLY = {
 # What the pages of a family may change, with the kind of each value they send.
 CHANGES = {
     "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
-    "/api/parent/pin": {"pin": str}, "/api/parent/password": {"old": str, "new": str}, "/api/parent/me": {"name": str, "email": str}, "/api/parent/decide": {"plan": int, "approve": bool}, "/api/parent/plan": {"plan": int, "title": str, "steps": list}, "/api/parent/plan/delete": {"plan": int},
-    "/api/parent/seen": {"alert": int}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {}, "/api/parent/remind": {}, "/api/parent/clear": {"day": str, "now": str}, "/api/parent/told": {"id": int, "approve": bool}, "/api/active": {"now": str, "seconds": int, "begins": bool, "how": str}, "/api/reminded": {}, "/api/gift": {"plan": int},
+    "/api/parent/pin": {"pin": str}, "/api/parent/password": {"old": str, "new": str}, "/api/parent/me": {"first": str, "last": str, "email": str, "phone": str, "birthday": str, "children": int}, "/api/parent/decide": {"plan": int, "approve": bool}, "/api/parent/plan": {"plan": int, "title": str, "steps": list}, "/api/parent/plan/delete": {"plan": int},
+    "/api/parent/seen": {"alert": int}, "/api/parent/read": {"items": list}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {}, "/api/parent/remind": {}, "/api/parent/clear": {"day": str, "now": str}, "/api/parent/told": {"id": int, "approve": bool}, "/api/active": {"now": str, "seconds": int, "begins": bool, "how": str}, "/api/reminded": {}, "/api/gift": {"plan": int},
 }
 
 
@@ -211,8 +211,8 @@ class Handler(SimpleHTTPRequestHandler):
             over, mine = bool(plan and plan["opened"]), self.store.profile(family, now)[0]
             return self.reply(200, {"over": over, "plan": None if over else plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "languages": self.store.languages(family), "reminder": self.store.reminder(family), "birthday": birthday_in(mine, now) == 0, "gender": mine.get("gender", ""), "gifts": self.store.gifts(family, plan)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
-        self.reply(200, {"account": account, "has_pin": has_pin, "me": self.store.parent(family), "shortest": self.store.shortest, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "completed": self.store.completed(family, today), "told": self.store.told(family), "thinking": thinking,
-                         "progress": self.store.progress(family, today), "activity": self.store.activity(family, now), "history": self.store.history(family, now), "reminder": self.store.reminder(family), "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
+        self.reply(200, {"account": account, "has_pin": has_pin, "me": self.store.parent(family), "shortest": self.store.shortest, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "plans": self.store.plans(family, today), "completed": self.store.completed(family, today), "told": self.store.told(family), "thinking": thinking,
+                         "progress": self.store.progress(family, today), "activity": self.store.activity(family, now), "history": self.store.history(family, now), "reminder": self.store.reminder(family), "moods": self.store.moods(family), "alerts": self.store.alerts(family), "read": self.store.noticed(family)})
 
     def change(self, path, data):
         """Signing in, and what the child and the parent change."""
@@ -241,7 +241,7 @@ class Handler(SimpleHTTPRequestHandler):
             elif path == "/api/parent/password":
                 self.store.set_password(family, data["old"], data["new"], self.token("parent"))
             elif path == "/api/parent/me":
-                self.store.save_parent(family, data["name"], data["email"])
+                self.store.save_parent(family, data)
             elif path == "/api/parent/decide":
                 self.store.decide(family, data["plan"], data["approve"] is True)
             elif path == "/api/parent/plan":
@@ -252,6 +252,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.store.answer_told(family, data["id"], data["approve"] is True)
             elif path == "/api/parent/clear":
                 self.store.clear_history(family, data["day"], local_now(data["now"]))
+            elif path == "/api/parent/read":
+                self.store.notice(family, data["items"])
             elif path == "/api/parent/seen":
                 self.store.seen(family, data["alert"])
             elif path == "/api/parent/profile":

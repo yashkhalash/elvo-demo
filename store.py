@@ -32,22 +32,28 @@ KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
 LANGUAGES = ("en", "fr", "ar")
 # The picture of a step, drawn in web/buttons.js: by the words of its title, in English, French and Arabic. The first that fits counts. Without one, its kind has a picture.
 ICONS = {name: re.compile(words, re.I) for name, words in {
+    "bag": r"\bbag\b|backpack|\bpack\b|cartable|\bsac\b|حقيبة",
     "maths": r"\bmath|\bsums?\b|\bcount|multipl|algebra|calcul|رياضيات|حساب|ضرب",
     "science": r"\bscien|experiment|expérience|chemi|chimi|physi|biolog|علوم|تجربة|كيمياء|فيزياء",
     "space": r"\bspace\b|planet|planète|\bstars?\b|rocket|fusée|\bmoon\b|\blune\b|espace|étoile|فضاء|كوكب|كواكب|نجوم|صاروخ",
     "world": r"geogra|géogra|histor|histoire-géo|\bmaps?\b|countr|\bpays\b|جغرافيا|تاريخ|خريطة",
     "music": r"music|musique|piano|guitar|violin|violon|drum|\bsing|chant|\bsongs?\b|موسيقى|بيانو|غيتار|غناء|أغنية",
     "swim": r"\bswim|natation|\bnager|piscine|سباحة",
+    "wash": r"\bwash|shower|\bbath\b|\bteeth\b|\blaver?\b|douche|\bbain\b|\bdents\b|اغسل|استحم|أسنان",
+    "clothes": r"clothes|\bshoes\b|\bshirt|uniform|\bdress(ed)?\b|\bkit\b|vêtement|habille|chaussure|\btenue\b|ملابس|حذاء",
+    "move": r"\bwarm|stretch|\bjump|\brun(ning)?\b|échauff|étire|\bsaut|\bcourir\b|إحماء|تمدد|تمارين الإطالة|اقفز",
+    "cricket": r"cricket|\bbat(ting|s)?\b|\bbowl(ing|er)\b|\bwicket|كريكيت",
+    "football": r"foot|soccer|كرة القدم",
     "ball": r"basket|volley|tennis|handball|سلة|كرة الطائرة|تنس",
     "animals": r"anima(l|ux)|\bpets?\b|\bdogs?\b|\bcats?\b|chien|\bchatons?\b|حيوان|قطة|كلب",
     "words": r"spelling|dictation|dictée|orthographe|grammar|grammaire|vocabular|\benglish\b|\bfrench\b|\barabic\b|anglais|français|arabe|language|langue|إملاء|نحو|لغة|الإنجليزية|الفرنسية|العربية",
     "reading": r"\bread|\bbooks?\b|\bstory|\bstories|\blire\b|lecture|\blivre|histoire|قراءة|اقرأ|كتاب|قصة",
-    "bag": r"\bbag\b|backpack|\bpack\b|cartable|sac d|حقيبة",
     "water": r"\bwater\b|\bdrink|\bboire\b|verre d|ماء|اشرب",
     "game": r"\bgames?\b|puzzle|lego|\bblocks?\b|\bjeux?\b|لعبة|ألعاب|أحجية",
     "nature": r"\bwalk|garden|\bplants?\b|nature|\bpark\b|\bjardin|promenade|\bparc\b|نزهة|حديقة|طبيعة|نبات",
     "computer": r"comput|coding|ordinateur|informatique|robot|حاسوب|برمجة|روبوت",
 }.items()}
+NOTICED = re.compile(r"(told|plan):\d{1,12}|pin")
 OLDEST = 130  # any age is allowed, only not a slip of the finger such as 700
 TOLD = ("exam", "homework", "activity", "like")  # what the child may tell about itself, and the parent adds to the details
 MOST_ROWS = 10  # steps in a plan that the parent changed
@@ -56,6 +62,7 @@ REMINDER = DAY  # seconds after which a reminder that the child did not see is f
 PIN = re.compile(r"[0-9]{4}")
 EMAIL = re.compile(r"[^\s@<>\"]+@[^\s@<>\"]+\.[^\s@<>\".]+")
 SHORTEST, LONGEST = {True: 12, False: 6}, 128  # letters in a password: online, and on your own computer
+PHONE = re.compile(r"\+?[0-9 ()./-]{7,24}")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 TABLES = """
 create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text, language text, given text, parent text);
@@ -70,6 +77,7 @@ create table if not exists activity (family integer not null, day text not null,
   voice integer not null default 0, text integer not null default 0, primary key (family, day));
 create table if not exists talks (id integer primary key, family integer not null, day text not null, at real not null, until real not null, seconds integer not null, voice integer not null, text integer not null, topics text not null, notes text not null default '[]');
 create table if not exists gifts (family integer not null, plan integer not null, day text not null, kind integer not null, primary key (plan, day));
+create table if not exists noticed (family integer not null, name text not null, at real not null, primary key (family, name));
 create table if not exists told (id integer primary key, family integer not null, at real not null, kind text not null, title text not null, more text not null, status text not null, decided real);
 create table if not exists reminders (family integer primary key, at real not null);
 """
@@ -135,6 +143,28 @@ def sample(now, language="en"):
         "sports": [{"title": words[2], "days": sorted({now.weekday(), (now.weekday() + 3) % 7}), "start": "17:30", "end": "18:30"}],
         "exams": [{"title": words[3], "date": day(3)}],
     }
+
+
+def check_parent(data, today):
+    """The parent's own details, or Wrong. Everything can stay empty. children: 0 is not filled in, and 6 is 6 or more."""
+    first, last = (" ".join(data[name].split()) for name in ("first", "last"))
+    email, phone, birthday, children = data["email"].strip(), " ".join(data["phone"].split()), data["birthday"], data["children"]
+    if max(len(first), len(last)) > 40:
+        raise Wrong("Use at most 40 letters for each name.")
+    if email and (len(email) > 100 or not EMAIL.fullmatch(email)):
+        raise Wrong("This email address is not right. It looks like name@example.com.")
+    if phone and not (PHONE.fullmatch(phone) and 7 <= sum(letter.isdigit() for letter in phone) <= 15):
+        raise Wrong("This phone number is not right. It looks like +33 6 12 34 56 78.")
+    if birthday:
+        try:
+            birthday = datetime.strptime(birthday, "%Y-%m-%d").strftime("%Y-%m-%d")
+        except ValueError:
+            raise Wrong("Choose your date of birth on the calendar.") from None
+        if birthday < "1900-01-01" or age_on(birthday, today) < 18:
+            raise Wrong("The account is for a parent of 18 years or more.")
+    if not 0 <= children <= 6:
+        raise Wrong("Choose how many children you have.")
+    return {"first": first, "last": last, "email": email, "phone": phone, "birthday": birthday, "children": children}
 
 
 def check_profile(data, today=None):
@@ -217,8 +247,9 @@ def check_steps(rows, old):
 
 
 def with_icons(steps):
-    """The steps, each with its picture: the one that the AI chose, or one by the words of the title. For a football match, a rest or a word that is not known the kind says it."""
-    return [step if step.get("icon") else step | {"icon": next((name for name, words in ICONS.items() if words.search(step["title"])), "")} for step in steps]
+    """The steps, each with its picture: one by the words of the title, or else the one that the AI chose. The AI took a basketball for cricket and a rocket for science, so the words come first.
+    For a rest or a word that is not known the kind says it."""
+    return [step | {"icon": next((name for name, words in ICONS.items() if words.search(step["title"])), step.get("icon") or "")} for step in steps]
 
 
 def same_thing(one, two):
@@ -284,7 +315,7 @@ class Store:
                 db.execute("drop table gifts")
                 db.executescript(TABLES)
                 db.executemany("insert or ignore into gifts values (?, ?, ?, ?)", [tuple(row) for row in old])
-            for table in ("moods", "plans", "alerts", "activity", "talks", "told"):
+            for table in ("moods", "plans", "alerts", "activity", "talks", "told", "noticed"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from answers where at < ?", (clock() - KEEP_ANSWERS,))
             db.execute("delete from sounds where used < ?", (clock() - KEEP_ANSWERS,))
@@ -358,10 +389,10 @@ class Store:
         if len(self.names) == 1:
             name, = self.names
         if not name:
-            raise Wrong("This device does not know your family yet. Ask your grown-up to sign in here once.", 409)
+            raise Wrong("This device does not know your family yet. Ask your parents to sign in here once.", 409)
         row = self._find(name)
         if not row or not row["pin"] or not self._try(("pin", name), pin, row["pin"]):
-            raise Wrong("That PIN is not right. Ask your grown-up for help.", 401)
+            raise Wrong("That PIN is not right. Ask your parents for help.", 401)
         return self._start(row["id"], "child")
 
     def set_pin(self, family, pin):
@@ -394,19 +425,17 @@ class Store:
             db.execute("delete from sessions where family = ? and kind = 'parent' and token != ?", (family, hashlib.sha256(token.encode()).hexdigest()))
 
     def parent(self, family):
-        """The parent's own name and email, "" if not filled in. Only the parent page shows them. The AI never gets them."""
+        """The parent's own details, see check_parent. Only the parent page shows them. The AI never gets them."""
         with self.open() as db:
             saved = db.execute("select parent from families where id = ?", (family,)).fetchone()["parent"]
-        return {"name": "", "email": ""} | json.loads(saved or "{}")
+        saved = json.loads(saved or "{}")
+        first, _, last = saved.pop("name", "").partition(" ")  # saved when there was one field for the whole name
+        return {"first": first, "last": last, "email": "", "phone": "", "birthday": "", "children": 0} | saved
 
-    def save_parent(self, family, name, email):
-        name, email = " ".join(name.split()), email.strip()
-        if len(name) > 40:
-            raise Wrong("Use at most 40 letters for your name.")
-        if email and (len(email) > 100 or not EMAIL.fullmatch(email)):
-            raise Wrong("This email address is not right. It looks like name@example.com.")
+    def save_parent(self, family, data):
+        details = check_parent(data, datetime.fromtimestamp(self.clock()))
         with self.open() as db:
-            db.execute("update families set parent = ? where id = ?", (json.dumps({"name": name, "email": email}, ensure_ascii=False), family))
+            db.execute("update families set parent = ? where id = ?", (json.dumps(details, ensure_ascii=False), family))
 
     def who(self, token, kind):
         """The family of this sign-in, or None."""
@@ -457,7 +486,7 @@ class Store:
 
     def reset(self, family):
         with self.open() as db:
-            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts", "told"):
+            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts", "told", "noticed"):
                 db.execute(f"delete from {table} where family = ?", (family,))
             db.execute("update families set profile = null, language = null where id = ?", (family,))
 
@@ -512,6 +541,13 @@ class Store:
         with self.open() as db:
             row = db.execute("select * from plans where family = ? and day >= ? order by id desc limit 1", (family, today)).fetchone()
         return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided", "opened")}, "steps": with_icons(json.loads(row["steps"]))} if row and row["status"] != "deleted" else None
+
+    def plans(self, family, today, days=7, most=40):
+        """Every plan of the last days, newest first, so the parent can open each one. "replaced" is one that got no answer before a newer one came."""
+        first = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+        with self.open() as db:
+            rows = db.execute("select id, at, day, status, title, reason, steps, decided, opened from plans where family = ? and status != 'deleted' and day >= ? order by id desc limit ?", (family, first, most)).fetchall()
+        return [dict(row) | {"steps": with_icons(json.loads(row["steps"]))} for row in rows]
 
     def last_plan(self, family, today, days=6):
         """The newest plan of the days before today that the parent approved, or None."""
@@ -571,6 +607,14 @@ class Store:
                 db.execute("insert into talks (family, day, at, until, seconds, voice, text, topics) values (?, ?, ?, ?, 0, 0, 0, '[]')", (family, day, now, now))
             db.execute("update talks set until = ?, seconds = seconds + ?, voice = voice + ?, text = text + ? where id = (select max(id) from talks where family = ?) and until > ?",
                        (now, seconds, int(how == "voice"), int(how == "text"), family, now - THIS_TALK))
+
+    def call_began(self, family):
+        """When the call of now began, to know which feelings belong to it. A face that is tapped on the home page comes just before the call. When the last call is over, everything after it is new."""
+        with self.open() as db:
+            row = db.execute("select at, until from talks where family = ? order by id desc limit 1", (family,)).fetchone()
+        if not row:
+            return 0
+        return row["at"] - 120 if row["until"] > self.clock() - THIS_TALK else row["until"] + 60
 
     def add_note(self, family, topic, how, text):
         """What the talk of this moment is about: a word from TOPICS in agent.py, and a short note of what the child asked by "voice" or "text", never the child's own words. Both may be empty."""
@@ -708,7 +752,7 @@ class Store:
             row = db.execute("select steps from plans where id = ? and family = ? and status = 'approved' and opened is null", (plan, family)).fetchone()
             steps = json.loads(row["steps"]) if row else []
             if not 0 <= step < len(steps):
-                raise Wrong("A grown-up needs to say yes to this plan first.", 409)
+                raise Wrong("Your parents need to say yes to this plan first.", 409)
             steps[step]["done"] = done
             db.execute("update plans set steps = ? where id = ?", (json.dumps(steps, ensure_ascii=False), plan))
 
@@ -735,6 +779,17 @@ class Store:
     def alerts(self, family, most=10):
         with self.open() as db:
             return [dict(row) for row in db.execute("select id, at, home, times, seen from alerts where family = ? order by id desc limit ?", (family, most))]
+
+    def notice(self, family, names):
+        """The parent marks things in Alerts as read, such as "plan:7". They still wait for an answer, but are not counted any more. An alert about the child is not one of them, see seen()."""
+        if not 1 <= len(names) <= 50 or not all(isinstance(name, str) and NOTICED.fullmatch(name) for name in names):
+            raise Wrong("This could not be marked as read.")
+        with self.open() as db:
+            db.executemany("insert or ignore into noticed (family, name, at) values (?, ?, ?)", [(family, name, self.clock()) for name in names])
+
+    def noticed(self, family):
+        with self.open() as db:
+            return [row["name"] for row in db.execute("select name from noticed where family = ? order by at, name", (family,))]
 
     def seen(self, family, alert):
         with self.open() as db:

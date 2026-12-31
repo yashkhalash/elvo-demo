@@ -15,7 +15,7 @@
   const BLUSH = '<g fill="#f08fb4" opacity=".5"><ellipse cx="28" cy="50" rx="6" ry="3.600"/><ellipse cx="75" cy="50" rx="6" ry="3.600"/></g>', DROP = '#5aa2e8';
   const MOODS = { // the colour behind Elvo, the eyes, the rest of the face
     happy: ['#fbd873', EYES.dots, `${BLUSH}<path class="line" d="M41 51q10.500 11 21 0"/>`],
-    excited: ['#fba48f', EYES.joy, `${BLUSH}<path d="M40 50h23a11.500 12 0 0 1-23 0z"/><ellipse cx="51.500" cy="58.500" rx="6" ry="3" fill="#f29ab8"/><g fill="#fff6d2"><path d="M14 15l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"/><path d="M88 11l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>`],
+    excited: ['#fba48f', EYES.joy, `${BLUSH}<path d="M40 50h23a11.500 12 0 0 1-23 0z"/><ellipse cx="51.500" cy="58.500" rx="6" ry="3" fill="#f29ab8"/><g class="sparks" fill="#fff6d2"><path d="M14 15l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"/><path d="M88 11l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>`],
     calm: ['#a5dcc5', EYES.closed, '<path class="line" d="M45 53q6.500 5 13 0"/>'],
     tired: ['#9fa3e6', EYES.closed, '<ellipse cx="51.500" cy="55" rx="4.500" ry="5.500"/><g class="line"><path d="M79 9h11L79 22h11"/><path d="M71 1.500h6.500l-6.500 7.500h6.500"/></g>'],
     worried: ['#f9bd8a', EYES.dots, `<g class="line"><path d="M30 33l10-4M73 33l-10-4"/><path d="M42 55q3.200-5 6.400 0t6.400 0 6.400 0"/></g><path fill="${DROP}" d="M82 26q6 8 0 11.500-6-3.500 0-11.500z"/>`],
@@ -27,8 +27,10 @@
   root.MOOD_NAMES = Object.keys(MOODS).slice(0, 7); // the ones to tap. Elvo notices the others in what the child says
   root.moodFace = mood => {
     const [colour, eyes, rest] = MOODS[mood] || MOODS.calm, id = `head${clays++}`;
-    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true">${root.clay('<path d="M50 3a47 47 0 1 1 0 94 47 47 0 0 1 0-94z"/>', colour)}<clipPath id="${id}"><circle cx="50" cy="50" r="47"/></clipPath><g clip-path="url(#${id})"><image href="peek/blank.webp" x="-1.900" y="7" width="103.400" height="103.400"/></g><g fill="#402b5f">${eyes}${rest}</g></svg>`;
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><g class="behind">${root.clay('<path d="M50 3a47 47 0 1 1 0 94 47 47 0 0 1 0-94z"/>', colour)}</g><clipPath id="${id}"><circle cx="50" cy="50" r="47"/></clipPath><g clip-path="url(#${id})"><image href="peek/blank.webp" x="-1.900" y="7" width="103.400" height="103.400"/></g><g fill="#402b5f">${eyes}${rest}</g></svg>`;
   };
+  // The eye in a password field, on the sign-in page and in Change password
+  root.EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="open"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z"/><circle class="pupil" cx="12" cy="12" r="3.400"/></g><path class="closed" d="M3 10.500c2.500 4 5.500 5.500 9 5.500s6.500-1.500 9-5.500M5.600 14 4 16.500M12 16v3M18.400 14l1.600 2.500"/></svg>';
   // The picture of the child, on both pages: a girl or a boy when the parent chose it, or else a child.
   root.CHILD_FACES = { girl: '👧', boy: '👦', '': '🧒' };
   // The one picture of Elvo, for every place without the moving character. It is never drawn again in another way: only the whole picture moves.
@@ -75,34 +77,75 @@
     }
     into.append(box); setTimeout(() => box.remove(), 2800);
   };
-  // A window in which Elvo waves and asks something, with two answers.
+  // How Elvo joins in with each feeling, in the window before a call: a move, and the look on its face.
+  const FEELS = { happy: ['open', 'happy'], excited: ['cheer', 'excited'], calm: ['nod', 'happy'], tired: ['lean', 'caring'], worried: ['look', 'caring'], sad: ['lean', 'caring'], angry: ['shake', 'surprised'] };
+  // Puts the Elvo that moves into `into` and lets it do these moves by itself, one after another. Null where it is not on the page, such as on the parent page. See lendElvo() in app.js.
+  root.playElvo = (into, moves = [], every = 3600) => {
+    const elvo = root.lendElvo?.(into);
+    if (!elvo) return null;
+    let turn = 0;
+    const next = () => elvo.move(moves[turn++ % moves.length]), timer = moves.length ? setInterval(next, every) : null, first = moves.length ? setTimeout(next, 700) : null;
+    const stop = () => { clearInterval(timer); clearTimeout(first); };
+    into.onclick = () => elvo.move('giggle');
+    return { move(...how) { stop(); elvo.move(...how); }, back() { stop(); elvo.back(); } }; // told what to do, it stops choosing by itself
+  };
+  // A window in which Elvo asks something, with two answers. words.moves: what Elvo does meanwhile.
   let goodbye = null;
   function elvoAsks(words) {
     const make = (tag, className, text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; e.dir = 'auto'; return e; };
     const box = goodbye = make('dialog', 'bye'), scene = make('div', 'bye-scene'), title = make('h2', '', words.title), text = make('p', '', words.text), problem = make('p', 'bye-problem');
     const buttons = make('div', 'bye-buttons'), stay = make('button', 'toy yes', words.stay), go = make('button', 'toy', words.leave);
-    scene.ariaHidden = 'true'; scene.innerHTML = `<i>★</i><i>★</i><i>★</i>${elvoPicture()}<span></span>`;
+    const place = make('div', 'elvo alive'), elvo = root.playElvo(place, words.moves);
+    scene.ariaHidden = 'true'; scene.innerHTML = `<i>★</i><i>★</i><i>★</i>${elvo ? '' : elvoPicture()}<span></span>`; if (elvo) scene.append(place);
     title.id = 'bye-title'; box.setAttribute('aria-labelledby', title.id); title.setAttribute('aria-live', 'polite'); problem.setAttribute('role', 'alert');
-    stay.type = go.type = 'button'; stay.onclick = () => box.close(); box.onclose = () => box.remove();
+    stay.type = go.type = 'button'; stay.onclick = () => box.close();
+    const closed = then => { box.onclose = () => { elvo?.back(); box.remove(); then?.(); }; }; closed(); // Elvo goes home first, because a call may begin
     buttons.append(stay, go); box.append(scene, title, text, problem, buttons); document.body.append(box); box.showModal();
-    return { box, title, text, problem, buttons, stay, go };
+    return { box, title, text, problem, buttons, stay, go, elvo, closed };
   }
   // The parent asked Elvo to invite the child. `seen` runs with each answer, `call` only when the child wants to talk.
   root.askChild = (words, seen, call) => {
     if (goodbye?.open) return false;
-    const { box, stay, go } = elvoAsks(words);
-    stay.onclick = () => { box.close(); call(); }; go.onclick = () => box.close(); box.onclose = () => { box.remove(); seen(); };
+    const { box, stay, go, elvo, closed } = elvoAsks(words);
+    stay.onpointerenter = () => elvo?.move('cheer', 'excited'); go.onpointerenter = () => elvo?.move('nod', 'happy');
+    stay.onclick = () => { box.close(); call(); }; go.onclick = () => box.close(); closed(seen);
+    return true;
+  };
+  // Before a call: how does the child feel? `done` gets the feeling, '' for a call without one, or undefined when the window was closed and nobody wants to call.
+  root.askFeeling = (words, done) => {
+    if (goodbye?.open) return false;
+    const { box, buttons, stay, go, elvo, closed } = elvoAsks(words), faces = document.createElement('div'), shut = document.createElement('button');
+    let answer, chosen = false;
+    box.className += ' ask-feeling'; faces.className = 'feelings'; stay.hidden = true;
+    faces.append(...MOOD_NAMES.map((mood, i) => {
+      const b = document.createElement('button'), name = document.createElement('span');
+      b.type = 'button'; b.className = 'feeling'; b.style.setProperty('--i', i); b.innerHTML = moodFace(mood); name.textContent = words.moods[mood][0]; b.append(name);
+      b.onpointerenter = () => { if (!chosen) elvo?.move(...FEELS[mood]); }; // Elvo feels with the child
+      b.onclick = () => {
+        if (chosen) return;
+        elvo?.move(...FEELS[mood]);
+        chosen = true; box.className += ' chosen'; b.className += ' mine'; root.play?.burst(b, box);
+        setTimeout(() => { if (box.open) { answer = mood; box.close(); } }, 1000); // time to see it jump
+      };
+      return b;
+    }));
+    shut.type = 'button'; shut.className = 'shut'; shut.textContent = '✕'; shut.setAttribute('aria-label', words.close); shut.onclick = () => box.close();
+    go.onclick = () => { if (chosen) return; answer = ''; box.close(); };
+    closed(() => done(answer));
+    box.append(shut, faces, buttons); faces.children[0].focus({ preventScroll: true });
+    [...faces.children].forEach(b => { b.onfocus = b.onpointerenter; }); // with the keyboard too
     return true;
   };
   // Asks before signing out, with Elvo waving goodbye. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
   root.askLeave = (words, leave, next) => {
     if (goodbye?.open) return;
-    const { box, title, text, problem, buttons, stay, go } = elvoAsks(words);
+    const { box, title, text, problem, buttons, stay, go, elvo } = elvoAsks(words);
+    stay.onpointerenter = () => elvo?.move('cheer', 'excited'); go.onpointerenter = () => elvo?.move('lean', 'caring');
     go.onclick = async () => {
       go.disabled = stay.disabled = true; problem.textContent = '';
       try { await leave(); } catch { problem.textContent = words.failed; go.disabled = stay.disabled = false; return; }
       box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
-      setTimeout(next, 1100); // time to wave
+      elvo?.move('wave', 'happy'); setTimeout(next, elvo ? 1700 : 1100); // time to wave
     };
   };
   root.localNow = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }; // the time on this device's clock

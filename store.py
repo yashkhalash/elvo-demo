@@ -323,6 +323,13 @@ class Store:
             row = db.execute("select * from plans where family = ? and day >= ? order by id desc limit 1", (family, today)).fetchone()
         return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided")}, "steps": json.loads(row["steps"])} if row else None
 
+    def last_plan(self, family, today, days=6):
+        """The newest plan of the days before today that the parent approved, or None."""
+        first = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=days)).strftime("%Y-%m-%d")
+        with self.open() as db:
+            row = db.execute("select day, title, steps from plans where family = ? and status = 'approved' and day >= ? and day < ? order by day desc, id desc limit 1", (family, first, today)).fetchone()
+        return {"day": row["day"], "title": row["title"], "steps": json.loads(row["steps"])} if row else None
+
     def progress(self, family, today, days=7):
         """How many steps the child finished on each of the last days, oldest first. Only the newest plan of a day that the parent approved counts."""
         last = datetime.strptime(today, "%Y-%m-%d")

@@ -15,7 +15,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agent import CARE, DANGER, NAME, Agent, about, check_plan, fixed_steps, simple_plan, time_left
+from agent import CARE, DANGER, HONEST, NAME, Agent, about, check_plan, fixed_steps, simple_plan, time_left
 from brain import HELP, UNSURE
 from server import Handler, Public, make_server
 from store import Store, Wrong, check_profile, read_accounts, sample, scramble
@@ -254,6 +254,9 @@ class FamilyTest(unittest.TestCase):
             with self.subTest(known):
                 self.assertIn(known, brain.about[0])
         self.assertNotIn(NAME, about(profile | {"name": "🦁"}, None, MONDAY))
+        self.assertIn("never promise to keep a secret", brain.about[0])  # the parent sees the mood and the alerts
+        for language, honest in HONEST.items():
+            self.assertIn(honest, about(profile | {"language": language}, None, MONDAY))
 
     def test_elvo_knows_the_plan(self):
         steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack", "done": True}, {"start": "16:35", "minutes": 20, "kind": "homework", "title": "Read a story"}]
@@ -265,6 +268,53 @@ class FamilyTest(unittest.TestCase):
         waiting = about(sample(MONDAY), plan | {"status": "proposed"}, MONDAY)
         self.assertNotIn("A calm afternoon", waiting)  # not allowed yet
         self.assertIn("waiting for the grown-up", waiting)
+
+    def test_elvo_remembers_the_last_days(self):
+        self.store.save_profile(self.demo, sample(MONDAY) | {"name": "Lina"})
+        def mood(hours, name, note, family=self.demo):
+            self.now = 10 ** 6 - hours * 3600
+            self.store.add_mood(family, name, note)
+        knows = lambda: Agent(FakeBrain(), self.store).remember(self.demo, "Lina", MONDAY)
+        self.assertEqual(knows(), {})
+        mood(24 * 7, "angry", "Too old")
+        mood(50, "worried", "Lina has a maths exam soon.")
+        mood(24, "happy", "")
+        mood(23, "sad", "Of another family", self.other)
+        mood(8, "calm", "Played outside.")
+        mood(0.5, "tired", "Said in this call")
+        steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": title} for title in ("Snack", "Read a story")]
+        for day, yes in (("2027-01-02", True), ("2027-01-03", False), ("2027-01-04", True)):
+            number = self.store.add_plan(self.demo, day, f"Plan of {day}", "Why", steps)
+            self.store.decide(self.demo, number, yes)
+            if yes:
+                self.store.tick(self.demo, number, 1, True)
+        self.now = 10 ** 6
+        moods = [{"when": "earlier today", "mood": "calm", "note": "Played outside."}, {"when": "yesterday", "mood": "happy"}, {"when": "on Saturday", "mood": "worried", "note": f"{NAME} has a maths exam soon."}]
+        self.assertEqual(knows(), {"moods": moods, "last_plan": {"when": "on Saturday", "title": "Plan of 2027-01-02", "steps": 2, "finished": ["Read a story"]}})
+        brain = FakeBrain()
+        self.talk(brain)
+        self.assertIn("maths exam soon", brain.about[0])
+        self.assertNotIn("Lina", brain.about[0])
+        self.assertNotIn("remember from the last days", about(sample(MONDAY), None, MONDAY, {}))
+        for hour in range(20, 40):  # only the newest ones
+            mood(60 - hour, "sad" if hour % 2 else "happy", str(hour))
+        self.now = 10 ** 6
+        self.assertEqual([m["note"] for m in knows()["moods"]], ["39", "38", "37", "36", "35"])
+        self.store.reset(self.demo)
+        self.assertEqual(knows(), {})
+
+    def test_elvo_never_brings_up_an_alert(self):
+        self.now = 10 ** 6
+        self.store.add_mood(self.demo, "sad", "Before it")
+        self.now += 3600
+        self.talk(FakeBrain(), "My uncle hits me")
+        self.now += 3600
+        self.store.add_mood(self.demo, "worried", "After it")
+        self.now += 20 * 3600
+        self.store.add_mood(self.demo, "happy", "The next day")
+        self.now += 2 * 3600
+        memory = Agent(FakeBrain(), self.store).remember(self.demo, "Adam", MONDAY)
+        self.assertEqual([m["note"] for m in memory["moods"]], ["The next day"])
 
     def test_progress_of_the_week(self):
         steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": title} for title in ("One", "Two", "Three")]

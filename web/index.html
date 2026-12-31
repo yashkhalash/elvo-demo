@@ -330,12 +330,12 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <h1 id="title">Meet Elvo</h1>
 
     <div class="view" id="home">
-      <p class="lead" id="lead" dir="auto">Talk about your day, ask anything, or make a plan together.</p>
+      <p class="lead" id="lead" dir="auto">Talk about your day, ask anything, or make a workflow together.</p>
       <div class="row" id="language" role="group" aria-label="Language" hidden></div>
       <button type="button" class="tap" id="start" disabled><span class="pic" data-pic="start"></span>
         <span id="start-text">Tap to call</span></button>
       <div class="feel"><p id="feel-title" dir="auto">How do you feel today?</p><div class="feelings" id="feelings"></div></div>
-      <button type="button" class="toy my-plan" id="plan-home" hidden><span class="badge pic" id="plan-badge" data-pic="plan" aria-hidden="true"></span><span class="my-plan-words"><b id="plan-home-text">My plan</b><small id="plan-home-next" dir="auto"></small></span><span class="count" id="plan-count"></span><span class="track" aria-hidden="true"><span id="plan-track"></span></span></button>
+      <button type="button" class="toy my-plan" id="plan-home" hidden><span class="badge pic" id="plan-badge" data-pic="plan" aria-hidden="true"></span><span class="my-plan-words"><b id="plan-home-text">My workflow</b><small id="plan-home-next" dir="auto"></small></span><span class="count" id="plan-count"></span><span class="track" aria-hidden="true"><span id="plan-track"></span></span></button>
       <button type="button" class="link" id="install" hidden>Add Elvo to this device</button>
       <details class="small" hidden><summary id="about">About Elvo and your privacy</summary><p>Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save your recording or your words. When a family is signed in, it keeps Elvo's answers to general questions, such as why the sky is blue, for up to 30 days, so it does not ask the AI again. It also saves the mood, a short summary, the plans, any alert, and how long and how often your child talks or types, with short notes of what it asks, for the parent page. Elvo remembers the moods and plans of the last 7 days, so these short notes are also sent to the AI service during a call.</p></details>
       <div class="foot"><button type="button" class="link" id="sign-out" hidden><span class="pic" data-pic="out"></span><span id="sign-out-text">Sign out</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
@@ -372,13 +372,12 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <div class="ringer"><i></i><i></i><i></i><i></i><div role="status"><b>Elvo</b><p id="ring-state"></p></div></div>
     <header><b class="who"><span class="mini" aria-hidden="true"><img class="elvo" src="mascot.webp" width="459" height="605" alt="" draggable="false"></span>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><button type="button" id="tongue" title="Change language" aria-label="Change language" data-say="tongue"></button></header>
     <div class="you" id="you" aria-hidden="true"><span class="hear"></span><span class="hear"></span>
-      <svg viewBox="0 0 100 100"><defs><radialGradient id="star-light" cx=".36" cy=".26" r=".82"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".48" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#7a55ad" stop-opacity="0"/><stop offset="1" stop-color="#7a55ad" stop-opacity=".42"/></radialGradient></defs>
-        <path fill="#fbe09a" d="M50 7c5 0 8 4 11 11 3 8 5 10 13 11 9 1 16 2 18 7 2 6-3 10-9 16-6 5-7 8-6 16 1 9 2 15-3 18-5 4-11 1-18-3-5-3-7-3-12 0-7 4-13 7-18 3-5-3-4-9-3-18 1-8 0-11-6-16-6-6-11-10-9-16 2-5 9-6 18-7 8-1 10-3 13-11 3-7 6-11 11-11z"/><path fill="url(#star-light)" d="M50 7c5 0 8 4 11 11 3 8 5 10 13 11 9 1 16 2 18 7 2 6-3 10-9 16-6 5-7 8-6 16 1 9 2 15-3 18-5 4-11 1-18-3-5-3-7-3-12 0-7 4-13 7-18 3-5-3-4-9-3-18 1-8 0-11-6-16-6-6-11-10-9-16 2-5 9-6 18-7 8-1 10-3 13-11 3-7 6-11 11-11z"/>
-        <g class="awake" fill="#402b5f"><ellipse cx="37" cy="46" rx="4.600" ry="4"/><ellipse cx="63" cy="46" rx="4.600" ry="4"/><g fill="#fff"><circle cx="38.300" cy="44.700" r="1.300"/><circle cx="64.300" cy="44.700" r="1.300"/></g><ellipse class="mouth" cx="50" cy="59" rx="7" ry="9"/></g>
-        <g class="asleep" fill="none" stroke="#402b5f" stroke-width="3" stroke-linecap="round"><path d="M32 47q5 4 10 0M58 47q5 4 10 0M46 60q4 2.500 8 0"/></g></svg><b>You</b></div>
+      <svg viewBox="0 0 100 100"><defs><radialGradient id="you-light" cx=".36" cy=".26" r=".82"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".48" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#7a55ad" stop-opacity="0"/><stop offset="1" stop-color="#7a55ad" stop-opacity=".42"/></radialGradient></defs>
+        <circle cx="50" cy="50" r="44" fill="#fbe6ab"/><circle cx="50" cy="50" r="44" fill="url(#you-light)"/>
+        <text class="kid" x="50" y="71" font-size="62" text-anchor="middle">🧒</text><text class="asleep" x="82" y="30" font-size="32" text-anchor="middle">💤</text></svg><b>You</b></div>
     <button type="button" class="zoom" id="zoom"><span class="pic" data-pic="zoom"></span><span class="tag" id="zoom-text" data-word="closeup">Close up</span></button>
     <button type="button" class="learn" id="learn"><span class="pic" data-pic="learn"></span><span class="tag" data-word="learn">Lessons</span></button>
-    <button type="button" class="learn plan-call" id="plan-call" hidden><span class="pic" data-pic="plan"></span><span class="tag" id="plan-call-text">My plan</span></button>
+    <button type="button" class="learn plan-call" id="plan-call" hidden><span class="pic" data-pic="plan"></span><span class="tag" id="plan-call-text">My workflow</span></button>
     <div class="words" aria-live="polite"><div id="feel-call" hidden><div class="feelings" id="feelings-call"></div></div><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board" data-say="shut">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me" data-say="aloud">🔊</button><button type="button" id="next" aria-label="Next" title="Next" data-say="next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
@@ -400,7 +399,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
   <aside class="plan" id="plan" role="dialog" aria-labelledby="plan-name" hidden>
     <div class="plan-top">
       <div class="plan-elvo" id="plan-elvo"></div>
-      <div class="plan-words"><span id="plan-name">My plan</span><b id="plan-title" dir="auto"></b><span class="stars" id="plan-stars" role="img"></span></div>
+      <div class="plan-words"><span id="plan-name">My workflow</span><b id="plan-title" dir="auto"></b><span class="stars" id="plan-stars" role="img"></span></div>
       <button type="button" id="plan-close" aria-label="Close">✕</button>
     </div>
     <div class="plan-body" id="plan-body">

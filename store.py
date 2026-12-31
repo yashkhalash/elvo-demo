@@ -1,6 +1,7 @@
 """What the app remembers for each family: its sign-in, profile, moods, plans and alerts. One SQLite file, no packages.
 What the child says is never saved here, only the mood, a short summary, and the topics of a talk with short notes of what the child asked. Answers of Elvo to general questions are kept, so the same question costs nothing the next time."""
 
+import contextlib
 import hashlib
 import hmac
 import json
@@ -29,13 +30,34 @@ SAME_ALERT = 600  # seconds in which more signs of distress belong to the same a
 TRIES, TRIES_TIME = {"password": 20, "pin": 10}, 900  # wrong ones for one family, and the seconds until they are forgotten
 KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
 LANGUAGES = ("en", "fr", "ar")
+# The picture of a step, drawn in web/buttons.js: by the words of its title, in English, French and Arabic. The first that fits counts. Without one, its kind has a picture.
+ICONS = {name: re.compile(words, re.I) for name, words in {
+    "maths": r"\bmath|\bsums?\b|\bcount|multipl|algebra|calcul|رياضيات|حساب|ضرب",
+    "science": r"\bscien|experiment|expérience|chemi|chimi|physi|biolog|علوم|تجربة|كيمياء|فيزياء",
+    "space": r"\bspace\b|planet|planète|\bstars?\b|rocket|fusée|\bmoon\b|\blune\b|espace|étoile|فضاء|كوكب|كواكب|نجوم|صاروخ",
+    "world": r"geogra|géogra|histor|histoire-géo|\bmaps?\b|countr|\bpays\b|جغرافيا|تاريخ|خريطة",
+    "music": r"music|musique|piano|guitar|violin|violon|drum|\bsing|chant|\bsongs?\b|موسيقى|بيانو|غيتار|غناء|أغنية",
+    "swim": r"\bswim|natation|\bnager|piscine|سباحة",
+    "ball": r"basket|volley|tennis|handball|سلة|كرة الطائرة|تنس",
+    "animals": r"anima(l|ux)|\bpets?\b|\bdogs?\b|\bcats?\b|chien|\bchatons?\b|حيوان|قطة|كلب",
+    "words": r"spelling|dictation|dictée|orthographe|grammar|grammaire|vocabular|\benglish\b|\bfrench\b|\barabic\b|anglais|français|arabe|language|langue|إملاء|نحو|لغة|الإنجليزية|الفرنسية|العربية",
+    "reading": r"\bread|\bbooks?\b|\bstory|\bstories|\blire\b|lecture|\blivre|histoire|قراءة|اقرأ|كتاب|قصة",
+    "bag": r"\bbag\b|backpack|\bpack\b|cartable|sac d|حقيبة",
+    "water": r"\bwater\b|\bdrink|\bboire\b|verre d|ماء|اشرب",
+    "game": r"\bgames?\b|puzzle|lego|\bblocks?\b|\bjeux?\b|لعبة|ألعاب|أحجية",
+    "nature": r"\bwalk|garden|\bplants?\b|nature|\bpark\b|\bjardin|promenade|\bparc\b|نزهة|حديقة|طبيعة|نبات",
+    "computer": r"comput|coding|ordinateur|informatique|robot|حاسوب|برمجة|روبوت",
+}.items()}
+TOLD = ("exam", "homework", "activity", "like")  # what the child may tell about itself, and the parent adds to the details
 MOST_ROWS = 10  # steps in a plan that the parent changed
 ACTIVE = 35  # the most seconds that a call reports at once. It does so every 30 seconds and when it ends
 REMINDER = DAY  # seconds after which a reminder that the child did not see is forgotten
 PIN = re.compile(r"[0-9]{4}")
+EMAIL = re.compile(r"[^\s@<>\"]+@[^\s@<>\"]+\.[^\s@<>\".]+")
+SHORTEST, LONGEST = {True: 12, False: 6}, 128  # letters in a password: online, and on your own computer
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 TABLES = """
-create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text, language text);
+create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text, language text, given text, parent text);
 create table if not exists sessions (token text primary key, family integer not null, kind text not null, until real not null);
 create table if not exists moods (id integer primary key, family integer not null, at real not null, mood text not null, summary text not null);
 create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
@@ -47,6 +69,7 @@ create table if not exists activity (family integer not null, day text not null,
   voice integer not null default 0, text integer not null default 0, primary key (family, day));
 create table if not exists talks (id integer primary key, family integer not null, day text not null, at real not null, until real not null, seconds integer not null, voice integer not null, text integer not null, topics text not null, notes text not null default '[]');
 create table if not exists gifts (family integer not null, plan integer not null, day text not null, kind integer not null, primary key (plan, day));
+create table if not exists told (id integer primary key, family integer not null, at real not null, kind text not null, title text not null, more text not null, status text not null, decided real);
 create table if not exists reminders (family integer primary key, at real not null);
 """
 
@@ -78,6 +101,26 @@ def local_now(text, clock=time.time):
         return server
 
 
+def age_on(birthday, day):
+    """The years of a child that was born on "2021-03-12"."""
+    born = datetime.strptime(birthday, "%Y-%m-%d")
+    return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
+
+
+def birthday_in(profile, day):
+    """The days until the next birthday, 0 on the day itself, or None without a date of birth. In a year without 29 February it is on the 28th."""
+    if not profile.get("birthday"):
+        return None
+    born, day = datetime.strptime(profile["birthday"], "%Y-%m-%d"), datetime(day.year, day.month, day.day)
+    for year in (day.year, day.year + 1):
+        try:
+            date = born.replace(year=year)
+        except ValueError:
+            date = datetime(year, 2, 28)
+        if date >= day:
+            return (date - day).days
+
+
 def sample(now, language="en"):
     """The family of a test account until the parent saves a profile. Its days are counted from today, so it never gets old."""
     day = lambda days: (now + timedelta(days=days)).strftime("%Y-%m-%d")
@@ -86,15 +129,15 @@ def sample(now, language="en"):
         "ar": ("تمارين الرياضيات", "قراءة قصة", "كرة القدم", "الرياضيات", "الحيوانات والرسم والفضاء"),
     }.get(language, ("Maths exercises", "Read a story", "Football", "Maths", "animals, drawing, space"))
     return {
-        "name": "Adam", "age": 9, "language": language, "languages": [language], "home": "16:00", "bed": "20:30", "likes": words[4], "avoid": "",
+        "name": "Adam", "age": 9, "birthday": "", "gender": "", "language": language, "languages": [language], "home": "16:00", "bed": "20:30", "likes": words[4], "avoid": "",
         "homework": [{"title": words[0], "due": day(1)}, {"title": words[1], "due": day(3)}],
         "sports": [{"title": words[2], "days": sorted({now.weekday(), (now.weekday() + 3) % 7}), "start": "17:30", "end": "18:30"}],
         "exams": [{"title": words[3], "date": day(3)}],
     }
 
 
-def check_profile(data):
-    """The profile with only the parts we know, or Wrong."""
+def check_profile(data, today=None):
+    """The profile with only the parts we know, or Wrong. With a date of birth, the age comes from it."""
     def text(value, most, need=False):
         value = " ".join(value.split()) if isinstance(value, str) else ""
         if len(value) > most or need and not value:
@@ -105,7 +148,7 @@ def check_profile(data):
         try:
             return datetime.strptime(value, "%Y-%m-%d").strftime("%Y-%m-%d")
         except (TypeError, ValueError):
-            raise Wrong("Choose a date for each homework and exam.") from None
+            raise Wrong("Choose every date, such as 2027-01-20.") from None
 
     def clock(value):
         if not isinstance(value, str) or not TIME.fullmatch(value):
@@ -120,7 +163,12 @@ def check_profile(data):
 
     if not isinstance(data, dict):
         raise Wrong("The profile could not be read.")
-    age = data.get("age")
+    birthday, gender = data.get("birthday") or "", data.get("gender") or ""
+    if gender not in ("", "girl", "boy"):
+        raise Wrong("Choose girl, boy or not set.")
+    if birthday:
+        birthday = date(birthday)
+    age = age_on(birthday, today or datetime.now()) if birthday else data.get("age")
     if type(age) is not int or not 3 <= age <= 12:
         raise Wrong("Elvo is for children from 3 to 12 years old.")
     language = data.get("language")
@@ -128,7 +176,7 @@ def check_profile(data):
     if not isinstance(languages, list) or not languages or any(code not in LANGUAGES for code in languages) or language not in languages:
         raise Wrong("Choose at least one language, and the one that Elvo speaks first.")
     profile = {
-        "name": text(data.get("name"), 30, True), "age": age, "language": language, "languages": [code for code in LANGUAGES if code in languages], "home": clock(data.get("home")), "bed": clock(data.get("bed")),
+        "name": text(data.get("name"), 30, True), "age": age, "birthday": birthday, "gender": gender, "language": language, "languages": [code for code in LANGUAGES if code in languages], "home": clock(data.get("home")), "bed": clock(data.get("bed")),
         "likes": text(data.get("likes"), 120), "avoid": text(data.get("avoid"), 120),
         "homework": [{"title": text(row.get("title"), 60, True), "due": date(row.get("due"))} for row in rows("homework")],
         "sports": [], "exams": [{"title": text(row.get("title"), 60, True), "date": date(row.get("date"))} for row in rows("exams")],
@@ -149,7 +197,7 @@ def check_profile(data):
 def check_steps(rows, old):
     """The steps as the parent wrote them, in order of time, or Wrong. The parent may choose any time and length, unlike the AI. `was` is the number of the step before the change, so a finished one stays finished."""
     if not isinstance(rows, list) or not 1 <= len(rows) <= MOST_ROWS:
-        raise Wrong(f"A plan needs 1 to {MOST_ROWS} steps.")
+        raise Wrong(f"A workflow needs 1 to {MOST_ROWS} steps.")
     steps = []
     for row in rows:
         row = row if isinstance(row, dict) else {}
@@ -159,12 +207,28 @@ def check_steps(rows, old):
         if not isinstance(start, str) or not TIME.fullmatch(start) or type(length) is not int or not 5 <= length <= 480 or minutes(start) + length > 1440:
             raise Wrong(f'"{title}" needs a start time and 5 or more minutes, and must end before midnight.')
         before = old[was] if type(was) is int and 0 <= was < len(old) else {}
-        steps.append({"start": start, "minutes": length, "kind": kind, "title": title} | {name: True for name in ("fixed", "done") if before.get(name)})
+        steps.append({"start": start, "minutes": length, "kind": kind, "title": title} | {name: True for name in ("fixed", "done") if before.get(name)} | ({"icon": before["icon"]} if before.get("icon") and before["title"] == title else {}))
     steps.sort(key=lambda step: step["start"])
     for one, two in zip(steps, steps[1:]):
         if minutes(one["start"]) + one["minutes"] > minutes(two["start"]):
             raise Wrong(f'"{one["title"]}" and "{two["title"]}" are at the same time.')
     return steps
+
+
+def with_icons(steps):
+    """The steps, each with its picture: the one that the AI chose, or one by the words of the title. For a football match, a rest or a word that is not known the kind says it."""
+    return [step if step.get("icon") else step | {"icon": next((name for name, words in ICONS.items() if words.search(step["title"])), "")} for step in steps]
+
+
+def same_thing(one, two):
+    one, two = one.casefold().strip(), two.casefold().strip()
+    return bool(one and two) and (one in two or two in one)
+
+
+def with_told(profile, told):
+    """The profile with what the child told and the parent has not answered yet. Likes are not in it: they decide what Elvo may talk about, so they need a yes first."""
+    rows = lambda kind: [{"title": row["title"]} | row["more"] for row in told if row["kind"] == kind]
+    return profile | {"exams": profile["exams"] + rows("exam"), "homework": profile["homework"] + rows("homework"), "sports": profile["sports"] + rows("activity")}
 
 
 def scramble(secret, salt=None):
@@ -182,8 +246,8 @@ def read_accounts(text, public):
     accounts = []
     for part in filter(None, (part.strip() for part in text.split(","))):
         name, password, pin = (part.split(":") + [""] * 3)[:3] if part.count(":") < 3 else ("", "", "")
-        if not re.fullmatch(r"[a-z0-9_-]{2,30}", name) or pin and not PIN.fullmatch(pin) or len(password) < (12 if public else 6):
-            raise ValueError(f"Each of TEST_ACCOUNTS must be name:password or name:password:pin, with a small-letter name, a password of {12 if public else 6} or more characters without : or , and a PIN of 4 digits.")
+        if not re.fullmatch(r"[a-z0-9_-]{2,30}", name) or pin and not PIN.fullmatch(pin) or len(password) < SHORTEST[public]:
+            raise ValueError(f"Each of TEST_ACCOUNTS must be name:password or name:password:pin, with a small-letter name, a password of {SHORTEST[public]} or more characters without : or , and a PIN of 4 digits.")
         accounts.append((name, password, pin))
     if len({name for name, *_ in accounts}) < len(accounts):
         raise ValueError("Two of TEST_ACCOUNTS have the same name.")
@@ -191,8 +255,8 @@ def read_accounts(text, public):
 
 
 class Store:
-    def __init__(self, path, accounts, clock=time.time):
-        self.path, self.clock = str(path), clock
+    def __init__(self, path, accounts, clock=time.time, public=False):
+        self.path, self.clock, self.shortest = str(path), clock, SHORTEST[public]
         self.lock, self.wrong = threading.Lock(), {}
         self.db = sqlite3.connect(self.path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
@@ -202,6 +266,10 @@ class Store:
                 db.executescript("alter table families drop column pin; alter table families add column pin text; delete from sessions;")
             if not any(column["name"] == "language" for column in db.execute("pragma table_info(families)")):
                 db.execute("alter table families add column language text")
+            has = {column["name"] for column in db.execute("pragma table_info(families)")}
+            for name in ("given", "parent"):
+                if name not in has:
+                    db.execute(f"alter table families add column {name} text")
             has = {column["name"] for column in db.execute("pragma table_info(activity)")}
             for name in ("talks", "voice", "text"):
                 if name not in has:
@@ -215,7 +283,7 @@ class Store:
                 db.execute("drop table gifts")
                 db.executescript(TABLES)
                 db.executemany("insert or ignore into gifts values (?, ?, ?, ?)", [tuple(row) for row in old])
-            for table in ("moods", "plans", "alerts", "activity", "talks"):
+            for table in ("moods", "plans", "alerts", "activity", "talks", "told"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from answers where at < ?", (clock() - KEEP_ANSWERS,))
             db.execute("delete from sounds where used < ?", (clock() - KEEP_ANSWERS,))
@@ -224,8 +292,8 @@ class Store:
                 old = db.execute("select * from families where name = ?", (name,)).fetchone()
                 if not old:
                     db.execute("insert into families (name, password, pin) values (?, ?, ?)", (name, scramble(password), scramble(pin) if pin else None))
-                elif not matches(password, old["password"]):  # changed in the settings: everybody signs in again. The PIN stays as the parent chose it
-                    db.execute("update families set password = ? where id = ?", (scramble(password), old["id"]))
+                elif not matches(password, old["given"] or old["password"]):  # changed in the settings: everybody signs in again. The PIN stays as the parent chose it
+                    db.execute("update families set password = ?, given = null where id = ?", (scramble(password), old["id"]))
                     db.execute("delete from sessions where family = ?", (old["id"],))
             names = [name for name, *_ in accounts]  # an account that was taken out of the settings can no longer be used
             db.execute(f"delete from sessions where family not in (select id from families where name in ({','.join('?' * len(names))}))", names)
@@ -241,7 +309,7 @@ class Store:
             return None
         folder = Path(get("DATA_DIR") or ROOT / "data")
         folder.mkdir(parents=True, exist_ok=True)
-        return cls(folder / "elvo.db", accounts or [("demo", "elvo-demo", "")])
+        return cls(folder / "elvo.db", accounts or [("demo", "elvo-demo", "")], public=public)
 
     @contextmanager
     def open(self):
@@ -309,6 +377,36 @@ class Store:
             row = db.execute("select name, pin from families where id = ?", (family,)).fetchone()
         return row["name"], bool(row["pin"])
 
+    def set_password(self, family, old, new, token=""):
+        """The parent chooses another password. The other devices of the parent sign in again, this one (token) stays. The child has its PIN, so nothing changes there.
+        `given` keeps the one from TEST_ACCOUNTS: a restart must not bring it back, but a new one in the settings still counts, for a parent who forgot theirs."""
+        with self.open() as db:
+            row = db.execute("select name, password from families where id = ?", (family,)).fetchone()
+        if not self._try(("password", row["name"]), old, row["password"]):
+            raise Wrong("Your current password is not right.", 403)
+        if not self.shortest <= len(new) <= LONGEST:
+            raise Wrong(f"The new password needs {self.shortest} to {LONGEST} letters, numbers or signs.")
+        if new == old:
+            raise Wrong("The new password is the same as the old one.")
+        with self.open() as db:
+            db.execute("update families set given = coalesce(given, password), password = ? where id = ?", (scramble(new), family))
+            db.execute("delete from sessions where family = ? and kind = 'parent' and token != ?", (family, hashlib.sha256(token.encode()).hexdigest()))
+
+    def parent(self, family):
+        """The parent's own name and email, "" if not filled in. Only the parent page shows them. The AI never gets them."""
+        with self.open() as db:
+            saved = db.execute("select parent from families where id = ?", (family,)).fetchone()["parent"]
+        return {"name": "", "email": ""} | json.loads(saved or "{}")
+
+    def save_parent(self, family, name, email):
+        name, email = " ".join(name.split()), email.strip()
+        if len(name) > 40:
+            raise Wrong("Use at most 40 letters for your name.")
+        if email and (len(email) > 100 or not EMAIL.fullmatch(email)):
+            raise Wrong("This email address is not right. It looks like name@example.com.")
+        with self.open() as db:
+            db.execute("update families set parent = ? where id = ?", (json.dumps({"name": name, "email": email}, ensure_ascii=False), family))
+
     def who(self, token, kind):
         """The family of this sign-in, or None."""
         if not token:
@@ -339,10 +437,15 @@ class Store:
         chosen = self.languages(family) or [language if language in LANGUAGES else "en"]
         with self.open() as db:
             saved = db.execute("select profile from families where id = ?", (family,)).fetchone()["profile"]
-        return (json.loads(saved) | {"language": chosen[0], "languages": [code for code in LANGUAGES if code in chosen]}, False) if saved else (sample(now, chosen[0]), True)
+        if not saved:
+            return sample(now, chosen[0]), True
+        profile = {"birthday": "", "gender": ""} | json.loads(saved) | {"language": chosen[0], "languages": [code for code in LANGUAGES if code in chosen]}
+        if profile["birthday"]:  # the child gets older without a new save. Elvo talks for 3 to 12 years
+            profile["age"] = max(3, min(12, age_on(profile["birthday"], now)))
+        return profile, False
 
     def save_profile(self, family, data):
-        profile = check_profile(data)
+        profile = check_profile(data, datetime.fromtimestamp(self.clock()))
         with self.open() as db:
             before = db.execute("select profile, language from families where id = ?", (family,)).fetchone()
             if before["profile"] and json.loads(before["profile"]) == profile and before["language"] == profile["language"]:
@@ -353,7 +456,7 @@ class Store:
 
     def reset(self, family):
         with self.open() as db:
-            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts"):
+            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts", "told"):
                 db.execute(f"delete from {table} where family = ?", (family,))
             db.execute("update families set profile = null, language = null where id = ?", (family,))
 
@@ -407,7 +510,7 @@ class Store:
         """The newest plan, unless its day is over. opened: when the child opened the gift for it. Then it is complete, and only the parent still sees it."""
         with self.open() as db:
             row = db.execute("select * from plans where family = ? and day >= ? order by id desc limit 1", (family, today)).fetchone()
-        return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided", "opened")}, "steps": json.loads(row["steps"])} if row else None
+        return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided", "opened")}, "steps": with_icons(json.loads(row["steps"]))} if row and row["status"] != "deleted" else None
 
     def last_plan(self, family, today, days=6):
         """The newest plan of the days before today that the parent approved, or None."""
@@ -417,7 +520,7 @@ class Store:
         return {"day": row["day"], "title": row["title"], "steps": json.loads(row["steps"])} if row else None
 
     def progress(self, family, today, days=7):
-        """How many steps the child finished on each of the last days, oldest first. Only a plan that the parent approved counts: the newest one of a day, and each complete one before it."""
+        """How many steps the child finished on each of the last days, oldest first, and how many of each kind as [done, total]. Only a plan that the parent approved counts: the newest one of a day, and each complete one before it."""
         last = datetime.strptime(today, "%Y-%m-%d")
         dates = [(last - timedelta(days=ago)).strftime("%Y-%m-%d") for ago in reversed(range(days))]
         with self.open() as db:
@@ -428,7 +531,13 @@ class Store:
                 plans.setdefault(row["day"], []).extend(json.loads(row["steps"]))
             newest[row["day"]] = [] if row["opened"] else json.loads(row["steps"])
         plans = {day: plans.get(day, []) + steps for day, steps in newest.items()}
-        return [{"day": date, "done": sum(bool(step.get("done")) for step in plans.get(date, [])), "total": len(plans.get(date, []))} for date in dates]
+        def kinds(steps):
+            found = {}
+            for step in steps:
+                count = found.setdefault(step["kind"], [0, 0])
+                count[0] += bool(step.get("done")); count[1] += 1
+            return found
+        return [{"day": date, "done": sum(bool(step.get("done")) for step in plans.get(date, [])), "total": len(plans.get(date, [])), "kinds": kinds(plans.get(date, []))} for date in dates]
 
     def complete(self, family, plan):
         """The child opened the gift for a finished plan. Now the plan is over: it leaves the child's page and stays on the parent's."""
@@ -443,7 +552,7 @@ class Store:
         """The complete plans of the last days, newest first."""
         first = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=days - 1)).strftime("%Y-%m-%d")
         with self.open() as db:
-            return [dict(row) | {"steps": json.loads(row["steps"])} for row in db.execute("select id, at, day, title, steps, decided, opened from plans where family = ? and opened is not null and day >= ? order by opened desc", (family, first))]
+            return [dict(row) | {"steps": with_icons(json.loads(row["steps"]))} for row in db.execute("select id, at, day, title, steps, decided, opened from plans where family = ? and status = 'approved' and opened is not null and day >= ? order by opened desc", (family, first))]
 
     # ---- the child's time with Elvo
 
@@ -459,8 +568,8 @@ class Store:
                        (family, day, now, seconds, int(begins), int(how == "voice"), int(how == "text")))
             if begins:
                 db.execute("insert into talks (family, day, at, until, seconds, voice, text, topics) values (?, ?, ?, ?, 0, 0, 0, '[]')", (family, day, now, now))
-            db.execute("update talks set until = ?, seconds = seconds + ?, voice = voice + ?, text = text + ? where id = (select max(id) from talks where family = ?)",
-                       (now, seconds, int(how == "voice"), int(how == "text"), family))
+            db.execute("update talks set until = ?, seconds = seconds + ?, voice = voice + ?, text = text + ? where id = (select max(id) from talks where family = ?) and until > ?",
+                       (now, seconds, int(how == "voice"), int(how == "text"), family, now - THIS_TALK))
 
     def add_note(self, family, topic, how, text):
         """What the talk of this moment is about: a word from TOPICS in agent.py, and a short note of what the child asked by "voice" or "text", never the child's own words. Both may be empty."""
@@ -481,6 +590,18 @@ class Store:
             moods = [dict(row) for row in db.execute("select at, mood, summary from moods where family = ? and at > ? order by id", (family, clock - days * DAY))]
         return {"talks": [{name: talk[name] for name in ("day", "at", "until", "voice", "text")} | {"minutes": int(talk["seconds"] / 60 + 0.5), "topics": json.loads(talk["topics"]), "notes": json.loads(talk["notes"])} for talk in talks],
                 "moods": [mood | {"day": (now - timedelta(seconds=clock - mood["at"])).strftime("%Y-%m-%d")} for mood in moods]}
+
+    def clear_history(self, family, day, now):
+        """The parent deletes the talks, notes and feelings of one day, so Elvo forgets them too. The minutes in the bars, the plans and the alerts stay. now: the time where the child is."""
+        clock = self.clock()
+        with self.open() as db:
+            felt = [(row["id"],) for row in db.execute("select id, at from moods where family = ?", (family,)).fetchall() if (now - timedelta(seconds=clock - row["at"])).strftime("%Y-%m-%d") == day]
+            db.executemany("delete from moods where id = ?", felt)
+            if felt:  # a day that is only known by its mood was a day with a talk, and stays one
+                db.execute("insert or ignore into activity (family, day, at, seconds) values (?, ?, ?, 0)", (family, day, clock))
+            db.execute("delete from talks where family = ? and day = ? and until <= ?", (family, day, clock - THIS_TALK))
+            # the child may be in a call now: that talk begins again from nothing, so what comes next is still noted
+            db.execute("update talks set at = ?, seconds = 0, voice = 0, text = 0, topics = '[]', notes = '[]' where family = ? and day = ?", (clock, family, day))
 
     def activity(self, family, now, days=28):
         """The child's talks with Elvo on each of the last days, oldest first, and the first day of all: before it, a day without a talk says nothing.
@@ -511,30 +632,74 @@ class Store:
         with self.open() as db:
             done = db.execute("update plans set status = ?, decided = ? where id = ? and family = ? and status = 'proposed'",
                               ("approved" if approve else "declined", self.clock(), plan, family)).rowcount
+            made = db.execute("select at from plans where id = ?", (plan,)).fetchone()
         if not done:
-            raise Wrong("This plan was already answered, or there is a newer one.", 409)
+            raise Wrong("This workflow was already answered, or there is a newer one.", 409)
+        if approve:  # it was made with what the child told before, so the yes counts for that too. Not for likes, see with_told()
+            for row in self.told(family):
+                if row["kind"] != "like" and row["at"] <= made["at"]:
+                    with contextlib.suppress(Wrong):
+                        self.answer_told(family, row["id"], True)
+
+    # ---- what the child told about itself, until the parent says yes or no
+
+    def add_told(self, family, kind, title, more, profile):
+        """Keeps an exam, homework, an activity or a like that is not in the details yet. True if it is new. What the parent declined is not asked again."""
+        today = datetime.fromtimestamp(self.clock()).strftime("%Y-%m-%d")
+        mine = {"exam": [row for row in profile["exams"] if row["date"] == more.get("date") or row["date"] > today], "homework": [row for row in profile["homework"] if row["due"] >= today], "activity": profile["sports"],
+                "like": [{"title": thing} for text in (profile["likes"], profile["avoid"]) for thing in re.split(r"[,،;]", text)]}[kind]
+        if any(same_thing(title, row["title"]) for row in mine):
+            return False
+        with self.open() as db:
+            for row in db.execute("select title, more, status from told where family = ? and kind = ? and status != 'added'", (family, kind)).fetchall():
+                if same_thing(title, row["title"]) and (kind in ("like", "activity") or json.loads(row["more"]) == more or row["status"] == "waiting"):
+                    return False
+            db.execute("insert into told (family, at, kind, title, more, status) values (?, ?, ?, ?, ?, 'waiting')", (family, self.clock(), kind, title, json.dumps(more)))
+        return True
+
+    def told(self, family):
+        """What waits for the parent, oldest first. An exam or homework of a day that is over is not worth a question any more."""
+        yesterday = datetime.fromtimestamp(self.clock() - DAY).strftime("%Y-%m-%d")
+        with self.open() as db:
+            rows = [dict(row) | {"more": json.loads(row["more"])} for row in db.execute("select id, at, kind, title, more from told where family = ? and status = 'waiting' order by id", (family,))]
+        return [row for row in with_icons(rows) if (row["more"].get("date") or row["more"].get("due") or "9") >= yesterday]
+
+    def answer_told(self, family, number, approve):
+        """The parent says yes, and it goes into the details of the child. Or no, and Elvo forgets it."""
+        row = next((row for row in self.told(family) if row["id"] == number), None)
+        if not row:
+            raise Wrong("This was already answered.", 409)
+        if approve:
+            profile, _ = self.profile(family, datetime.fromtimestamp(self.clock()))
+            if row["kind"] == "like":
+                profile = profile | {"likes": ", ".join(filter(None, (profile["likes"].strip(" ,"), row["title"])))}
+                if len(profile["likes"]) > 120:
+                    raise Wrong("The list of likes is full. Make it shorter in the details first.")
+            else:
+                profile = with_told(profile, [row])
+            self.save_profile(family, profile)
+        with self.open() as db:
+            db.execute("update told set status = ?, decided = ? where id = ?", ("added" if approve else "declined", self.clock(), number))
 
     def edit_plan(self, family, plan, title, rows):
-        """The parent changes the plan. One that waits still waits, a declined one waits again, and an approved one stays approved."""
+        """The parent changes a plan that waits for the answer. After a yes or a no it stays as it is, see delete_plan()."""
         title = " ".join(title.split())
         if not title or len(title) > 60:
-            raise Wrong("Give the plan a short name.")
+            raise Wrong("Give the workflow a short name.")
         with self.open() as db:
             row = db.execute("select * from plans where family = ? order by id desc limit 1", (family,)).fetchone()
             if not row or row["id"] != plan:
-                raise Wrong("There is a newer plan. Close this window to see it.", 409)
-            if row["opened"]:
-                raise Wrong("Your child finished this plan already.", 409)
-            old = json.loads(row["steps"])
-            steps = check_steps(rows, old)
-            if row["status"] != "approved":
-                db.execute("update plans set title = ?, steps = ?, status = 'proposed', decided = null where id = ?", (title, json.dumps(steps, ensure_ascii=False), plan))
-            elif title != row["title"] or steps != [{name: value for name, value in step.items() if name != "done" or value} for step in old]:
-                # a new number: a tick that the child sends for the old steps must not finish another one, and Elvo tells the child about the change
-                db.execute("update plans set status = 'replaced' where id = ?", (plan,))
-                new = db.execute("insert into plans (family, at, day, status, title, reason, steps, decided) values (?, ?, ?, 'approved', ?, ?, ?, ?)",
-                                 (family, row["at"], row["day"], title, row["reason"], json.dumps(steps, ensure_ascii=False), row["decided"])).lastrowid
-                db.execute("update gifts set plan = ? where family = ? and plan = ?", (new, family, plan))  # still the same gift
+                raise Wrong("There is a newer workflow. Close this window to see it.", 409)
+            if row["status"] != "proposed":
+                raise Wrong("You already answered this workflow, so it cannot be changed any more.", 409)
+            steps = check_steps(rows, json.loads(row["steps"]))
+            db.execute("update plans set title = ?, steps = ? where id = ?", (title, json.dumps(steps, ensure_ascii=False), plan))
+
+    def delete_plan(self, family, plan):
+        """The parent deletes a plan that has an answer. Its words are gone, and an empty row stays, so an older plan does not come back in its place. The child keeps the gifts."""
+        with self.open() as db:
+            if not db.execute("update plans set status = 'deleted', title = '', reason = '', steps = '[]' where id = ? and family = ? and status in ('approved', 'declined')", (plan, family)).rowcount:
+                raise Wrong("Only a workflow that you approved or declined can be deleted.", 409)
 
     def tick(self, family, plan, step, done):
         """The child finished a step. Only in a plan that the parent approved."""

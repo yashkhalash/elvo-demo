@@ -29,6 +29,8 @@
     const [colour, eyes, rest] = MOODS[mood] || MOODS.calm, id = `head${clays++}`;
     return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true">${root.clay('<path d="M50 3a47 47 0 1 1 0 94 47 47 0 0 1 0-94z"/>', colour)}<clipPath id="${id}"><circle cx="50" cy="50" r="47"/></clipPath><g clip-path="url(#${id})"><image href="peek/blank.webp" x="-1.900" y="7" width="103.400" height="103.400"/></g><g fill="#402b5f">${eyes}${rest}</g></svg>`;
   };
+  // The picture of the child, on both pages: a girl or a boy when the parent chose it, or else a child.
+  root.CHILD_FACES = { girl: '👧', boy: '👦', '': '🧒' };
   // The one picture of Elvo, for every place without the moving character. It is never drawn again in another way: only the whole picture moves.
   root.elvoPicture = () => '<img class="elvo" src="mascot.webp" width="459" height="605" alt="" draggable="false">';
 
@@ -41,7 +43,7 @@
       const li = document.createElement('li'), stone = document.createElement('span'), words = document.createElement('div'), title = document.createElement('b'), time = document.createElement('small');
       const [, , colour] = KINDS[step.kind] || KINDS.play;
       li.style.setProperty('--i', i); li.className = step.done ? 'done' : '';
-      stone.className = 'stone pic'; stone.style.setProperty('--clay', colour); stone.innerHTML = root.buttons.step(step.kind); stone.ariaHidden = 'true';
+      stone.className = 'stone pic'; stone.style.setProperty('--clay', colour); stone.innerHTML = root.buttons.step(step); stone.ariaHidden = 'true';
       title.dir = 'auto'; title.textContent = step.title; time.textContent = `${step.start} · ${step.minutes} ${minutes || 'min'}`;
       words.append(title, time); li.append(stone, words);
       if (onTick || step.done) {

@@ -33,6 +33,7 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 .problem:empty{display:none}
 /* The top panel is the place where Elvo lives. */
 .top{position:relative;display:grid;align-content:center;min-height:150px;padding:20px 250px 20px 32px;border-radius:26px;background:#fdece2 url(background.jpg) 50% 34%/cover;box-shadow:var(--panel);overflow:hidden}
+.top .toy{--pic:42px;--clay:#fff3d6;display:flex;align-items:center;gap:10px;justify-self:start;min-height:52px;margin-top:12px;padding:4px 22px 6px 6px;font-size:18px}#report header .pic{--pic:60px;--clay:#fff3d6}
 .top .muted{color:var(--ink);font-size:17px}
 .top .waving{position:absolute;right:38px;bottom:-22px;width:176px;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:rotate(-1.200deg)}50%{transform:rotate(1.200deg)}}
@@ -67,12 +68,23 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 .alert .bell{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:22px;background:var(--coral);font-size:30px;animation:bell 1.6s ease-in-out infinite}
 @keyframes bell{0%,50%,100%{transform:none}10%,30%{transform:rotate(-13deg)}20%,40%{transform:rotate(13deg)}}
 .alert h2{color:#8c2017}.alert p{margin:6px 0 14px}
+/* What the child told Elvo, to approve or decline */
+.told{grid-column:1/-1;box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}.told[hidden]{display:none}
+.told ul{list-style:none;display:grid;gap:12px;margin:14px 0 0;padding:0}
+.told li{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:12px 16px;border-radius:22px;background:#f8f2fe;animation:settle .5s cubic-bezier(.3,1.5,.5,1)}
+.told .pic{--pic:58px;--clay:#e6d8f8;flex:none}.told li>div:nth-child(2){flex:1 1 170px;min-width:0}
+.told b{display:block;font:600 19px/1.25 Fredoka,Nunito,sans-serif;overflow-wrap:anywhere}.told small{display:block;font-size:15px;color:var(--soft)}
+.told .told-kind{display:inline-block;margin-bottom:3px;padding:2px 11px;border-radius:99px;background:var(--lilac);color:var(--ink);font-weight:700;font-size:13px}
+.told-buttons{display:flex;gap:10px}.told-buttons .toy{min-height:48px;padding:0 20px;font-size:17px}
+.adds{margin:18px 0 0;padding:11px 16px;border-radius:18px;background:#fff3d6;font-weight:700;font-size:15px}.adds[hidden]{display:none}
 /* Plan */
 .plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff3d6;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
 .plan[data-state=approved] .status{background:var(--lilac)}.plan[data-state=declined] .status{background:#f1e8e5}
 .plan[data-state=completed] .status,.completed .status{background:#d9f0dc;color:#24573a}
 .plan[data-state=proposed]{box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}
 .plan-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.plan .plan-line .status{margin:0}.plan-line .toy{min-height:44px;padding:0 18px;font-size:16px}
+.plan:has(#plan-more[hidden]){align-self:start}
+.plan-acts{display:flex;flex-wrap:wrap;gap:10px}
 .why{margin:12px 0 18px;padding:13px 18px;border-radius:20px 20px 20px 6px;background:#f1e8fc}
 .why b{display:block;font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--violet)}
 .answer{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.answer .toy{flex:1 1 150px;min-height:60px;font-size:20px}
@@ -107,11 +119,11 @@ small,.muted{color:var(--soft);font-size:15px}
 .tongues .toy[aria-pressed=true]::after{content:"✓";position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--glow);color:var(--ink);font-size:16px;box-shadow:0 0 0 3px var(--paper)}
 @keyframes say-hi{40%{transform:scale(1.18) rotate(-5deg)}}
 /* My child */
-.mychild{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.2fr);gap:18px 26px;align-items:center}
-.who{display:flex;align-items:center;gap:16px}
-.who .icon{flex:none;display:grid;place-items:center;width:84px;height:84px;border-radius:32px;background:linear-gradient(var(--lilac),var(--blush));font-size:44px}
+.mychild{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.2fr);gap:18px 22px;align-items:stretch}
+.who{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 18px;border-radius:26px;background:linear-gradient(var(--lilac),var(--blush));text-align:center}.who>div{max-width:100%}
+.who .icon{flex:none;display:grid;place-items:center;width:112px;height:112px;border-radius:50%;background:#fffdfc;box-shadow:0 5px 0 #cfb9e5;font-size:64px;line-height:1}
 .who h2{font-size:28px;overflow-wrap:anywhere}
-.who .toy{margin-top:10px;min-height:44px;font-size:16px;padding:0 18px}
+.who .toy{margin-top:14px;min-height:44px;font-size:16px;padding:0 18px}
 .details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
 .details div:last-child:nth-child(odd){grid-column:1/-1}.details div{padding:12px 16px;border-radius:22px;background:var(--tint)}
 .details dt{font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--soft)}.details dd{margin:0;font-weight:700;overflow-wrap:anywhere}
@@ -124,12 +136,9 @@ small,.muted{color:var(--soft);font-size:15px}
 .bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:100%;height:190px;padding:0;border:0;border-radius:14px;background:none;color:inherit;font:700 14px/1.3 Nunito,system-ui,sans-serif;cursor:pointer}
 .bar:hover,.bar:focus-visible{background:#f7f1fd}
 .bar .track{display:flex;align-items:flex-end;width:24px;height:calc(var(--high)*130px);margin-top:5px;border-radius:4px 4px 0 0;background:#dccbf7;overflow:hidden}
-.bar .fill{width:100%;height:calc(var(--done)*100%);border-radius:4px 4px 0 0;background:var(--violet);transform-origin:bottom;animation:grow .7s cubic-bezier(.3,1,.5,1) backwards}
 @keyframes grow{from{transform:scaleY(0)}}
 .bar .day{width:100%;padding:6px 0 4px;border-top:2px solid #d9c8f5;color:var(--soft)}
 .bar.now .day{color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:15px}
-.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;border-radius:4px;background:var(--violet)}.legend span+span::before{background:#dccbf7}
 /* Weekly activity: the minutes that the child talked with Elvo. One colour, and the number is on each bar. */
 .activity{display:flex;flex-direction:column}.activity-head,.activity-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .activity-head+.activity-head{align-items:flex-start;margin-top:10px}#activity-title{font:600 21px/1.2 Fredoka,Nunito,sans-serif}
@@ -144,6 +153,19 @@ small,.muted{color:var(--soft);font-size:15px}
 #quiet{margin-top:14px;padding:14px 18px;border-radius:22px;background:#faf5ff}#quiet h3{margin:0 0 8px;font-size:16px}#quiet p{min-height:0}
 #quiet ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}#quiet li{padding:5px 12px;border-radius:12px;background:#fff0c8;font-size:15px;font-weight:700}
 /* The talks of one day, opened from its bar */
+/* The progress report: a window. */
+.report{display:grid;gap:22px}.report h3{margin:0 0 12px;font:600 20px/1.2 Fredoka,Nunito,sans-serif}.report ul{list-style:none;margin:0;padding:0}
+.report .lead{margin:0;padding:14px 18px;border-radius:20px;background:var(--lilac);font-weight:700}
+.report .sums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.report .sums li{padding:14px 12px;border-radius:20px;background:var(--tint);text-align:center}
+.report .sums b{display:block;font:600 26px/1.15 Fredoka,Nunito,sans-serif}.report .sums span{font-size:15px;line-height:1.25;display:block}
+.report .done{display:grid;gap:10px}.report .done li{display:grid;grid-template-columns:40px minmax(80px,130px) minmax(0,1fr) auto;gap:12px;align-items:center}
+.report .done b{font-weight:700}.report .done i{height:12px;border-radius:6px;background:#eee3fc;overflow:hidden}
+.report .done i::before{content:"";display:block;width:calc(var(--part)*100%);height:100%;border-radius:6px;background:var(--violet)}
+.report .felt-week{display:flex;flex-wrap:wrap;gap:14px 20px}.report .felt-week li{display:grid;justify-items:center;gap:2px;min-width:76px}.report .felt-week svg{width:54px;height:54px}
+.report .next{display:grid;gap:8px}.report .next li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:10px 16px;border-radius:16px;background:#f6effd}.report .next small{margin-inline-start:auto}
+@media(max-width:560px){.report .sums{grid-template-columns:repeat(2,minmax(0,1fr))}.report .done li{grid-template-columns:40px minmax(0,1fr) auto}.report .done i{grid-column:2/-1;grid-row:2}}
+#history-clear{margin-right:auto}#history-clear[hidden],.sheet footer[hidden]{display:none}
+.sheet .ask{background:#fff0ed;border-top-color:#f8d3cd}.sheet .ask div{flex:1 1 260px}.sheet .ask b{font:600 18px/1.3 Fredoka,Nunito,sans-serif}.sheet .ask p{margin:2px 0 0;font-size:15px}
 #history-plan{margin:0;padding:10px 16px;border-radius:16px;background:var(--lilac);font-weight:700}
 .talks{list-style:none;display:grid;gap:12px;margin:0;padding:0}.talks>li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:14px 18px;border-radius:22px;background:#faf5ff}
 .talks>.talk{align-items:baseline}.talks>li>*{grid-column:2}.talks .clock{grid-column:1;font:600 18px/1.3 Fredoka,Nunito,sans-serif}.talks small{font-size:15px;color:var(--soft);font-weight:700}
@@ -172,10 +194,50 @@ input,select{width:100%;min-height:50px;padding:0 14px;border:2px solid #d9c8f5;
 input:hover,select:hover{border-color:#b99ae8}
 input:focus,select:focus{outline:0;border-color:var(--violet);box-shadow:0 0 0 4px #7d52bd2e}
 input::placeholder{color:#8576a6;font-weight:500}
-input[type=date],input[type=time]{padding-right:10px}
-::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.65}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#fff url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d52bd' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") right 12px center/18px no-repeat}
 .problem{color:#a3261b;font-weight:700}
+/* The clock for the times */
+.time-now{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 14px 4px;padding:8px;border-radius:20px;background:linear-gradient(100deg,#fff3d6,#fbe4ee)}
+.time-now b{font:600 30px/1.1 Fredoka,Nunito,sans-serif;font-variant-numeric:tabular-nums}
+.time-name{margin:0;padding:8px 18px 4px;color:var(--soft);font:600 14px/1.4 Fredoka,Nunito,sans-serif}
+.time-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 14px}.time-grid.all,#time-minutes{grid-template-columns:repeat(6,minmax(0,1fr))}#time-half{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:12px}
+.time-grid button{min-height:40px;padding:0;border:2px solid #e3d4f6;border-radius:14px;background:#fff;color:inherit;font:700 16px/1 Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;transition:transform .12s,background .12s}
+.time-grid button:hover{border-color:var(--violet);background:var(--mist)}.time-grid button:active{transform:scale(.92)}
+.time-grid [aria-pressed=true]{border-color:var(--violet);background:var(--violet)!important;color:#fff}
+.time-grid button:disabled{border-color:#eee7f8;background:none;color:#b3a9c8;cursor:default}
+.born .muted{grid-column:1/-1;font-size:15px;line-height:1.35}.born .unset{color:#8576a6;font-weight:500}
+.genders b{display:block;margin-bottom:6px;font:600 15px/1.25 Fredoka,Nunito,sans-serif}.genders div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.genders button{min-height:50px;padding:0 4px;border:2px solid #d9c8f5;border-radius:16px;background:#fff;color:inherit;font:600 15px/1.15 Fredoka,Nunito,sans-serif;cursor:pointer}.genders button:hover{border-color:var(--violet)}
+.genders [aria-pressed=true]{border-color:var(--violet);background:var(--violet);color:#fff}
+#p-age:read-only{background:var(--mist);cursor:default}
+/* The calendar for homework and exams. A completed exam has a green check. */
+.when input{display:none}
+.when button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:50px;padding:0 12px 0 14px;border:2px solid #d9c8f5;border-radius:16px;background:#fff;color:inherit;font:700 16px/1.2 Nunito,system-ui,sans-serif;text-align:start;cursor:pointer;transition:border-color .15s}
+.when button:hover{border-color:#b99ae8}.when i{display:block;flex:none;width:22px;height:22px;color:var(--violet)}
+.when svg,.cal-turn svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
+.when .over{border-color:#a9d9b0;background:#effaf0;color:#24573a}.when .over i{color:inherit}
+.facts .over{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;background:#effaf0}.facts .over .status{grid-column:2;grid-row:1/3;padding:4px 12px;border-radius:99px;background:#d9f0dc;color:#24573a;font:600 14px/1.3 Fredoka,Nunito,sans-serif}
+.calendar{position:fixed;margin:0;width:min(356px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border-radius:28px;overflow:hidden auto;scrollbar-width:thin;box-shadow:0 0 0 2px #e3d4f6,0 7px 0 #d0baea,0 24px 50px #352a5c59}
+.calendar::backdrop{background:#352a5c33;-webkit-backdrop-filter:none;backdrop-filter:none}
+.cal-head{display:flex;align-items:center;gap:8px;padding:10px 14px;background:linear-gradient(100deg,#e6d8f8,#fbe0ea)}.cal-head .mini{flex:none;width:42px}.cal-head h2{flex:1;font-size:19px}
+.cal-title{text-transform:capitalize;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;margin-inline-start:-4px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}.cal-title:hover{background:#ffffffa6}
+.cal-title::after{content:"";flex:none;width:8px;height:8px;margin-top:-4px;border:solid var(--violet);border-width:0 3px 3px 0;transform:rotate(45deg);transition:transform .2s}.cal-title[aria-expanded=true]::after{margin-top:4px;transform:rotate(225deg)}
+.cal-big{height:281px;padding-top:12px;grid-template-rows:repeat(3,minmax(0,1fr))}.cal-big button{font-size:17px}
+.cal-turn{flex:none;width:44px;height:44px;padding:11px;border:0;border-radius:50%;background:#fff;color:var(--violet);cursor:pointer}.cal-turn:hover:not(:disabled){background:#f7f1fd}.cal-turn:disabled{opacity:.45;cursor:default}
+.cal-week,.cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:0 14px}
+.cal-week{padding-top:10px;color:var(--soft);font:600 13px/1.6 Fredoka,Nunito,sans-serif;text-align:center}
+.cal-days button{position:relative;height:40px;padding:0;border:2px solid #fff0;border-radius:14px;background:none;color:inherit;font:700 16px/1 Nunito,system-ui,sans-serif;cursor:pointer;transition:transform .12s,background .12s}
+.cal-days button:hover:not(:disabled){background:var(--lilac)}.cal-days button:active:not(:disabled){transform:scale(.9)}
+.cal-days .other{color:#75679c}.cal-days button:disabled{color:#a99dc2;cursor:default}
+.cal-days [aria-current]{border-color:var(--glow-deep);background:#fff3d6}
+.cal-days [aria-pressed=true]:not(:disabled){border-color:var(--violet);background:var(--violet)!important;color:#fff}
+.cal-days i{position:absolute;bottom:3px;left:calc(50% - 3px);width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1.500px #fff}
+.cal-days .exams,.cal-list .exams i{background:#d4508f}.cal-days .homework,.cal-list .homework i{background:#5560d8}.cal-days .exams:has(+i){left:calc(50% - 9px)}.cal-days .exams+.homework{left:calc(50% + 3px)}
+.cal-days .finished{left:auto;right:0;bottom:0;display:grid;place-items:center;width:17px;height:17px;background:#2f7d4a;color:#fff;font:700 11px/1 system-ui,sans-serif}
+.cal-notes{height:84px;margin:10px 14px 0;padding:8px 14px;border-radius:18px;background:#f8f2fe;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c9b0e6 transparent}.cal-notes p{font-size:15px}
+.cal-list{list-style:none;display:grid;gap:6px;margin:0;padding:0}.cal-list li{display:flex;align-items:baseline;gap:8px}.cal-list i{flex:none;width:9px;height:9px;border-radius:50%}.cal-list .finished i{align-self:center;display:grid;place-items:center;width:17px;height:17px;margin-inline-start:-4px;background:#2f7d4a;color:#fff;font:700 11px/1 system-ui,sans-serif}
+.cal-list b{flex:1;font:600 15px/1.3 Fredoka,Nunito,sans-serif;overflow-wrap:anywhere}.cal-list small{flex:none;font-size:14px;font-weight:700}.cal-list .finished small{color:#24573a}
+.cal-foot{display:flex;gap:10px;padding:12px 14px 20px}.cal-foot .toy{flex:1;min-height:44px;padding:0 12px;font-size:16px}
 /* The windows for the week and for the plan: their title and buttons stay, and only the middle scrolls. */
 .sheet{width:min(720px,calc(100vw - 24px));height:min(860px,calc(100dvh - 32px));max-height:none;padding:0;overflow:hidden}
 .sheet form,.sheet article{display:flex;flex-direction:column;gap:0;height:100%}
@@ -208,10 +270,10 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
  .sheet header,.scroll,.sheet footer{padding-inline:16px}.sheet footer{padding-bottom:calc(16px + env(safe-area-inset-bottom))}.sheet footer .toy{flex:1;min-width:0}
  .sheet header p{display:none}
  .part{padding:16px 14px}
- .about{grid-template-columns:minmax(0,1fr) 84px}
- .line-row:not(.sport){grid-template-columns:minmax(0,1fr) 44px;padding:12px;border-radius:20px;background:#ffffffa6}.line-row:not(.sport) input[type=date]{grid-column:1/-1;grid-row:2}
+ .about{grid-template-columns:minmax(0,1fr) 84px}.two.born{grid-template-columns:minmax(0,1fr)}
+ .line-row:not(.sport){grid-template-columns:minmax(0,1fr) 44px;padding:12px;border-radius:20px;background:#ffffffa6}.line-row:not(.sport) .when{grid-column:1/-1;grid-row:2}
  .line-row.sport{padding:12px}.days{gap:4px}.days button{font-size:12.5px}
- .two{gap:10px}.trio{grid-template-columns:repeat(2,minmax(0,1fr))}.trio label:first-child{grid-column:1/-1}input[type=time]{padding-inline:10px 6px}
+ .two{gap:10px}.trio{grid-template-columns:repeat(2,minmax(0,1fr))}.trio label:first-child{grid-column:1/-1}.two .when button{padding-inline:10px 8px}
  .mood{grid-template-columns:80px minmax(0,1fr)}.card{padding:20px}
 }
 /* Elvo tells what a button did, at the top where it covers no menu on a phone */
@@ -239,16 +301,21 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 #sure li::before{content:"✕";display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fde4e0;color:#a3261b;font:700 13px/1 system-ui}
 #sure .stays li::before{content:"✓";background:#d9f0e0;color:#1f6b3f}
 #sure .answer{display:grid;gap:14px;margin:20px 0 6px}#sure .toy{width:100%}#sure #sure-yes{color:#a3261b}
+#drop{text-align:center}#drop .mini{width:96px;margin:0 auto 10px}#drop p{margin:10px 0 0}#drop .answer .toy{font-size:18px}
 #pin-dialog form{text-align:center}
 #pin-dialog .mini{width:112px;margin:0 auto 6px}
-#pin{min-height:74px;font-size:36px;text-align:center;letter-spacing:.45em;padding-left:calc(14px + .45em)}
+#pin,#pin-again{min-height:74px;font-size:36px;text-align:center;letter-spacing:.45em;padding-left:calc(14px + .45em)}
 .answer.flat{margin:0}
+.account{display:grid;gap:16px}.account .head{margin:0}
+.account .head p{overflow-wrap:anywhere}.account .buttons{display:flex;flex-wrap:wrap;gap:12px}
+.own .mini{width:96px;margin:0 auto 6px}.own h2,.own form>p{text-align:center}.own .answer{margin-top:4px}
+.own .check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.own .check input{flex:none;width:24px;min-height:24px;height:24px;margin:0}
 </style>
 </head>
 <body>
 <div class="page" id="page" hidden>
   <div class="side">
-    <div class="brand"><div class="mini"><span class="waving" aria-hidden="true"><img src="peek/body.webp" alt="" draggable="false"><img class="wave" src="peek/arm.webp" alt="" draggable="false"></span></div><div><b>Elvo</b><span class="muted" data-t="forParents"></span></div></div>
+    <div class="brand"><div class="mini"><span class="waving" aria-hidden="true"><img src="peek/body.webp" alt="" draggable="false"><img class="wave" src="peek/arm.webp" alt="" draggable="false"></span></div><div><b>Elvo</b><span class="muted" id="me-side" dir="auto" data-t="forParents"></span></div></div>
     <nav class="menu" id="menu" data-label="menu">
       <button type="button" id="go-today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/></svg><span data-t="todayTab"></span><i class="dot" id="dot-today" role="img" data-label="needsYou" hidden></i></button>
       <button type="button" id="go-child"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500q3.500 3 7 0M9 10h.01M15 10h.01"/></svg><span data-t="myChild"></span></button>
@@ -258,7 +325,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     <button type="button" class="out" id="out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg><span data-t="out"></span></button>
   </div>
   <main>
-    <header class="top"><h1 id="hello" dir="auto"></h1><p id="today" class="muted"></p><span class="waving" aria-hidden="true"><img src="peek/body.webp" alt="" draggable="false"><img class="wave" src="peek/arm.webp" alt="" draggable="false"></span></header>
+    <header class="top"><h1 id="hello" dir="auto"></h1><p id="today" class="muted"></p><button type="button" class="toy violet" id="open-report" aria-haspopup="dialog" hidden><span class="pic" data-pic="report"></span><span data-t="report"></span></button><span class="waving" aria-hidden="true"><img src="peek/body.webp" alt="" draggable="false"><img class="wave" src="peek/arm.webp" alt="" draggable="false"></span></header>
     <p class="problem" id="problem" role="alert"></p>
     <section class="alert" id="alert" role="alert" hidden>
       <div class="bell" aria-hidden="true">🔔</div>
@@ -272,14 +339,17 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
         <button type="button" class="tile" id="tile-homework" style="--tint:#ebebfc"><i aria-hidden="true">📚</i><b id="count-homework"></b><span data-t="tileHomework"></span></button>
         <button type="button" class="tile" id="tile-exam" style="--tint:#fce9f3"><i aria-hidden="true">🧠</i><b id="count-exam"></b><span data-t="tileExam"></span></button>
       </div>
+      <section class="card told" id="told" aria-labelledby="told-title" hidden><h2 id="told-title" dir="auto"></h2><p class="muted" data-t="toldText"></p><ul id="told-list"></ul></section>
       <section class="card plan" id="plan">
         <div class="thinking" id="thinking" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-t="thinking"></span></div>
-        <div id="plan-none"><h2 data-t="noPlan"></h2><p class="muted" data-t="noPlanText"></p></div>
+        <div id="plan-none"><h2 id="none-title"></h2><p class="muted" id="none-text" dir="auto"></p></div>
         <div id="plan-one" hidden>
-          <div class="plan-line"><span class="status" id="plan-status" role="status"></span><button type="button" class="toy" id="edit-plan" data-t="editPlan"></button></div>
+          <div class="plan-line"><span class="status" id="plan-status" role="status"></span><div class="plan-acts"><button type="button" class="toy" id="edit-plan" data-t="editPlan"></button><button type="button" class="toy" id="show-plan" aria-controls="plan-more"></button><button type="button" class="toy no" id="delete-plan" data-t="deletePlan"></button></div></div>
           <h2 id="plan-title" dir="auto"></h2>
-          <div class="why"><b data-t="why"></b><span id="plan-reason" dir="auto"></span></div>
-          <ol class="steps" id="plan-steps"></ol>
+          <p class="muted" id="plan-brief"></p>
+          <div id="plan-more"><div class="why"><b data-t="why"></b><span id="plan-reason" dir="auto"></span></div>
+          <ol class="steps" id="plan-steps"></ol></div>
+          <p class="adds" id="adds" dir="auto" hidden></p>
           <div class="answer" id="answer"><button class="toy yes" id="yes" data-t="yes"></button><button class="toy no" id="no" data-t="no"></button></div>
         </div>
       </section>
@@ -292,7 +362,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     <div class="view three" id="view-child" hidden>
       <section class="card mychild wide" aria-labelledby="child-name">
         <p id="sample" data-t="sample"></p>
-        <div class="who"><span class="icon" aria-hidden="true">🧒</span><div><h2 id="child-name" dir="auto"></h2><p class="muted" id="child-age"></p><button class="toy violet" id="edit-child" data-t="editChild"></button></div></div>
+        <div class="who"><span class="icon" id="child-icon" aria-hidden="true">🧒</span><div><h2 id="child-name" dir="auto"></h2><p class="muted" id="child-age"></p><button class="toy violet" id="edit-child" data-t="editChild"></button></div></div>
         <dl class="details" id="details"></dl>
       </section>
       <section class="card" style="--tint:#ebebfc"><div class="head"><span class="icon" aria-hidden="true">📚</span><h2 data-t="homework"></h2><button class="toy" id="edit-homework" data-t="edit"></button></div><ul class="facts" id="list-homework"></ul></section>
@@ -301,18 +371,19 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     </div>
 
     <div class="view" id="view-progress" hidden>
-      <section class="card progress activity"><div class="activity-head"><h2 data-t="activity"></h2><button type="button" class="more" id="show-quiet" aria-expanded="false" aria-controls="quiet" data-t="showQuiet"></button></div>
+      <section class="card progress activity wide"><div class="activity-head"><h2 data-t="activity"></h2><button type="button" class="more" id="show-quiet" aria-expanded="false" aria-controls="quiet" data-t="showQuiet"></button></div>
         <div class="activity-head"><div><b id="activity-title"></b><p class="muted" id="activity-text" role="status"></p></div><span class="activity-warn" id="activity-warn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.800 20h18.400zM12 10v4.500M12 17.200v.1"/></svg><span id="activity-warn-text"></span></span></div>
         <ol class="bars" id="activity-bars"></ol>
         <div id="quiet" hidden><h3 data-t="quietTitle"></h3><p class="muted" id="quiet-none" data-t="quietNone"></p><ul id="quiet-days"></ul></div>
         <div class="activity-foot"><p class="muted"><span id="activity-sum"></span><small id="activity-said"></small><small data-t="tapDay"></small><small id="remind-text" role="status"></small></p><button type="button" class="toy glow" id="remind"></button></div></section>
-      <section class="card progress"><h2 data-t="stepsWeek"></h2><p class="muted" id="progress-text" role="status"></p>
-        <div id="progress-box" hidden><ol class="bars" id="bars"></ol><div class="legend"><span data-t="finishedSteps"></span><span data-t="leftSteps"></span></div></div></section>
       <section class="card wide"><h2 data-t="completedPlans"></h2><p class="muted" id="completed-none" data-t="completedNone"></p><ol class="completed" id="completed" hidden></ol></section>
       <section class="card wide"><h2 data-t="lately"></h2><p class="muted" id="lately-none" data-t="noMoodText"></p><ol class="lately" id="lately"></ol></section>
     </div>
 
     <div class="view" id="view-settings" hidden>
+      <section class="card account wide" aria-labelledby="me-name" style="--tint:#e6d8f8"><div class="head"><span class="icon" aria-hidden="true">👤</span><div><h2 id="me-name" dir="auto"></h2><p class="muted" data-t="meText"></p></div></div>
+        <dl class="details" id="me-details"></dl>
+        <div class="buttons"><button type="button" class="toy violet" id="me-edit" aria-haspopup="dialog" data-t="meEdit"></button><button type="button" class="toy" id="password-edit" aria-haspopup="dialog" data-t="passwordEdit"></button></div></section>
       <section class="card key" id="key"><h2 id="key-title"></h2><p id="key-text" class="muted"></p><div class="buttons"><button class="toy" id="key-set"></button><button class="toy" id="key-link" data-t="copyLink"></button></div><p id="key-copied" role="status"></p></section>
       <section class="card wide"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>
     </div>
@@ -328,10 +399,15 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
           <label class="wide"><span data-t="name"></span><input id="p-name" maxlength="30" autocomplete="off" required></label>
           <label><span data-t="age"></span><input id="p-age" type="number" min="3" max="12" required></label>
         </div>
+        <div class="two born">
+          <label><span data-t="birth"></span><span class="when"><input id="p-birthday" type="hidden"><button type="button" id="birth-date"></button></span></label>
+          <div class="genders"><b id="gender-title" data-t="gender"></b><div id="genders" role="group" aria-labelledby="gender-title"></div></div>
+          <p class="muted" data-t="birthText"></p>
+        </div>
         <div class="knows"><b id="knows-title" data-t="knows"></b><p class="muted" data-t="knowsText"></p><div class="tongues" id="tongues" role="group" aria-labelledby="knows-title"></div></div>
         <div class="two">
-          <label><span data-t="home"></span><input id="p-home" type="time" required></label>
-          <label><span data-t="bed"></span><input id="p-bed" type="time" required></label>
+          <label><span data-t="home"></span><span class="when"><input id="p-home" type="hidden"><button type="button" id="home-time"></button></span></label>
+          <label><span data-t="bed"></span><span class="when"><input id="p-bed" type="hidden"><button type="button" id="bed-time"></button></span></label>
         </div>
         <label><span data-t="likes"></span><input id="p-likes" maxlength="120" dir="auto" data-hint="likesHint" aria-describedby="likes-text"><small id="likes-text" class="muted" data-t="likesText"></small></label>
         <label><span data-t="avoid"></span><input id="p-avoid" maxlength="120" dir="auto" data-hint="avoidHint" aria-describedby="avoid-text"><small id="avoid-text" class="muted" data-t="avoidText"></small></label>
@@ -343,11 +419,35 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     <footer><p class="problem" id="profile-problem" role="alert"></p><button type="button" class="toy" id="profile-close" data-t="cancel"></button><button class="toy yes" data-t="save"></button></footer>
   </form>
 </dialog>
+<dialog class="calendar" id="calendar" aria-labelledby="cal-month">
+  <div class="cal-head"><span class="mini" data-elvo></span><h2><button type="button" class="cal-title" id="cal-month" aria-expanded="false"></button></h2><button type="button" class="cal-turn" id="cal-before" data-label="monthBefore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" class="cal-turn" id="cal-after" data-label="monthAfter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div class="cal-week" id="cal-week" aria-hidden="true"></div>
+  <div class="cal-days" id="cal-days"></div>
+  <div class="time-grid cal-big" id="cal-big" role="group" aria-labelledby="cal-month" hidden></div>
+  <div class="cal-notes"><p class="muted" id="cal-none" data-t="noDates"></p><ul class="cal-list" id="cal-list"></ul></div>
+  <div class="cal-foot"><button type="button" class="toy" id="cal-close" data-t="cancel"></button><button type="button" class="toy violet" id="cal-today" data-t="pickToday"></button><button type="button" class="toy no" id="cal-remove" data-t="remove"></button></div>
+</dialog>
+<dialog class="calendar" id="times" aria-labelledby="time-title">
+  <div class="cal-head"><span class="mini" data-elvo></span><h2 id="time-title"></h2></div>
+  <div class="time-now"><button type="button" class="cal-turn" id="time-less" data-label="minuteLess"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><b id="time-now" role="status"></b><button type="button" class="cal-turn" id="time-more" data-label="minuteMore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></div>
+  <p class="time-name" id="time-hours-name" data-t="pickHour"></p><div class="time-grid" id="time-hours" role="group" aria-labelledby="time-hours-name"></div>
+  <p class="time-name" id="time-minutes-name" data-t="pickMinute"></p><div class="time-grid" id="time-minutes" role="group" aria-labelledby="time-minutes-name"></div>
+  <div class="time-grid" id="time-half" role="group" aria-label="AM / PM"></div>
+  <div class="cal-foot"><button type="button" class="toy" id="time-close" data-t="cancel"></button><button type="button" class="toy violet" id="time-done" data-t="pickDone"></button></div>
+</dialog>
 <dialog class="sheet" id="history" aria-labelledby="history-title">
   <article>
     <header><span class="mini" data-elvo></span><div><h2 id="history-title"></h2><p class="muted" id="history-sum"></p></div><button type="button" class="shut" id="history-shut" data-label="close">✕</button></header>
     <div class="scroll" id="history-scroll"><p id="history-plan" hidden></p><ol class="talks" id="history-list"></ol><p class="muted" data-t="dayNote"></p></div>
-    <footer><button type="button" class="toy yes" id="history-close" data-t="close"></button></footer>
+    <footer id="history-foot"><button type="button" class="toy no" id="history-clear" data-t="clear"></button><button type="button" class="toy yes" id="history-close" data-t="close"></button></footer>
+    <footer class="ask" id="history-ask" role="alertdialog" aria-labelledby="history-sure" aria-describedby="history-goes" hidden><div><b id="history-sure" data-t="clearSure"></b><p class="muted" id="history-goes" data-t="clearGoes"></p></div><button type="button" class="toy" id="history-keep" data-t="clearNo"></button><button type="button" class="toy no" id="history-delete" data-t="clearYes"></button></footer>
+  </article>
+</dialog>
+<dialog class="sheet" id="report" aria-labelledby="report-title">
+  <article>
+    <header><span class="pic" data-pic="report"></span><div><h2 id="report-title" dir="auto"></h2><p class="muted" id="report-days"></p></div><button type="button" class="shut" id="report-shut" data-label="close">✕</button></header>
+    <div class="scroll" id="report-scroll" tabindex="0"><div class="report" id="report-body"></div></div>
+    <footer><button type="button" class="toy yes" id="report-close" data-t="close"></button></footer>
   </article>
 </dialog>
 <dialog class="sheet" id="plan-dialog" aria-labelledby="plan-dialog-title">
@@ -360,14 +460,45 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     <footer><p class="problem" id="plan-problem" role="alert"></p><button type="button" class="toy" id="plan-cancel" data-t="cancel"></button><button class="toy yes" id="plan-save" data-t="save"></button></footer>
   </form>
 </dialog>
+<dialog id="drop" role="alertdialog" aria-labelledby="drop-title" aria-describedby="drop-text">
+  <div class="mini" data-elvo></div>
+  <h2 id="drop-title" data-t="dropTitle"></h2><p id="drop-text" dir="auto"></p>
+  <div class="answer"><button type="button" class="toy yes" id="drop-no" data-t="dropNo" autofocus></button><button type="button" class="toy no" id="drop-yes" data-t="dropYes"></button></div>
+</dialog>
 <dialog id="pin-dialog" aria-labelledby="pin-title">
   <form id="pin-form">
     <div class="mini" data-elvo></div>
     <h2 id="pin-title" data-t="pinTitle"></h2>
     <p class="muted" data-t="pinText"></p>
     <label><span data-t="pinLabel"></span><input id="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
+    <label><span data-t="pinAgain"></span><input id="pin-again" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" aria-describedby="pin-problem" required></label>
     <p class="problem" id="pin-problem" role="alert"></p>
     <div class="answer flat"><button type="button" class="toy" id="pin-close" data-t="cancel"></button><button class="toy yes" data-t="savePin"></button></div>
+  </form>
+</dialog>
+<dialog class="own" id="me-dialog" aria-labelledby="me-title">
+  <form id="me-form">
+    <div class="mini" data-elvo></div>
+    <h2 id="me-title" data-t="meTitle"></h2>
+    <p class="muted" data-t="meHelp"></p>
+    <label><span data-t="meName"></span><input id="me-own" maxlength="40" dir="auto" autocomplete="name"></label>
+    <label><span data-t="meEmail"></span><input id="me-email" type="email" maxlength="100" autocomplete="email" aria-describedby="me-problem"></label>
+    <p class="problem" id="me-problem" role="alert"></p>
+    <div class="answer flat"><button type="button" class="toy" id="me-close" data-t="cancel"></button><button class="toy yes" id="me-save" data-t="save"></button></div>
+  </form>
+</dialog>
+<dialog class="own" id="password-dialog" aria-labelledby="password-title">
+  <form id="password-form">
+    <div class="mini" data-elvo></div>
+    <h2 id="password-title" data-t="passwordEdit"></h2>
+    <p class="muted" data-t="passwordHelp"></p>
+    <input id="password-user" autocomplete="username" hidden>
+    <label><span data-t="passwordOld"></span><input id="password-old" type="password" autocomplete="current-password" required></label>
+    <label><span id="password-label"></span><input id="password-new" type="password" maxlength="128" autocomplete="new-password" aria-describedby="password-problem" required></label>
+    <label><span data-t="passwordAgain"></span><input id="password-again" type="password" maxlength="128" autocomplete="new-password" aria-describedby="password-problem" required></label>
+    <label class="check"><input id="password-show" type="checkbox"><span data-t="passwordShow"></span></label>
+    <p class="problem" id="password-problem" role="alert"></p>
+    <div class="answer flat"><button type="button" class="toy" id="password-close" data-t="cancel"></button><button class="toy yes" id="password-save" data-t="save"></button></div>
   </form>
 </dialog>
 <dialog id="sure" role="alertdialog" aria-labelledby="sure-title" aria-describedby="sure-text">

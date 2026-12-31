@@ -89,7 +89,7 @@ h1{font-size:44px;letter-spacing:-.5px;color:var(--violet);text-shadow:0 3px 0 #
 @media(orientation:landscape) and (max-height:520px){.toy-flower{width:calc(var(--size)*.5)}.toy-balloon{width:calc(var(--size)*.65)}#feelings .feeling svg{width:34px}}
 @media(prefers-reduced-motion:reduce){.play .toy-balloon{display:none}.tap::after{animation:none!important}}
 
-/* ---- The call. The same soft clay: a light tray with one colour for each button, a star that is the child, and the land of Elvo behind them. */
+/* ---- The call. The same soft clay: a light tray with one colour for each button, a picture of the child, and the land of Elvo behind them. */
 .call{background:linear-gradient(#cfb9e500 70%,#b093d673)}
 .song{display:none}
 [data-view=call]:not(.ringing) .song{display:block;position:absolute;left:50%;top:20%;width:0;height:0;opacity:min(1,calc(var(--talking,0)*4));transition:opacity .5s;pointer-events:none}
@@ -108,12 +108,11 @@ header>*{box-shadow:inset 0 3px 6px #fff,inset 0 -5px 9px #cfb9e566,0 4px 0 #cfb
 .stage:has(.you.on) .state::before{content:"👂";content:"👂"/"";display:inline-block;margin-inline-end:7px;animation:ear 1.6s ease-in-out infinite}
 @keyframes ear{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(12deg) scale(1.2)}}
 
-/* The child is a star: it sings with the child's voice, and it sleeps while the microphone is off. */
+/* The child: it grows with the child's voice, and it sleeps while the microphone is off. */
 .you,.you.on{padding:0;border:0;background:none}
 .you svg{position:relative;height:calc(100% + 10px);width:auto;overflow:visible;transition:transform .12s;transform:scale(calc(1 + var(--mic,0)*.14)) rotate(calc(var(--mic,0)*-7deg))}
 .you b{z-index:1;bottom:-6px;padding:2px 12px;border-radius:99px;background:#fffaf7;color:var(--ink);font-family:Fredoka,Nunito,sans-serif;font-weight:600;box-shadow:0 3px 0 #cfb9e5}
-.you .mouth{transform-box:fill-box;transform-origin:50% 20%;transform:scaleY(calc(.2 + var(--mic,0)*1.1));transition:transform .08s}
-.you .asleep,.you.off .awake{display:none}.you.off .asleep{display:block}
+.you .asleep{display:none}.you.off .asleep{display:block}
 .you.off{opacity:.75}
 .you.on svg{animation:bob 2.2s ease-in-out infinite}
 .hear{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px;border:4px solid #f3cf74;border-radius:50%;opacity:0}
@@ -146,7 +145,7 @@ header>*{box-shadow:inset 0 3px 6px #fff,inset 0 -5px 9px #cfb9e566,0 4px 0 #cfb
 
 /* The chat box and the board */
 .typing{border-radius:32px;background:linear-gradient(150deg,#fffaf7fa,#f3e8fbf7);box-shadow:inset 0 4px 8px #fff,inset 0 -8px 16px #cfb9e566,0 6px 0 #cfb9e5d9}
-/* The messages: Elvo's head beside Elvo's words, the child's star beside the child's. The upper edge is soft, so a line is never cut in half. */
+/* The messages: Elvo's head beside Elvo's words, the child's picture beside the child's. The upper edge is soft, so a line is never cut in half. */
 #log{position:relative;display:flex;flex-direction:column;gap:12px;margin:-4px 0 8px;padding:14px 6px 12px;scrollbar-width:none;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 10px),#0000);mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 10px),#0000)}
 #log::-webkit-scrollbar{display:none}#log:empty{display:none}
 #log:focus-visible{outline:3px solid var(--violet);outline-offset:-3px;border-radius:24px}
@@ -349,21 +348,11 @@ details.small summary{min-height:28px;cursor:pointer}details.small p{margin:4px 
 .gift-stars{position:fixed;inset:0;pointer-events:none}
 .gift-stars i{position:absolute;left:calc(4% + var(--i)*8.300%);top:var(--y);font:normal clamp(18px,3.4vmin,34px)/1 system-ui;color:#ffe9b0;opacity:.75;animation:bye-star 2.4s calc(var(--i)*-.45s) ease-in-out infinite}
 .gift-stars i:nth-child(3n+2){color:#f6bfdf}.gift-stars i:nth-child(3n){color:#d9c6f3}
-/* The shelf with all gifts */
-.gift-shelf{position:relative;z-index:2;list-style:none;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;width:min(900px,100%);margin:10px 0 0;padding:12px;border-radius:28px;background:#ffffff2e;animation:rise-up .6s .9s backwards}
-@keyframes rise-up{from{opacity:0;transform:translateY(40px)}}
-.gift-shelf li{position:relative;display:grid;place-items:center;aspect-ratio:1;padding:10%;border-radius:18px;background:#fffaf7;color:var(--ink)}
-.gift-shelf svg{display:block;width:100%;height:100%;overflow:visible}
-.gift-shelf .secret{background:#ffffff40;color:#fff;font:600 24px/1 Fredoka,Nunito,sans-serif}
-.gift-shelf .fresh{box-shadow:0 0 0 4px #ffe08a;animation:boing .7s 1.4s}
-.gift-shelf b{position:absolute;right:-4px;bottom:-4px;padding:2px 7px;border-radius:99px;background:var(--deep);color:#fff;font:600 14px/1.3 Fredoka,Nunito,sans-serif}
 .gift-close{position:relative;z-index:2;min-width:180px;min-height:58px;margin-top:14px;font-size:22px}.gift-close[hidden]{display:none}
-.gift-all .gift-shelf{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;width:min(520px,100%,62dvh);animation:none}
-.gift-all .gift-shelf li:not(.secret){animation:hop-in .5s calc(var(--i)*60ms) cubic-bezier(.3,1.6,.5,1) backwards}
-@media(max-width:700px){.gift-one .gift-shelf{grid-template-columns:repeat(6,minmax(0,1fr))}.gift.opened .gift-elvo{left:-6%;width:38%}}
-@media(orientation:landscape) and (max-height:520px){.gift-one .gift-shelf{display:none}.gift-scene{width:min(300px,52dvh)}.gift-all .gift-shelf{grid-template-columns:repeat(6,minmax(0,1fr));width:min(560px,100%)}.gift-close{min-height:46px;margin-top:6px}}
-/* The way to the gifts, at the end of the plan */
+@media(max-width:700px){.gift.opened .gift-elvo{left:-6%;width:38%}}
+@media(orientation:landscape) and (max-height:520px){.gift-scene{width:min(300px,52dvh)}.gift-close{min-height:46px;margin-top:6px}}
+/* The button for the gift, at the end of a finished workflow */
 .my-gifts{--edge-colour:#e3bd62;align-self:center;display:flex;align-items:center;gap:10px;min-height:60px;margin:18px 0 6px;padding:6px 22px 6px 12px;border-radius:30px;background:linear-gradient(#fff3c4,#fbe08c);box-shadow:var(--toy);color:var(--ink);font:600 18px/1.2 Fredoka,Nunito,sans-serif}.my-gifts[hidden]{display:none}
-.gift-few{display:flex}.gift-few>svg{width:40px;height:40px;overflow:visible}.gift-few>svg+svg{margin-left:-8px}
+.gift-few{display:flex}
 .gift-small{position:relative;display:block;width:52px;height:48px}.gift-small svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.my-gifts.new .gift-small{transform-origin:50% 100%;animation:gift-wiggle 1.8s ease-in-out infinite}
+.my-gifts .gift-small{transform-origin:50% 100%;animation:gift-wiggle 1.8s ease-in-out infinite}

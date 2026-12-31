@@ -22,6 +22,7 @@
     zoom: () => line('M70 82 88 100', '#7d52bd', 12) + `<circle cx="56" cy="68" r="19" fill="#ffffffb3" stroke="#7d52bd" stroke-width="8"/>` + line('M47 63q3-6 9-7', '#fff', 5),
     learn: () => clay('M50 62C41 53 26 51 11 55v38c15-4 30-2 39 6z', '#f29ab8') + clay('M50 62c9-9 24-11 39-7v38c-15-4-30-2-39 6z', '#f6b9cf') + line('M20 65q12-2 21 4M20 77q12-2 21 4M80 65q-12-2-21 4M80 77q-12-2-21 4', '#fff', 4),
     plan: () => clay('M30 48h40a7 7 0 0 1 7 7v39a7 7 0 0 1-7 7H30a7 7 0 0 1-7-7V55a7 7 0 0 1 7-7z', '#fff8ea') + line('M32 64l5 5 8-9M32 84l5 5 8-9', '#4ba56c', 6) + line('M54 65h13M54 85h13', '#a987dc', 6),
+    report: () => clay('M27 45h46a7 7 0 0 1 7 7v43a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7V52a7 7 0 0 1 7-7z', '#fff8ea') + line('M31 56h22', '#a987dc', 5.500) + clay('M30 79h10v15H30z', '#f6b93b') + clay('M45 70h10v24H45z', '#6fc78a') + clay('M60 60h10v34H60z', '#8f68cf'), // the progress report of the parent
     out: () => clay('M52 44h34a4 4 0 0 1 4 4v52H48V48a4 4 0 0 1 4-4z', '#f6b98f') + `<circle cx="57" cy="74" r="4" fill="${INK}"/>`,
     // The steps of the plan, by their kind, and how the plan stands
     snack: () => clay('M50 58c8-8 27-6 27 13 0 17-12 31-19 31-3 0-5-2-8-2s-5 2-8 2c-7 0-19-14-19-31 0-19 19-21 27-13z', '#ec6a6a') + line('M50 59q-1-8 4-13', '#7a4b2f', 5) + clay('M55 51q6-11 19-7-4 12-19 7z', '#6fc78a'),
@@ -31,17 +32,35 @@
     sport: () => clay('M50 46a28 28 0 1 1 0 56 28 28 0 0 1 0-56z', '#fff') + `<g fill="${INK}"><path d="M50 63l10.500 7.600-4 12.300h-13l-4-12.300z"/><path d="M42 47.500q8-3 16 0l-8 6zM76 64l1.800 12-8-3.500zM24 64l-1.800 12 8-3.500zM66 96l-9 5 1-9zM34 96l9 5-1-9z"/></g>` + line('M50 53v10M60.500 70.600l9.500-1M56.500 83l3 9M43.500 83l-3 9M39.500 70.600l-9.500-1', INK, 2.600),
     play: () => clay('M50 50c22 0 37 11 37 26 0 11-8 13-16 12-7-1-9 3-7 7 2 5-4 8-14 8-22 0-37-11-37-27s15-26 37-26z', '#e2a877') + '<g stroke="#fff" stroke-width="2"><circle cx="30" cy="72" r="6.500" fill="#ec6a6a"/><circle cx="45" cy="61" r="6.500" fill="#fddb5c"/><circle cx="62" cy="62" r="6.500" fill="#6fc78a"/><circle cx="75" cy="73" r="6.500" fill="#6c9df0"/><circle cx="35" cy="88" r="6.500" fill="#a987dc"/></g>',
     family: () => clay('M26 70h48v32H26z', '#fff3dc') + clay('M50 44 86 73q-4 6-9 3L50 56 23 76q-5 3-9-3z', '#ec6a6a') + clay('M50 97c-17-10-14-22-7-22 4 0 6 2 7 5 1-3 3-5 7-5 7 0 10 12-7 22z', '#f08fb4'),
+    // What a step is about, see ICONS in store.py. The server or the AI chooses one by the words of the step
+    maths: () => clay('M18 52h30v44H18z', '#8fb4f2') + clay('M52 52h30v44H52z', '#f6cf62') + line('M33 64v20M23 74h20', '#fff', 6.500) + line('M59 68h16M59 81h16', INK, 6),
+    science: () => clay('M42 46h16v20l18 30q3 7-5 7H29q-8 0-5-7l18-30z', '#e4f3ff') + clay('M35 79h30l10 17q2 6-4 6H29q-6 0-4-6z', '#6fc78a') + line('M38 46h24', '#7d52bd', 6) + '<g fill="#fff" opacity=".85"><circle cx="43" cy="90" r="4"/><circle cx="56" cy="86" r="3"/><circle cx="60" cy="95" r="2.500"/></g>',
+    space: () => clay('M50 42c14 11 17 27 13 44H37c-4-17-1-33 13-44z', '#f4ecff') + clay('M50 42c6 5 10 10 12 16H38c2-6 6-11 12-16z', '#ec6a6a') + clay('M36 70 23 86v12l15-9zM64 70l13 16v12l-15-9z', '#f29ab8') + clay('M43 88h14l-7 15z', '#f6b93b') + '<circle cx="50" cy="70" r="7" fill="#8fb4f2" stroke="#fff" stroke-width="3"/>',
+    world: () => clay('M50 45a28 28 0 1 1 0 56 28 28 0 0 1 0-56z', '#8fc4f2') + clay('M36 53q10-5 13 2 1 7-7 9-3 9-10 7-7-2-6-8 3-7 10-10zM60 66q12-4 15 4-1 14-11 21-8 0-7-10-4-10 3-15z', '#6fc78a'),
+    music: () => line('M40 90V55l34-8v35', '#7d52bd', 7) + clay('M32 81c7-2 12 2 12 8s-5 11-12 11-12-3-12-9 5-9 12-10zM66 73c7-2 12 2 12 8s-5 11-12 11-12-3-12-9 5-9 12-10z', '#a987dc'),
+    animals: () => clay('M50 72c13 0 23 12 23 21 0 8-7 10-13 8-7-2-13-2-20 0-6 2-13 0-13-8 0-9 10-21 23-21z', '#d9a066') + clay('M25 62c5 0 8 5 8 10s-3 8-7 8-8-5-8-10 3-8 7-8zM75 62c4 0 7 3 7 8s-4 10-8 10-7-3-7-8 3-10 8-10zM41 47c5 0 8 5 8 11s-3 9-7 9-8-5-8-11 3-9 7-9zM59 47c4 0 7 3 7 9s-4 11-8 11-7-3-7-9 3-11 8-11z', '#d9a066'),
+    words: () => clay('M24 46h52a9 9 0 0 1 9 9v27a9 9 0 0 1-9 9H52L37 103V91H24a9 9 0 0 1-9-9V55a9 9 0 0 1 9-9z', '#fff8ea') + line('M27 81l8-22 8 22M30 74h10', '#ec6a6a', 5) + line('M54 60v21M54 71q7-5 11 0t0 10q-6 2-11-1', '#6c86e6', 5),
+    reading: () => clay('M50 62C41 53 26 51 11 55v38c15-4 30-2 39 6z', '#6fc7b4') + clay('M50 62c9-9 24-11 39-7v38c-15-4-30-2-39 6z', '#93d8c8') + line('M20 65q12-2 21 4M20 77q12-2 21 4M80 65q-12-2-21 4M80 77q-12-2-21 4', '#fff', 4),
+    bag: () => line('M40 52v-3q0-9 10-9t10 9v3', '#7d52bd', 6) + clay('M34 50h32c10 0 14 8 14 18v26q0 8-8 8H28q-8 0-8-8V68c0-10 4-18 14-18z', '#f0954f') + clay('M30 76h40v18q0 4-4 4H34q-4 0-4-4z', '#f9c27a') + line('M44 84h12', '#fff', 5),
+    water: () => clay('M28 48h44l-6 49q-1 5-6 5H40q-5 0-6-5z', '#eef8ff') + clay('M31 66q9-6 19 0t19 0l-4 29q-1 4-5 4H40q-4 0-5-4z', '#7fc3f3') + line('M58 60 67 38', '#ec6a6a', 5),
+    game: () => clay('M20 62h18c-5-10 1-16 8-16s13 6 8 16h18v14c10-5 15 1 15 7s-5 12-15 7v12H20z', '#a987dc') + '<g fill="#fff" opacity=".9"><circle cx="35" cy="82" r="4"/><circle cx="57" cy="82" r="4"/></g>' + line('M41 89q5 5 10 0', '#fff', 4),
+    nature: () => line('M50 102V72', '#a9713f', 7) + clay('M50 80C30 80 20 68 20 52c18-2 30 8 30 28z', '#6fc78a') + clay('M50 88c0-18 11-29 31-29 1 18-11 29-31 29z', '#93d684') + line('M30 60q12 5 20 20M72 67q-13 5-22 21', '#fff', 3),
+    ball: () => clay('M50 45a28 28 0 1 1 0 56 28 28 0 0 1 0-56z', '#f0954f') + line('M50 45v56M22 73h56M31 53q13 20 0 40M69 53q-13 20 0 40', '#7a4b2f', 3.500),
+    swim: () => clay('M50 46a23 23 0 1 1 0 46 23 23 0 0 1 0-46zm0 13a10 10 0 1 0 0 20 10 10 0 0 0 0-20z', '#ec6a6a') + line('M50 47v11M50 80v11M28 69h11M61 69h11', '#fff', 9) + line('M12 94q9.500-8 19 0t19 0 19 0 19 0', '#5fa9ea', 7),
+    computer: () => clay('M23 48h54a6 6 0 0 1 6 6v32H17V54a6 6 0 0 1 6-6z', '#7d6bb8') + clay('M24 54h52v26H24z', '#bfe3ff') + clay('M10 86h80l-4 11q-1 3-5 3H19q-4 0-5-3z', '#d8c9f0') + line('M41 62l-7 6 7 6M59 62l7 6-7 6', '#4a3a86', 4.500),
     waiting: () => clay('M34 52h32c0 14-11 17-11 24s11 10 11 24H34c0-14 11-17 11-24S34 66 34 52z', '#e9f4ff') + clay('M39 60h22c-2 7-8 9-11 13-3-4-9-6-11-13z', '#f6b93b') + clay('M38 98c1-7 8-9 12-11 4 2 11 4 12 11z', '#f6b93b') + clay('M29 46h42v8H29zM29 97h42v8H29z', '#a9713f'),
     thinking: () => clay('M30 97c-11 0-17-7-16-15 1-7 6-11 13-11 2-10 11-15 20-14 8 0 13 4 16 9 10-2 20 4 22 13 1 10-6 18-17 18z', '#fff') + `<g fill="${INK}"><circle cx="35" cy="81" r="4.500"/><circle cx="50" cy="81" r="4.500"/><circle cx="65" cy="81" r="4.500"/></g>`,
     trophy: () => line('M33 55H21q0 18 17 21M67 55h12q0 18-17 21', '#d08c12', 5) + clay('M32 48h36v14c0 13-7 21-13 22v7h9a4 4 0 0 1 4 4v7H32v-7a4 4 0 0 1 4-4h9v-7c-6-1-13-9-13-22z', '#f9c338') + '<path d="M50 54l3.200 6.600 7.300 1-5.300 5.100 1.300 7.200-6.500-3.400-6.500 3.400 1.300-7.200-5.300-5.100 7.300-1z" fill="#fff8dc"/>',
   };
+  root.STEP_ICONS = ['maths', 'science', 'space', 'world', 'music', 'swim', 'ball', 'animals', 'words', 'reading', 'bag', 'water', 'game', 'nature', 'computer'];
   const piece = (name, more = '') => `<img src="peek/${name}.webp" alt="" draggable="false"${more}>`;
   const ELVO = {
     rest: `<span class="bust">${piece('bare')}${piece('blank', ' class="blank"')}</span>`, // an empty face, because this one sleeps
   };
   const star = won => `<svg class="prize" viewBox="0 0 100 100" aria-hidden="true">${clay('M50 7c5 0 8 4 11 11 3 8 5 10 13 11 9 1 16 2 18 7 2 6-3 10-9 16-6 5-7 8-6 16 1 9 2 15-3 18-5 4-11 1-18-3-5-3-7-3-12 0-7 4-13 7-18 3-5-3-4-9-3-18 1-8 0-11-6-16-6-6-11-10-9-16 2-5 9-6 18-7 8-1 10-3 13-11 3-7 6-11 11-11z', won ? '#fbc93f' : '#ddcdf0')}</svg>`; // for a finished step
-  // The child in the chat: the same star that is the child in a call.
-  const you = () => star(true).replace('</svg>', `<g fill="${INK}"><ellipse cx="37" cy="46" rx="5" ry="5"/><ellipse cx="63" cy="46" rx="5" ry="5"/></g>${line('M42 58q8 8 16 0', INK, 4)}</svg>`);
+  // The child in the chat and in the corner of a call: a girl, a boy or a child, as in the details that the parent wrote.
+  let kid = root.CHILD_FACES[''];
+  const you = () => `<svg class="prize" viewBox="0 0 100 100"><text class="kid" x="50" y="76" font-size="76" text-anchor="middle">${kid}</text></svg>`;
   // Everything on it is ours, never words of the child or the parent, because it is written as HTML.
   const picture = name => ACTIONS[name] ? `<svg viewBox="0 0 100 100">${ACTIONS[name]()}</svg>` : `<span class="pic-elvo">${ELVO[name] || `<span class="bust">${piece('bare')}</span>`}</span>${THINGS[name] ? `<svg viewBox="0 0 100 100">${THINGS[name]()}</svg>` : ''}`;
 
@@ -59,7 +78,8 @@
   };
   root.buttons = {
     picture, star, you, WORDS,
-    step: kind => picture(root.PLAN_KINDS[kind] ? kind : 'play'), // a step of the plan
+    child(gender) { kid = root.CHILD_FACES[gender] || root.CHILD_FACES['']; for (const e of document.querySelectorAll('.kid')) if (e.textContent !== kid) e.textContent = kid; }, // also the ones that are on the page already
+    step: ({ icon, kind }) => picture(root.STEP_ICONS.includes(icon) ? icon : root.PLAN_KINDS[kind] ? kind : 'play'), // a step of the workflow: what it is about, or else its kind
     draw() { for (const e of document.querySelectorAll('[data-pic]')) { e.ariaHidden = 'true'; e.innerHTML = picture(e.dataset.pic); } },
     language(code) { words = WORDS[code] || WORDS.en; for (const e of document.querySelectorAll('[data-word],[data-say],[data-hint]')) put(e); },
     say(e, word) { e.dataset.word = word; put(e); }, // the word changes with what the button does now

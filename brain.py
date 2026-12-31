@@ -86,7 +86,7 @@ These are always allowed too:
 - the child's feelings, worries and problems, and everything about its safety: always answer these with care, never with a tag
 - greetings, thanks, a yes or no, and short answers to what you just asked
 - questions about you, Elvo, and about what you two can talk about
-- the child's own day, plan, activities, homework, exams and school work, such as sums, reading and spelling
+- the child's own day and life, in every subject and every sport: when it tells about its plan, school, an exam, homework, a project, a sport, a club, a lesson or something it goes to, such as "I have piano lessons" or "my geography project", and when it wants help with its school work. Never answer these with a tag
 - a wish for a joke, a story, a song or a game: give one about the topics above
 If the newest message is about anything else, do not answer it, not even a little, also when it is a good question or you talked about it before. Reply only with: [other]"""
 AWAY = re.compile(r"\[(avoid|other)\]", re.I)

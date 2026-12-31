@@ -30,41 +30,24 @@
   root.GIFTS = NAMES;
 
   const TEXT = {
-    en: { ready: 'A gift for you!', tap: 'You finished your whole plan. Tap the box!', box: 'Open the gift', open: 'Ta-da!', mine: 'My gifts', later: 'Finish a plan to get the next one!', thanks: 'Yay!', close: 'Close', hidden: 'Still a surprise',
+    en: { ready: 'A gift for you!', tap: 'You finished your whole workflow. Tap the box!', box: 'Open the gift', open: 'Ta-da!', thanks: 'Yay!',
       names: ['A rocket', 'A crown', 'A planet', 'A whale', 'A cupcake', 'A teddy bear', 'A boat', 'A diamond', 'A kite', 'A snail', 'A butterfly', 'A lucky star'] },
-    fr: { ready: 'Un cadeau pour toi !', tap: 'Tu as fini tout ton plan. Touche la boîte !', box: 'Ouvrir le cadeau', open: 'Et voilà !', mine: 'Mes cadeaux', later: 'Finis un plan pour avoir le prochain !', thanks: 'Youpi !', close: 'Fermer', hidden: 'Encore une surprise',
+    fr: { ready: 'Un cadeau pour toi !', tap: 'Tu as fini tout ton workflow. Touche la boîte !', box: 'Ouvrir le cadeau', open: 'Et voilà !', thanks: 'Youpi !',
       names: ['Une fusée', 'Une couronne', 'Une planète', 'Une baleine', 'Un petit gâteau', 'Un ours en peluche', 'Un bateau', 'Un diamant', 'Un cerf-volant', 'Un escargot', 'Un papillon', 'Une étoile magique'] },
-    ar: { ready: 'هدية لك!', tap: 'أنهيت خطتك كلها. المس العلبة!', box: 'افتح الهدية', open: 'تادا!', mine: 'هداياي', later: 'أنهِ خطة لتحصل على الهدية التالية!', thanks: 'رائع!', close: 'إغلاق', hidden: 'ما زالت مفاجأة',
+    ar: { ready: 'هدية لك!', tap: 'أنهيت سير العمل كله. المس العلبة!', box: 'افتح الهدية', open: 'تادا!', thanks: 'رائع!',
       names: ['صاروخ', 'تاج', 'كوكب', 'حوت', 'كعكة صغيرة', 'دبدوب', 'قارب', 'ماسة', 'طائرة ورقية', 'حلزون', 'فراشة', 'نجمة الحظ'] },
   };
   root.giftWords = lang => TEXT[lang] || TEXT.en;
   const TAPS = 3; // until the box opens
   const make = (tag, name, text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; e.dir = 'auto'; return e; };
-  // All gifts: the ones the child has, and a question mark for the others. fresh: the one that just came out of the box.
-  function shelf(words, kinds, fresh = -1) {
-    const list = make('ul', 'gift-shelf');
-    list.append(...NAMES.map((name, i) => {
-      const li = make('li', i === fresh ? 'fresh' : ''), count = kinds.filter(kind => kind % NAMES.length === i).length;
-      li.style.setProperty('--i', i); li.setAttribute('aria-label', count ? words.names[i] : words.hidden); li.title = count ? words.names[i] : words.hidden;
-      if (count) li.innerHTML = root.giftPicture(i) + (count > 1 ? `<b>×${count}</b>` : ''); else { li.className = 'secret'; li.textContent = '?'; }
-      return li;
-    }));
-    return list;
-  }
   function windowOf(name, words) {
     const box = make('dialog', `gift ${name}`), close = make('button', 'toy violet gift-close', words.thanks);
     close.type = 'button'; close.onclick = () => box.close(); box.onclose = () => box.remove();
     document.body.append(box);
     return { box, close };
   }
-  // The child looks at what it has.
-  root.showGifts = (lang, kinds) => {
-    const words = root.giftWords(lang), { box, close } = windowOf('gift-all', words), title = make('h2', '', words.mine);
-    title.id = 'gift-title'; box.setAttribute('aria-labelledby', title.id); close.textContent = words.close;
-    box.append(title, make('p', '', words.later), shelf(words, kinds), close); box.showModal();
-  };
-  // Elvo brings the box. kinds: all gifts of this child, kind: the one in the box. sing: a sound, only where the microphone does not hear it. opened: runs when the lid flies off, closed: when the window closes.
-  root.openGift = (lang, kind, kinds, { sing = () => {}, opened = () => {}, closed = () => {} } = {}) => {
+  // Elvo brings the box. Only this gift is shown, never the ones of earlier workflows. kind: the gift in the box. sing: a sound, only where the microphone does not hear it. opened: runs when the lid flies off, closed: when the window closes.
+  root.openGift = (lang, kind, { sing = () => {}, opened = () => {}, closed = () => {} } = {}) => {
     if (document.querySelector('dialog.gift')) return false;
     const words = root.giftWords(lang), at = kind % NAMES.length, { box, close } = windowOf('gift-one', words);
     const title = make('h2', '', words.ready), text = make('p', '', words.tap), scene = make('div', 'gift-scene'), elvo = make('div', 'gift-elvo'), lights = make('div', 'gift-lights'), stars = make('div', 'gift-stars'), present = make('button', 'gift-box');
@@ -84,7 +67,7 @@
       [0, 260, 620].forEach((wait, i) => setTimeout(() => { if (box.open) root.party(innerWidth * [0.5, 0.25, 0.75][i], innerHeight * [0.45, 0.35, 0.35][i], [90, 45, 45][i], box); }, wait));
       [523, 659, 784, 1047, 1319].forEach((tone, i) => sing(tone, tone, 0.4, 'sine', i * 0.1));
       title.textContent = words.open; text.textContent = `${words.names[at]}!`; text.className = 'gift-name';
-      box.append(shelf(words, kinds, at), close); close.hidden = false; close.focus({ preventScroll: true });
+      close.hidden = false; close.focus({ preventScroll: true });
       opened();
     };
     scene.append(elvo, present); box.append(lights, stars, title, text, scene, close); box.showModal(); present.focus({ preventScroll: true });

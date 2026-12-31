@@ -236,6 +236,11 @@
     "fr": ["On a le droit d'être en colère. On respire doucement ensemble. Tu veux me raconter ce qui s'est passé ?"],
     "ar": ["لا بأس أن تشعر بالغضب. لنأخذ نفسًا هادئًا معًا. هل تريد أن تحكي لي ماذا حدث؟"]
   },
+  "birthday": {
+    "en": ["This is your special day, and I am so happy to celebrate it with you! What shall we talk about first?"],
+    "fr": ["C'est ton grand jour, et je suis tellement contente de le fêter avec toi ! On parle de quoi en premier ?"],
+    "ar": ["هذا يومك المميز، وأنا سعيدة جدًا بأن أحتفل به معك! عمّ نتحدث أولًا؟"]
+  },
   "open_plan": {
     "en": ["Your plan for today is ready, and your grown-up said yes!"],
     "fr": ["Ton plan d'aujourd'hui est prêt, et ton adulte a dit oui !"],

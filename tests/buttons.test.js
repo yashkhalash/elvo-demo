@@ -21,9 +21,14 @@ const feelings = [...MOOD_NAMES, 'frustrated', 'discouraged'].map(moodFace);
 assert.equal(new Set(feelings.map(face => face.replace(/\w+\d+(?=["')])/g, ''))).size, 9, 'every feeling looks different');
 for (const face of feelings) { const [, file] = face.match(/<image href="([^"]+)"/); assert(fs.existsSync(path.join(web, file)), 'the head of Elvo'); assert.doesNotMatch(face, /undefined/); }
 
-const steps = Object.keys(PLAN_KINDS), plan = [...steps, 'thinking', 'waiting', 'trophy', 'plan'].map(buttons.picture); // My plan
+const steps = Object.keys(PLAN_KINDS), plan = [...steps, 'thinking', 'waiting', 'trophy', 'plan', 'report'].map(buttons.picture); // My plan
 for (const html of plan) { assert.match(html, /peek\/bare\.webp/); assert.match(html, /<svg/); assert.doesNotMatch(html, /undefined/); for (const [, file] of html.matchAll(/src="([^"]+)"/g)) assert(fs.existsSync(path.join(web, file)), file); }
-assert.equal(new Set(plan.map(html => html.replace(/\w+\d+(?=["')])/g, ''))).size, 11, 'every step looks different'); assert.match(buttons.step('unknown'), /<svg/);
+assert.equal(new Set(plan.map(html => html.replace(/\w+\d+(?=["')])/g, ''))).size, 12, 'every step looks different'); assert.match(buttons.step({ kind: 'unknown' }), /<svg/);
+const icons = STEP_ICONS.map(icon => buttons.step({ icon, kind: 'homework' })); // what a step is about
+for (const html of icons) { assert.match(html, /peek\/bare\.webp/); assert.doesNotMatch(html, /undefined/); }
+assert.equal(new Set([...plan, ...icons].map(html => html.replace(/\w+\d+(?=["')])/g, ''))).size, 12 + STEP_ICONS.length);
+const server = fs.readFileSync(path.join(__dirname, '../store.py'), 'utf8').match(/ICONS = \{[^]*?\n\}/)[0]; assert.deepEqual([...server.matchAll(/^ {4}"(\w+)":/gm)].map(found => found[1]).sort(), [...STEP_ICONS].sort());
+const plain = html => html.replace(/\w+\d+(?=["')])/g, ''); assert.equal(plain(buttons.step({ icon: '"><b>', kind: 'snack' })), plain(buttons.step({ kind: 'snack' })));
 for (const page of ['index.html', 'parent.html']) assert.match(fs.readFileSync(path.join(web, page), 'utf8'), /src="faces\.js"[^]*src="buttons\.js"/, page);
 
 const names = Object.keys(buttons.WORDS.en).sort();

@@ -20,9 +20,9 @@ class Element {
 const saved = {}, ids = {}, talk = new Element(), $ = id => ids[id] ??= new Element();
 $('plan').hidden = true; $('stage').dataset.view = 'home'; $('bar').append($('plan-track'));
 Object.assign(globalThis, { innerWidth: 1200, innerHeight: 800, addEventListener() {}, matchMedia: () => ({ matches: true }), location: { replace(page) { throw new Error(`left for ${page}`); } }, localStorage: { getItem: name => saved[name] ?? null, setItem(name, value) { saved[name] = value; } },
-  document: { hidden: false, body: new Element(), getElementById: $, createElement: tag => new Element(tag), querySelector: name => name === 'dialog.gift' ? document.body.children.find(e => e.className.startsWith('gift ')) || null : talk, addEventListener() {} } });
+  document: { hidden: false, body: new Element(), getElementById: $, createElement: tag => new Element(tag), querySelectorAll: name => name === '.kid' ? [kid] : [], querySelector: name => name === 'dialog.gift' ? document.body.children.find(e => e.className.startsWith('gift ')) || null : talk, addEventListener() {} } });
 let news = { plan: null, thinking: false }; const sent = [], said = [], cheered = [], timers = [];
-let gifts;
+let gifts; const kid = new Element();
 globalThis.setTimeout = f => timers.push(f); globalThis.clearTimeout = () => {};
 globalThis.fetch = async (url, options) => { if (options) sent.push([url, JSON.parse(options.body)]); return { ok: true, status: 200, json: async () => structuredClone(url === 'api/step' ? { ok: true, gifts } : url === 'api/me' ? { accounts: true, role: 'child' } : news) }; };
 require(path.join(web, 'faces.js')); require(path.join(web, 'buttons.js')); require(path.join(web, 'play.js')); require(path.join(web, 'gift.js')); require(path.join(web, 'family.js'));
@@ -60,13 +60,13 @@ let day = '2027-01-04', clock = '16:05'; globalThis.localNow = () => `${day}T${c
   $('gifts').onclick(); assert.equal(document.body.children.length, 1); // never two windows
   present.onclick(); present.onclick(); assert(!present.disabled); assert.deepEqual(cheered, ['gift_ready']); present.onclick(); present.onclick();
   assert(present.disabled); assert.match(gift.textContent, /Ta-da! .*A crown!/); assert.deepEqual(cheered, ['gift_ready', 'gift_open']); assert.deepEqual(sent.at(-1), ['api/gift', { plan: 1 }]);
-  assert.deepEqual(gift.querySelector('.gift-shelf').children.map(li => li.className).slice(0, 3), ['', 'fresh', 'secret']); assert.equal(gift.querySelector('.gift-shelf').children.length, 12);
-  // The box is open: the plan leaves this page, and the gifts stay
-  await settle(); assert.equal($('plan-path').hidden, true); assert.equal($('plan-title').textContent, ''); assert.equal($('plan-home-next').textContent, 'All done, superstar!'); assert.match($('plan-state').textContent, /another plan/); assert.equal($('plan-talk').hidden, false); assert.equal($('gifts-text').textContent, 'My gifts (2)');
+  assert.doesNotMatch(gift.textContent, /rocket/); // only this gift
+  // The box is open: the plan leaves this page, and its gift too
+  await settle(); assert.equal($('plan-path').hidden, true); assert.equal($('plan-title').textContent, ''); assert.equal($('plan-home-next').textContent, 'All done, superstar!'); assert.match($('plan-state').textContent, /another workflow/); assert.equal($('plan-talk').hidden, false); assert.equal($('gifts').hidden, true);
   $('plan').hidden = false; gift.querySelector('.gift-close').onclick(); assert.equal(document.body.children.length, 0); assert.equal($('plan').hidden, true); await settle();
   await next({ plan: null, thinking: false, over: true, gifts }); assert.equal($('plan').dataset.state, 'over'); await next({ plan: null, thinking: true, over: true, gifts }); assert.equal($('plan').dataset.state, 'thinking');
   await next({ ...plan('approved', 3), gifts }); assert.equal($('gifts').hidden, false); assert.equal($('gifts-text').textContent, 'Open the gift'); $('gifts').onclick(); assert.equal(cheered.length, 3); const posted = sent.length; document.body.lastChild.close(); await settle(); assert.equal(sent.length, posted); // closed before it was opened: the plan stays
-  await next({ ...plan('approved', 1), gifts }); assert.equal($('gifts-text').textContent, 'My gifts (2)'); $('gifts').onclick(); assert.match(document.body.lastChild.className, /gift-all/); document.body.lastChild.close();
+  await next({ ...plan('approved', 1), gifts }); assert.equal($('gifts').hidden, true); // the next workflow does not show the gifts of earlier ones
   for (const code of ['en', 'fr', 'ar']) { assert.equal(giftWords(code).names.length, GIFTS.length); assert.deepEqual(Object.keys(giftWords(code)), Object.keys(giftWords('en'))); }
   GIFTS.forEach((_, i) => assert.match(giftPicture(i), /^<svg/)); assert.equal(bare(giftPicture(12)), bare(giftPicture(0)));
 
@@ -79,6 +79,11 @@ let day = '2027-01-04', clock = '16:05'; globalThis.localNow = () => `${day}T${c
   // The first words of a call come from the server, which hears if the news about the plan was told
   await family.hello('en', 'sad'); assert.deepEqual(sent.at(-1), ['api/hello', { mood: 'sad', lang: 'en', told: true, calling: false, now: '2027-01-04T16:25' }]);
   // The parent asks Elvo to invite the child: only on the home page, once
+  // The child's own picture, as the parent chose it
+  for (const [gender, face] of [['girl', '👧'], ['boy', '👦'], ['', '🧒'], [undefined, '🧒']]) { await next({ ...plan('declined'), gender }); assert.equal(kid.textContent, face); assert(buttons.you().includes(`>${face}<`)); }
+  // The birthday: once a day on the home page, never in a call
+  await next({ ...plan('declined'), birthday: true }); assert.equal(document.body.children.length, 0); calling = false; $('stage').dataset.view = 'home'; await next({ ...plan('declined'), birthday: true, reminder: 5 }); assert.equal(document.body.children.length, 1); const wish = document.body.lastChild; assert.match(wish.textContent, /Happy birthday!/); assert.match($('plan-state').textContent, /No workflow today/); assert.equal($('plan-home-next').textContent, 'Your birthday is a free day!');
+  wish.all().find(e => e.textContent === 'Later').onclick(); await settle(); await next({ ...plan('declined'), birthday: true }); assert.equal(document.body.children.length, 0); calling = true; $('stage').dataset.view = 'call';
   const quiet = await (async () => { await next({ ...plan('declined'), reminder: 7 }); return document.body.children.length; })(); assert.equal(quiet, 0); // not in a call
   calling = false; $('stage').dataset.view = 'home'; await next({ ...plan('declined'), reminder: 7 }); const card = document.body.lastChild, calls = called; assert(card.open); assert.match(card.textContent, /Your grown-up says hi!/);
   await next({ ...plan('declined'), reminder: 7 }); assert.equal(document.body.children.length, 1);

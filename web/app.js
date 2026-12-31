@@ -690,6 +690,7 @@
     history = [...history, { role: 'assistant', text }].slice(-12);
     bubble('friend', text); setMood(opening.mood); mine.feeling = opening.feeling;
     if (opening.planning) family.hurry();
+    if (opening.birthday) { party(innerWidth / 2, innerHeight * 0.3, 90); character.gesture('cheer'); }
     for (const part of opening.parts) if (!await (part.fixed ? sayFixed(part.text) : speak(part.text, undefined, opening.mood)) || call !== mine) return false;
     return true;
   }

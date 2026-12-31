@@ -1,11 +1,13 @@
 // Lessons without the AI: Elvo writes on the board and points, like a teacher. Only the opening and the exercise are said, with recorded lines.
 // Answers that can be known are checked here, so a lesson needs no AI and no new speech. A tapped answer needs no listening either.
-// `show` draws the board, `say` says a recorded line and gives true when it was said to the end.
+// The lesson follows the child: hints come after two mistakes, or at the first one when the child has a hard time, and then the lesson is shorter too.
+// `feeling` gives how the child feels, `show` draws the board, `say` says a recorded line and gives true when it was said to the end.
 (root => {
-  root.createLessons = ({ lines, words, show, say, gesture, listen, setTimer = setTimeout }) => {
+  root.createLessons = ({ lines, words, show, say, gesture, listen, feeling = () => '', setTimer = setTimeout }) => {
     let teaching = null; // the lesson being explained
     let paused = null; // where the explaining stopped, so Next can go on from there
-    let exercise = null; // { lesson, lang, prompt, at, wrong, solved }
+    let exercise = null; // { lesson, lang, prompt, at, wrong, mistakes, solved }
+    const SHORTER = { tired: 1, frustrated: 2, discouraged: 2 }, MANY = 4; // exercises for a child who feels like this, and the mistakes after which it is time for a break
     let go = () => {}, spoken = ''; // ends the reading time of this step, and what the loudspeaker button says
     const pick = list => list[Math.floor(Math.random() * list.length)];
     const wait = ms => new Promise(done => setTimer(done, ms));
@@ -43,7 +45,7 @@
         if (teaching !== mine) return;
       }
       teaching = null;
-      exercise = { lesson, lang, prompt: last.say, board: last.board, at: 0, wrong: [], solved: false };
+      exercise = { lesson, lang, prompt: last.say, board: last.board, at: 0, wrong: [], mistakes: 0, solved: false };
       draw(); await say(last.say); listen();
     }
 
@@ -59,7 +61,9 @@
       if (!now || mine.solved) return;
       if (key !== now.right) {
         if (now.choices.includes(key)) mine.wrong.push(key);
-        draw(); gesture('lean'); await say(pick(lines.retry[mine.lang]));
+        const hint = (now.hint || mine.lesson.hint)?.[mine.lang], help = hint && (++mine.mistakes > 1 || SHORTER[feeling()]);
+        draw(); if (help) { spoken = hint; show({ text: now.board || mine.board, caption: hint, aloud: true, choices: now.choices, wrong: mine.wrong }); }
+        gesture(help ? 'offer' : 'lean'); await say(help ? hint : pick(lines.retry[mine.lang]));
         if (exercise === mine) listen();
         return;
       }
@@ -68,11 +72,12 @@
       if (exercise !== mine) return;
       await wait(900);
       if (exercise !== mine) return;
-      if (mine.at + 1 < mine.lesson.exercises.length) {
+      const enough = mine.mistakes >= MANY || mine.at + 1 >= SHORTER[feeling()];
+      if (mine.at + 1 < mine.lesson.exercises.length && !enough) {
         mine.at++; mine.wrong = []; mine.solved = false; draw(); return listen();
       }
       exercise = null; show({ text: '⭐ ⭐ ⭐' });
-      if (heard) await say(pick(lines.finished[mine.lang]));
+      if (heard) await say(pick((enough ? lines.rest : lines.finished)[mine.lang]));
       listen();
     }
 

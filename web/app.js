@@ -1,5 +1,6 @@
 // Live call, speech, and the buttons that set the character's moves, moods and mouth shapes.
 (async () => {
+  buttons.draw();
   const me = await family.ready; // the sign-in, when this server has families. See family.js
   const $ = id => document.getElementById(id);
   const MODES = { idle: 'Resting', listening: 'Listening', thinking: 'Thinking', talking: 'Talking' };
@@ -21,7 +22,7 @@
   const WORKING = [120000, 300000]; // the same while the child does the exercise of a lesson
   const CODES = { English: 'en', French: 'fr', Arabic: 'ar', Hindi: 'hi', Gujarati: 'gu' };
   const OWN = { en: 'English', fr: 'Français', ar: 'العربية', hi: 'हिन्दी', gu: 'ગુજરાતી' }; // each language in its own words
-  let lang = 'en', languages = ['en']; // the language chosen for the call, and the ones to choose from. The call stays in it, so English is never taken for French
+  let lang = 'en', spoken = ['en'], languages = spoken; // the language chosen for the call, the ones this server speaks, and the ones this child may choose from. The call stays in it, so English is never taken for French
   const RESTS = [5, 12, 25]; // seconds of quiet after a line: the first time through the list, the second, and later
   let sound = null, speech = null, resting = ''; // audio player, the line being fetched or played, the note between lines
 
@@ -249,7 +250,7 @@
   }
 
   function showHold() {
-    $('hold').setAttribute('aria-pressed', String(!!holding)); $('hold-text').textContent = holding ? 'Let go to send' : 'Noisy? Hold';
+    $('hold').setAttribute('aria-pressed', String(!!holding)); buttons.say($('hold-text'), holding ? 'letgo' : 'hold');
   }
   function micReady() {
     if (!call?.connected) return false;
@@ -327,6 +328,7 @@
     history = [...history, { role: 'user', text }].slice(-12); // kept even if the child goes on talking before the answer
     const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language, lang: CODES[language] || lang, now: family.now() }), signal));
     if (!reply) return;
+    if (call && reply.feeling) call.feeling = reply.feeling; // the lessons follow it
     if (reply.planning) family.hurry(); // the agent is making a plan
     history = [...history, { role: 'assistant', text: reply.text }];
     bubble('friend', reply.text); setMood(reply.mood); if (reply.board && !lessons.choosing()) board(reply.board);
@@ -648,7 +650,28 @@
     removeEventListener('resize', placeRing); $('stage').classList.remove('ringing');
   }
 
-  let feeling = ''; // what the child tapped on the home page. It is the first thing said in the call
+  // Says what the server put together, see hello() in agent.py. Fixed lines come from their recordings. True when all of it was heard.
+  async function sayParts(opening, mine) {
+    const text = opening.parts.map(part => part.text).join(' ');
+    history = [...history, { role: 'assistant', text }].slice(-12);
+    bubble('friend', text); setMood(opening.mood); mine.feeling = opening.feeling;
+    if (opening.planning) family.hurry();
+    for (const part of opening.parts) if (!await (part.fixed ? sayFixed(part.text) : speak(part.text, undefined, opening.mood)) || call !== mine) return false;
+    return true;
+  }
+  // A face that is tapped during a call gets its answer without the AI.
+  async function feels(text, mood) {
+    const mine = call; mine.silent = 0;
+    quiet(); wakeSound(); family.heard();
+    const opening = await step(() => family.hello(lang, mood, true));
+    if (opening === undefined || call !== mine) return; // stopped
+    if (!opening) return ask(text);
+    bubble('child', text); history = [...history, { role: 'user', text }];
+    await sayParts(opening, mine);
+    if (call === mine) listen();
+  }
+
+  let feeling = null; // the face that the child tapped on the home page: { text, mood }. The call begins with it
   async function startCall() {
     stopTour(); quiet(); wakeSound(); show('call'); note();
     const mine = call = { connected: false, seconds: 0, silent: 0, waits: 0 }; board();
@@ -657,22 +680,25 @@
     $('clock').textContent = 'Calling';
     tongue = Object.keys(CODES).find(name => CODES[name] === lang); showTongue();
     setMode('idle'); setMood('happy'); startRinging();
+    const first = feeling; feeling = null;
+    const known = family.hello(lang, first?.mood); // asked while it rings, so Elvo knows the child when it answers
     const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
     if (call !== mine) return;
-    mine.connected = true; stopRinging(); $('stage').classList.add('answered'); answerTone(); navigator.vibrate?.(60);
+    mine.connected = true; stopRinging(); $('stage').classList.add('answered'); party(innerWidth / 2, innerHeight * 0.3, 40); answerTone(); navigator.vibrate?.(60);
     const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
     clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK)];
-    const [hello] = LINES.hello[lang] || LINES.hello.en;
-    history = [{ role: 'assistant', text: hello }];
-    bubble('friend', hello); character.gesture('wave');
+    const opening = await Promise.race([known, new Promise(done => setTimeout(done, 2000))]);
+    if (call !== mine || history.length) return; // the child was faster
+    const [hello] = LINES.hello[lang] || LINES.hello.en, tapped = opening && first;
+    if (tapped) { bubble('child', first.text); history = [{ role: 'user', text: first.text }]; }
+    character.gesture('wave');
     if (problem) typing(true);
-    const greeting = sayFixed(hello);
+    const greeting = sayParts(opening || { parts: [{ text: hello, fixed: true }], mood: 'happy', ask: true }, mine), begun = history;
     if (problem) note(problem);
     const finished = await greeting;
     if (call !== mine) return;
-    const first = feeling; feeling = '';
-    if (first && history.length === 1 && !turn && !ear?.spoken) return ask(first);
-    listen(); if (history.length === 1) family.greeted(); if (finished) smile();
+    if (first && !tapped && history === begun && !turn && !ear?.spoken) return ask(first.text);
+    listen(); if (history === begun && !first && (!opening || opening.ask)) family.greeted(); if (finished && mood !== 'caring') smile();
   }
 
   // Keeps a phone's screen on during a call. The browser drops this when the page is hidden, so it is asked again.
@@ -694,27 +720,34 @@
     old?.timers?.forEach(clearInterval);
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
-    feeling = ''; family.heard(); family.ended(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
+    feeling = null; family.heard(); family.ended(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
   }
 
   function zoom() {
     fullBody = !fullBody;
     $('stage').classList.toggle('full', fullBody);
-    $('zoom').textContent = fullBody ? 'Close up' : 'Full body';
+    buttons.say($('zoom-text'), fullBody ? 'closeup' : 'fullbody');
   }
 
-  let locked = false; // the parent chose the language, so the child cannot change it
-  // What the parent chose on the parent page, or "" when the child may choose. It also works while the child is here.
-  function parentLanguage(code) {
-    const chosen = languages.includes(code);
-    if (chosen && code !== lang) {
-      if (call && !free()) return; // not in the middle of a sentence: the next news tries again
-      setLanguage(code);
-      if (call) { quiet(); listen(); } else if (character && $('stage').dataset.view === 'home') { inviting++; stopSpeech(); line = 0; invite(0.4); }
-    }
-    if (locked !== chosen) { locked = chosen; showTongue(); }
+  let known = ''; // what the parent chose last
+  // The languages that the parent chose for the child: Elvo begins with the first one, and the child may change to the others. None: the child may choose from all. It also works while the child is here.
+  function parentLanguages(codes) {
+    codes = codes.filter(code => spoken.includes(code));
+    if (codes.join() === known) return;
+    const first = codes[0] !== known.split(',')[0], options = codes.length ? codes : spoken, next = codes.length && first || !options.includes(lang) ? options[0] : lang;
+    if (next !== lang && call && !free()) return; // not in the middle of a sentence: the next news tries again
+    const changed = next !== lang;
+    known = codes.join(); languages = options; drawLanguages();
+    if (!changed) return showTongue();
+    setLanguage(next);
+    if (call) { quiet(); listen(); } else if (character && $('stage').dataset.view === 'home') { inviting++; stopSpeech(); line = 0; invite(0.4); }
   }
-  function showTongue() { family.language(lang); $('tongue').textContent = OWN[lang]; $('tongue').disabled = locked || languages.length < 2; $('language').hidden = locked || languages.length < 2; press('language', lang); }
+  function drawLanguages() {
+    $('language').replaceChildren();
+    addButtons('language', Object.fromEntries(languages.map(code => [code, OWN[code]])), code => { setLanguage(code); if (!character) return; inviting++; stopSpeech(); line = 0; wakeSound(); clicked = true; invite(0.2); });
+    for (const b of $('language').children) b.lang = b.dataset.name;
+  }
+  function showTongue() { family.language(lang); buttons.language(lang); $('tongue').textContent = OWN[lang]; $('tongue').disabled = $('language').hidden = languages.length < 2; press('language', lang); }
   function setLanguage(code) {
     lang = code; tongue = Object.keys(CODES).find(name => CODES[name] === code); showTongue();
     try { localStorage.setItem('language', code); } catch { /* not allowed: only for this visit */ }
@@ -786,7 +819,7 @@
     picked = null; $('choose').showModal();
   }
   async function chosen() {
-    if (!picked) { feeling = ''; return invite(8); } // closed without a choice
+    if (!picked) { feeling = null; return invite(8); } // closed without a choice
     $('start').disabled = true;
     const here = await useEngine(picked);
     $('start').disabled = false;
@@ -809,17 +842,17 @@
   const [LINES, { words: WORDS, lessons: LESSONS }] = await texts
     .catch(() => [{ hello: { en: ['Hi!'] }, invite: { en: ['Hi!'] }, waiting: { en: [] } }, { words: {}, lessons: [] }]);
   lessons = createLessons({
-    lines: LINES, words: WORDS, show: drawBoard, listen,
+    lines: LINES, words: WORDS, show: drawBoard, listen, feeling: () => call?.feeling,
     say: text => { dropEarly(ear); ear = null; return sayFixed(text); },
     gesture: name => { setMode('idle'); $('state').textContent = 'Teaching'; character.gesture(name); },
   });
   canStream = Boolean(status.live);
-  if (status.languages?.length) languages = status.languages.filter(code => OWN[code]);
+  if (status.languages?.length) spoken = status.languages.filter(code => OWN[code]);
+  const parents = (me?.languages || []).filter(code => spoken.includes(code));
+  known = parents.join(); languages = parents.length ? parents : spoken;
   let before; try { before = localStorage.getItem('language'); } catch { /* not allowed */ }
-  locked = languages.includes(me?.language);
-  lang = [me?.language, before, navigator.language.slice(0, 2), 'en'].find(code => languages.includes(code)) || languages[0];
-  addButtons('language', Object.fromEntries(languages.map(code => [code, OWN[code]])), code => { setLanguage(code); if (!character) return; inviting++; stopSpeech(); line = 0; wakeSound(); clicked = true; invite(0.2); });
-  for (const b of $('language').children) b.lang = b.dataset.name;
+  lang = [parents[0], before, navigator.language.slice(0, 2), 'en'].find(code => languages.includes(code)) || languages[0];
+  drawLanguages();
   showTongue(); $('tongue').onclick = nextLanguage;
   let only = { true: 'rive', false: 'blender' }[status.riva_animation];
   $('engine').parentElement.hidden = Boolean(only);
@@ -842,12 +875,16 @@
   const openCall = only ? () => startCall() : choose;
   $('start').onclick = openCall; $('start').disabled = false;
   family.start({
-    announce, free, language: parentLanguage, calling: () => Boolean(call?.connected), call: () => { if (!call && !$('start').disabled) openCall(); },
-    feel(text) { // a tapped face: during a call it is said at once, on the home page it starts the call
-      if (call) { if (call.connected) ask(text); return; }
+    announce, free, languages: parentLanguages, calling: () => Boolean(call?.connected), call: () => { if (!call && !$('start').disabled) openCall(); },
+    feel(text, mood) { // a tapped face: during a call it is answered at once, on the home page it starts the call
+      if (call) { if (call.connected) feels(text, mood); return; }
       if ($('start').disabled) return;
-      feeling = text; wakeSound(); openCall();
+      feeling = { text, mood }; wakeSound(); openCall();
     },
+  });
+  play.start({
+    actor: document.querySelector('.actor'), place: () => { const view = $('stage').dataset.view; return view === 'home' && !call ? view : view === 'call' && call?.connected && mood !== 'caring' ? view : ''; },
+    cheer: () => character.gesture('cheer'), laugh: () => { smile(true); character.gesture('giggle'); }, smile: () => smile(true),
   });
   for (const b of document.querySelectorAll('#choose [data-name]')) b.onclick = () => { picked = b.dataset.name; wakeSound(); $('choose').close(); };
   // A tap on the name changes to the other character until the page is reloaded, also during a call.

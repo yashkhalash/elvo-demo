@@ -5,9 +5,9 @@ require(path.join(web, 'lessons.js'));
 const { words, lessons } = JSON.parse(fs.readFileSync(path.join(web, 'lessons.json'))), lines = JSON.parse(fs.readFileSync(path.join(web, 'lines.json')));
 const lesson = id => lessons.find(l => l.id === id), settle = async () => { for (let i = 0; i < 60; i++) await null; };
 
-function start(manual = false) {
+function start(manual = false, feeling = '') {
   const log = { said: [], shown: [], listens: 0, timers: [] };
-  const it = createLessons({ lines, words, show: b => log.shown.push(b), say: async t => { log.said.push(t); return true; }, gesture() {}, listen: () => { log.listens++; },
+  const it = createLessons({ lines, words, show: b => log.shown.push(b), say: async t => { log.said.push(t); return true; }, gesture() {}, listen: () => { log.listens++; }, feeling: () => feeling,
     setTimer: (f, ms) => { if (manual && ms >= 4000) log.timers.push(f); else queueMicrotask(f); } });
   return { it, log };
 }
@@ -17,16 +17,27 @@ function start(manual = false) {
     await it.teach(l, lang); await settle();
     assert.deepEqual(log.said, [l.steps[lang][0].say, l.steps[lang].at(-1).say]); // the steps between are silent
     assert(it.working());
-    for (const e of l.exercises || []) {
+    for (const [i, e] of (l.exercises || []).entries()) {
       const wrong = e.choices.find(c => c !== e.right);
       assert(it.hears(words[wrong][lang][0])); await settle();
-      assert.equal(log.said.at(-1), lines.retry[lang][0]);
+      assert.equal(log.said.at(-1), i ? (e.hint || l.hint)[lang] : lines.retry[lang][0]); // from the second mistake on, a hint
       assert.deepEqual(log.shown.at(-1).wrong, [wrong]);
       it.choose(e.right); await settle();
     }
     if (l.exercises) { assert(!it.working()); assert.equal(log.said.at(-1), lines.finished[lang][0]); }
     else assert(!it.hears('a ball')); // open questions go to the AI
     assert(log.listens > 0);
+  }
+  { // a child who has a hard time gets the hint at once and a shorter lesson, and many mistakes bring a break
+    for (const [feeling, solved] of [['tired', 1], ['frustrated', 2], ['discouraged', 2], ['happy', 3]]) {
+      const { it, log } = start(false, feeling), l = lesson('add'); await it.teach(l, 'en'); let done = 0;
+      it.choose('6'); await settle(); assert.equal(log.said.at(-1), feeling === 'happy' ? lines.retry.en[0] : l.hint.en); assert.deepEqual(log.shown.at(-1).choices, l.exercises[0].choices);
+      while (it.working()) { it.choose(l.exercises[done++].right); await settle(); }
+      assert.equal(done, solved, feeling); assert.equal(log.said.at(-1), (feeling === 'happy' ? lines.finished : lines.rest).en[0]);
+    }
+    const { it, log } = start(), l = lesson('colours'); await it.teach(l, 'en');
+    for (const e of l.exercises.slice(0, 2)) { for (const key of e.choices) if (key !== e.right) { it.choose(key); await settle(); } assert.equal(log.said.at(-1), e.hint.en); it.choose(e.right); await settle(); }
+    assert(!it.working()); assert.equal(log.said.at(-1), lines.rest.en[0]);
   }
   { // whole sentences, and words that are not an answer
     const { it } = start(); await it.teach(lesson('add'), 'en');

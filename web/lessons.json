@@ -32,6 +32,7 @@
      {"say": "المس كل نجمة مرة واحدة، وقل رقمًا في كل مرة.", "board": "⭐ 1   ⭐ 2   ⭐ 3"},
      {"say": "الرقم الأخير يخبرك كم نجمة هناك. ثلاث نجوم!", "board": "⭐⭐⭐ = 3"},
      {"say": "الآن دورك! كم تفاحة ترى؟ خذ وقتك.", "board": "🍎 🍎 🍎 🍎 🍎"}]},
+   "hint": {"en": "A little hint: touch each one, and count slowly.", "fr": "Un petit indice : touche chacun, et compte doucement.", "ar": "تلميح صغير: المس كل واحد، وعُدّ ببطء."},
    "exercises": [
      {"board": "🍎 🍎 🍎 🍎 🍎", "choices": ["4", "5", "6"], "right": "5", "solved": "🍎 🍎 🍎 🍎 🍎 = 5"},
      {"board": "🐸 🐸 🐸 🐸", "choices": ["3", "4", "5"], "say": {"en": "How many frogs do you see?", "fr": "Combien de grenouilles vois-tu ?", "ar": "كم ضفدعًا ترى؟"}, "right": "4", "solved": "🐸 🐸 🐸 🐸 = 4"},
@@ -54,6 +55,7 @@
      {"say": "جاءت قطة أخرى لتلعب!", "board": "🐱🐱 + 🐱"},
      {"say": "عدها كلها. الآن هناك ثلاث قطط!", "board": "🐱🐱 + 🐱 = 3"},
      {"say": "دورك الآن! كم سمكة هناك معًا؟ خذ وقتك.", "board": "🐟🐟🐟 + 🐟🐟 = ?"}]},
+   "hint": {"en": "A little hint: count all the fish, one by one.", "fr": "Un petit indice : compte tous les poissons, un par un.", "ar": "تلميح صغير: عُدّ كل الأسماك، واحدة واحدة."},
    "exercises": [
      {"board": "🐟🐟🐟 + 🐟🐟 = ?", "choices": ["4", "5", "6"], "right": "5", "solved": "🐟🐟🐟 + 🐟🐟 = 5"},
      {"board": "🐟🐟 + 🐟🐟 = ?", "choices": ["3", "4", "5"], "right": "4", "solved": "🐟🐟 + 🐟🐟 = 4"},
@@ -92,8 +94,8 @@
      {"say": "الأحمر والأصفر يصنعان البرتقالي.", "board": "🔴 + 🟡 = 🟠"},
      {"say": "ماذا يصنع الأحمر والأزرق؟ فكر، أو جرب بالألوان!", "board": "🔴 + 🔵 = ؟"}]},
    "exercises": [
-     {"board": "🔴 + 🔵 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟣", "solved": "🔴 + 🔵 = 🟣"},
-     {"board": "🔵 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "say": {"en": "What do blue and yellow make?", "fr": "Que font le bleu et le jaune ?", "ar": "ماذا يصنع الأزرق والأصفر؟"}, "right": "🟢", "solved": "🔵 + 🟡 = 🟢"},
-     {"board": "🔴 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "say": {"en": "What do red and yellow make?", "fr": "Que font le rouge et le jaune ?", "ar": "ماذا يصنع الأحمر والأصفر؟"}, "right": "🟠", "solved": "🔴 + 🟡 = 🟠"}]}
+     {"board": "🔴 + 🔵 = ?", "choices": ["🟢", "🟠", "🟣"], "right": "🟣", "hint": {"en": "A little hint: I have a colour like this!", "fr": "Un petit indice : je suis un peu de cette couleur !", "ar": "تلميح صغير: لوني يشبه هذا اللون!"}, "solved": "🔴 + 🔵 = 🟣"},
+     {"board": "🔵 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "say": {"en": "What do blue and yellow make?", "fr": "Que font le bleu et le jaune ?", "ar": "ماذا يصنع الأزرق والأصفر؟"}, "right": "🟢", "hint": {"en": "A little hint: a frog can have this colour.", "fr": "Un petit indice : une grenouille peut avoir cette couleur.", "ar": "تلميح صغير: قد يكون الضفدع بهذا اللون."}, "solved": "🔵 + 🟡 = 🟢"},
+     {"board": "🔴 + 🟡 = ?", "choices": ["🟢", "🟠", "🟣"], "say": {"en": "What do red and yellow make?", "fr": "Que font le rouge et le jaune ?", "ar": "ماذا يصنع الأحمر والأصفر؟"}, "right": "🟠", "hint": {"en": "A little hint: a carrot has this colour.", "fr": "Un petit indice : une carotte a cette couleur.", "ar": "تلميح صغير: للجزر هذا اللون."}, "solved": "🔴 + 🟡 = 🟠"}]}
  ]
 }

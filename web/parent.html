@@ -5,7 +5,8 @@
 <title>Elvo for parents</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fdece2">
-<link rel="icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icons/icon-192.png?v=2" sizes="192x192" type="image/png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="theme.css">
 <style>
@@ -20,7 +21,7 @@ p{margin:0;overflow-wrap:anywhere}
 .page{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100dvh;align-items:start}
 .side{position:sticky;top:0;display:flex;flex-direction:column;gap:26px;height:100dvh;padding:24px 16px;overflow-y:auto;background:linear-gradient(#fffaf7,#f3e9fd);box-shadow:1px 0 0 #e3d4f6,8px 0 30px #7d52bd14}
 .brand{display:flex;align-items:center;gap:12px;padding:0 6px}
-.brand .mini{flex:none;width:56px;height:56px;padding:7px 4px 0;border-radius:18px;background:linear-gradient(var(--glow),var(--blush));overflow:hidden}.brand b{display:block;font:600 24px/1.1 Fredoka,Nunito,sans-serif}
+.brand .mini{flex:none;width:68px;box-shadow:0 4px 12px #4a2f8640}.brand b{display:block;font:600 24px/1.1 Fredoka,Nunito,sans-serif}
 .menu{display:grid;gap:6px}
 .menu button{position:relative;display:flex;align-items:center;gap:12px;min-height:50px;padding:0 16px;border:0;border-radius:16px;background:none;color:var(--ink);font:600 17px/1.2 Fredoka,Nunito,sans-serif;text-align:start;cursor:pointer;transition:background .15s}
 .menu button:hover{background:#ffffffb3}
@@ -33,7 +34,7 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 /* The top panel is the place where Elvo lives. */
 .top{position:relative;display:grid;align-content:center;min-height:150px;padding:20px 250px 20px 32px;border-radius:26px;background:#fdece2 url(background.jpg) 50% 34%/cover;box-shadow:var(--panel);overflow:hidden}
 .top .muted{color:var(--ink);font-size:17px}
-.top img{position:absolute;right:38px;top:12px;width:176px;height:auto;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
+.top .waving{position:absolute;right:38px;bottom:-22px;width:176px;transform-origin:50% 100%;animation:sway 6s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:rotate(-1.200deg)}50%{transform:rotate(1.200deg)}}
 /* The numbers of the day. Each one opens its part. */
 .tiles{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
@@ -51,7 +52,7 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 @media(max-width:980px){
  .page{grid-template-columns:minmax(0,1fr);padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  .side{position:static;height:auto;flex-direction:row;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;overflow:visible;box-shadow:0 1px 0 #e3d4f6}
- .brand .mini{width:46px;height:46px;border-radius:15px}.brand b{font-size:21px}
+ .brand .mini{width:52px}.brand b{font-size:21px}
  .out{margin:0;margin-inline-start:auto;padding:0 12px}
  main{padding:16px 14px}
  .menu{position:fixed;z-index:4;left:0;right:0;bottom:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#fffaf7;box-shadow:0 -1px 0 #e3d4f6,0 -8px 26px #7d52bd1f}
@@ -60,7 +61,7 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 }
 @media(max-width:760px){.view{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){main,.view,.column{gap:14px}.tiles{gap:10px}.tile{grid-template-columns:minmax(0,1fr);gap:4px;padding:14px}.tile i{grid-row:auto;width:42px;height:42px;border-radius:14px;font-size:21px}.tile b{font-size:20px}
- .top{min-height:128px;padding:16px 132px 16px 20px}.top img{right:8px;top:12px;width:122px}}
+ .top{min-height:128px;padding:16px 132px 16px 20px}.top .waving{right:8px;bottom:-8px;width:124px}}
 /* Alert */
 .alert{display:flex;gap:18px;align-items:flex-start;padding:20px 24px;border-radius:26px;background:#fff0ed;box-shadow:0 0 0 3px var(--coral-deep),0 10px 26px #b8483f2e;animation:settle .5s cubic-bezier(.3,1.5,.5,1)}
 .alert .bell{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:22px;background:var(--coral);font-size:30px;animation:bell 1.6s ease-in-out infinite}
@@ -70,6 +71,7 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 .plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff3d6;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
 .plan[data-state=approved] .status{background:var(--lilac)}.plan[data-state=declined] .status{background:#f1e8e5}
 .plan[data-state=proposed]{box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}
+.plan-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.plan .plan-line .status{margin:0}.plan-line .toy{min-height:44px;padding:0 18px;font-size:16px}
 .why{margin:12px 0 18px;padding:13px 18px;border-radius:20px 20px 20px 6px;background:#f1e8fc}
 .why b{display:block;font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--violet)}
 .answer{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}.answer .toy{flex:1 1 150px;min-height:60px;font-size:20px}
@@ -85,15 +87,18 @@ small,.muted{color:var(--soft);font-size:15px}
 .story li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
 .story .pic{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#f1e8fc;font-size:20px}.story .pic:has(svg){background:none}
 .story b{display:block;font:600 16px/1.3 Fredoka,Nunito,sans-serif}
-/* The language of the child */
-.speak{display:grid;gap:10px}
+/* The languages of the child */
+.knows{display:grid;gap:4px}.knows b{font:600 16px/1.3 Fredoka,Nunito,sans-serif}.knows p{font-size:15px;line-height:1.35}
+.tongue{display:grid;align-content:start;justify-items:center;gap:12px}.tongue .toy{width:100%}
+.star{min-height:44px;padding:0 12px;border:2px dashed #b99ae8;border-radius:16px;background:#ffffff80;color:var(--violet);font:600 14.5px/1.2 Fredoka,Nunito,sans-serif;cursor:pointer}.star:hover{background:#fff}
+.star[aria-pressed=true]{border:2px solid var(--glow-deep);background:var(--glow);color:var(--ink);cursor:default}
 .tongues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:4px}
 .tongues .toy{position:relative;display:grid;justify-items:center;align-content:center;gap:7px;min-height:104px;padding:12px 6px;border-radius:24px}
 .tongues .hi{padding:5px 12px;border-radius:14px 14px 14px 4px;background:var(--tint);font:600 17px/1.3 Fredoka,Nunito,system-ui,sans-serif}
 .tongues small{font:600 15px/1.2 Fredoka,Nunito,system-ui,sans-serif;color:inherit}
-.tongues [aria-pressed=true]{--edge-colour:var(--deep);background:var(--violet);color:#fff}
-.tongues [aria-pressed=true] .hi{color:var(--ink);animation:say-hi .6s cubic-bezier(.3,1.6,.5,1)}
-.tongues [aria-pressed=true]::after{content:"✓";position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--glow);color:var(--ink);font-size:16px;box-shadow:0 0 0 3px var(--paper)}
+.tongues .toy[aria-pressed=true]{--edge-colour:var(--deep);background:var(--violet);color:#fff}
+.tongues .toy[aria-pressed=true] .hi{color:var(--ink);animation:say-hi .6s cubic-bezier(.3,1.6,.5,1)}
+.tongues .toy[aria-pressed=true]::after{content:"✓";position:absolute;right:-6px;top:-8px;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--glow);color:var(--ink);font-size:16px;box-shadow:0 0 0 3px var(--paper)}
 @keyframes say-hi{40%{transform:scale(1.18) rotate(-5deg)}}
 /* My child */
 .mychild{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,2.2fr);gap:18px 26px;align-items:center}
@@ -102,7 +107,7 @@ small,.muted{color:var(--soft);font-size:15px}
 .who h2{font-size:28px;overflow-wrap:anywhere}
 .who .toy{margin-top:10px;min-height:44px;font-size:16px;padding:0 18px}
 .details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
-.details div{padding:12px 16px;border-radius:22px;background:var(--tint)}
+.details div:last-child:nth-child(odd){grid-column:1/-1}.details div{padding:12px 16px;border-radius:22px;background:var(--tint)}
 .details dt{font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--soft)}.details dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 .details .empty dd{font-weight:500;color:var(--soft)}
 #sample{grid-column:1/-1;padding:10px 16px;border-radius:16px;background:#fff3d6;color:var(--ink)}
@@ -144,15 +149,15 @@ input[type=date],input[type=time]{padding-right:10px}
 ::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.65}
 select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#fff url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d52bd' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") right 12px center/18px no-repeat}
 .problem{color:#a3261b;font-weight:700}
-/* The window for the week: its title and buttons stay, and only the middle scrolls. */
-#profile{width:min(720px,calc(100vw - 24px));height:min(860px,calc(100dvh - 32px));max-height:none;padding:0;overflow:hidden}
-#profile form{display:flex;flex-direction:column;gap:0;height:100%}
-#profile header{flex:none;display:flex;align-items:center;gap:14px;padding:18px 24px;background:linear-gradient(100deg,#e6d8f8,#fbe0ea)}
-#profile header div{flex:1}#profile header .mini{width:56px;flex:none}#profile header p{line-height:1.3}
+/* The windows for the week and for the plan: their title and buttons stay, and only the middle scrolls. */
+.sheet{width:min(720px,calc(100vw - 24px));height:min(860px,calc(100dvh - 32px));max-height:none;padding:0;overflow:hidden}
+.sheet form{display:flex;flex-direction:column;gap:0;height:100%}
+.sheet header{flex:none;display:flex;align-items:center;gap:14px;padding:18px 24px;background:linear-gradient(100deg,#e6d8f8,#fbe0ea)}
+.sheet header div{flex:1}.sheet header .mini{width:56px;flex:none}.sheet header p{line-height:1.3}
 .shut{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);font-size:18px;cursor:pointer}.shut:hover{background:#f7f1fd}
 .scroll{flex:1;min-height:0;display:grid;align-content:start;gap:18px;padding:22px 24px 26px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c9b0e6 transparent}
-#profile footer{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:14px 24px 20px;border-top:2px solid #eee3fc}
-#profile footer .problem{flex:1 1 200px}#profile footer .problem:empty{flex-basis:0}#profile footer .toy{min-width:130px}
+.sheet footer{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:12px;padding:14px 24px 20px;border-top:2px solid #eee3fc}
+.sheet footer .problem{flex:1 1 200px}.sheet footer .problem:empty{flex-basis:0}.sheet footer .toy{min-width:130px}
 .part{display:grid;gap:14px;margin:0;padding:18px;border:0;border-radius:26px;background:var(--tint,#f7f1fd)}
 .part.homework{--tint:#ebebfc}.part.sports{--tint:#f3e8fb}.part.exams{--tint:#fce9f3}
 /* A float puts the title inside the coloured box, which a legend does not do by itself. */
@@ -164,6 +169,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 .line-row{display:grid;grid-template-columns:minmax(0,1fr) 172px 44px;gap:8px;align-items:center;animation:drop .35s cubic-bezier(.3,1.4,.5,1)}
 .line-row.sport{grid-template-columns:minmax(0,1fr) 44px;gap:12px 8px;padding:14px;border-radius:20px;background:#ffffffa6}
 .line-row.sport>.two,.line-row.sport>.days{grid-column:1/-1}
+.trio{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr)}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .days button{height:44px;padding:0;border:2px solid #d9c8f5;border-radius:14px;background:#fff;color:inherit;font:600 14px Fredoka,Nunito,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
 .days button:hover{border-color:var(--violet)}.days button:active{transform:scale(.92)}
@@ -171,22 +177,37 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 .remove{width:44px;height:44px;border:0;border-radius:14px;background:none;color:#8c2f26;font-size:17px;cursor:pointer}.remove:hover{background:#ffe3de}
 .add{min-height:46px;padding:0 18px;border:2px dashed #b99ae8;border-radius:16px;background:#ffffff80;color:var(--violet);font:600 16px Fredoka,Nunito,sans-serif;cursor:pointer}.add:hover{background:#fff;border-style:solid}
 @media(max-width:560px){
- #profile{width:100vw;max-width:none;height:100dvh;margin:0;border-radius:0}
- #profile header,.scroll,#profile footer{padding-inline:16px}#profile footer{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#profile footer .toy{flex:1;min-width:0}
- #profile header p{display:none}
+ .sheet{width:100vw;max-width:none;height:100dvh;margin:0;border-radius:0}
+ .sheet header,.scroll,.sheet footer{padding-inline:16px}.sheet footer{padding-bottom:calc(16px + env(safe-area-inset-bottom))}.sheet footer .toy{flex:1;min-width:0}
+ .sheet header p{display:none}
  .part{padding:16px 14px}
  .about{grid-template-columns:minmax(0,1fr) 84px}
  .line-row:not(.sport){grid-template-columns:minmax(0,1fr) 44px;padding:12px;border-radius:20px;background:#ffffffa6}.line-row:not(.sport) input[type=date]{grid-column:1/-1;grid-row:2}
  .line-row.sport{padding:12px}.days{gap:4px}.days button{font-size:12.5px}
- .two{gap:10px}input[type=time]{padding-inline:10px 6px}
+ .two{gap:10px}.trio{grid-template-columns:repeat(2,minmax(0,1fr))}.trio label:first-child{grid-column:1/-1}input[type=time]{padding-inline:10px 6px}
  .mood{grid-template-columns:80px minmax(0,1fr)}.card{padding:20px}
 }
+/* Elvo tells what a button did, at the top where it covers no menu on a phone */
+.toasts{position:fixed;z-index:98;left:0;right:0;top:calc(14px + env(safe-area-inset-top));display:grid;justify-items:center;padding:0 12px;pointer-events:none}
+.toast{pointer-events:auto;position:relative;display:grid;grid-template-columns:84px minmax(0,1fr) 44px;align-items:center;gap:12px;width:min(500px,100%);min-height:88px;padding:0 12px 0 14px;border-radius:32px;background:linear-gradient(100deg,#fff3d6,var(--blush) 55%,var(--lilac));box-shadow:0 7px 0 #c9b0e6,0 22px 44px #352a5c47;overflow:hidden;animation:toast-in .65s cubic-bezier(.3,1.5,.5,1)}
+.toast b{padding:12px 0;font:600 18px/1.25 Fredoka,Nunito,sans-serif;overflow-wrap:anywhere}
+.toast .shut{background:#ffffffa6}
+.toast-elvo{align-self:start;width:96px;margin:9px 0 0 -8px;height:79px;transform-origin:50% 100%;animation:toast-hop .7s .25s ease-in-out 3}
+.toast>i{position:absolute;left:73px;top:7px;font:normal 25px/1 system-ui;animation:toast-pop .6s .35s cubic-bezier(.3,1.7,.5,1) backwards}
+.toast.oops{background:linear-gradient(100deg,#fde3d6,var(--coral));box-shadow:0 7px 0 #e79a8f,0 22px 44px #352a5c47}
+.toast.oops .toast-elvo{animation:toast-no .5s .3s 2}
+.toast.gone{animation:toast-out .3s ease-in forwards}
+@keyframes toast-in{from{opacity:0;transform:translateY(-140%) scale(.8) rotate(-4deg)}}
+@keyframes toast-out{to{opacity:0;transform:translateY(-140%) scale(.9)}}
+@keyframes toast-hop{40%{transform:translateY(-7px) rotate(-3deg)}70%{transform:translateY(0) rotate(3deg)}}
+@keyframes toast-pop{from{opacity:0;transform:scale(0) rotate(-60deg)}}
+@keyframes toast-no{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 /* The child's PIN */
 .key{display:grid;gap:12px}
 .key.new{box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}
 #key-copied:empty{display:none}#key-copied{font-weight:700;font-size:15px}
 #pin-dialog form{text-align:center}
-#pin-dialog .mini{width:104px;margin:0 auto -6px}
+#pin-dialog .mini{width:112px;margin:0 auto 6px}
 #pin{min-height:74px;font-size:36px;text-align:center;letter-spacing:.45em;padding-left:calc(14px + .45em)}
 .answer.flat{margin:0}
 </style>
@@ -194,7 +215,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 <body>
 <div class="page" id="page" hidden>
   <div class="side">
-    <div class="brand"><div class="mini" data-elvo></div><div><b>Elvo</b><span class="muted" data-t="forParents"></span></div></div>
+    <div class="brand"><div class="mini"><span class="waving" aria-hidden="true"><img src="peek/body.webp" alt="" draggable="false"><img class="wave" src="peek/arm.webp" alt="" draggable="false"></span></div><div><b>Elvo</b><span class="muted" data-t="forParents"></span></div></div>
     <nav class="menu" id="menu" data-label="menu">
       <button type="button" id="go-today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/></svg><span data-t="todayTab"></span><i class="dot" id="dot-today" role="img" data-label="needsYou" hidden></i></button>
       <button type="button" id="go-child"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500q3.500 3 7 0M9 10h.01M15 10h.01"/></svg><span data-t="myChild"></span></button>
@@ -204,7 +225,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     <button type="button" class="out" id="out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg><span data-t="out"></span></button>
   </div>
   <main>
-    <header class="top"><h1 id="hello" dir="auto"></h1><p id="today" class="muted"></p><img src="mascot.webp" width="459" height="605" alt=""></header>
+    <header class="top"><h1 id="hello" dir="auto"></h1><p id="today" class="muted"></p><span class="waving" aria-hidden="true"><img src="peek/body.webp" alt="" draggable="false"><img class="wave" src="peek/arm.webp" alt="" draggable="false"></span></header>
     <p class="problem" id="problem" role="alert"></p>
     <section class="alert" id="alert" role="alert" hidden>
       <div class="bell" aria-hidden="true">🔔</div>
@@ -222,7 +243,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
         <div class="thinking" id="thinking" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-t="thinking"></span></div>
         <div id="plan-none"><h2 data-t="noPlan"></h2><p class="muted" data-t="noPlanText"></p></div>
         <div id="plan-one" hidden>
-          <span class="status" id="plan-status" role="status"></span>
+          <div class="plan-line"><span class="status" id="plan-status" role="status"></span><button type="button" class="toy" id="edit-plan" data-t="editPlan"></button></div>
           <h2 id="plan-title" dir="auto"></h2>
           <div class="why"><b data-t="why"></b><span id="plan-reason" dir="auto"></span></div>
           <ol class="steps" id="plan-steps"></ol>
@@ -253,14 +274,13 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     </div>
 
     <div class="view" id="view-settings" hidden>
-      <section class="card speak"><h2 id="speak-title" data-t="speak"></h2><p class="muted" id="speak-text"></p><div class="tongues" id="tongues" role="group" aria-labelledby="speak-title"></div></section>
       <section class="card key" id="key"><h2 id="key-title"></h2><p id="key-text" class="muted"></p><div class="buttons"><button class="toy" id="key-set"></button><button class="toy" id="key-link" data-t="copyLink"></button></div><p id="key-copied" role="status"></p></section>
       <section class="card wide"><h3 data-t="again"></h3><p class="muted" data-t="againText" style="margin:6px 0 14px"></p><button class="toy no" id="reset" data-t="againDo"></button></section>
     </div>
   </main>
 </div>
 
-<dialog id="profile" aria-labelledby="profile-title">
+<dialog class="sheet" id="profile" aria-labelledby="profile-title">
   <form id="profile-form">
     <header><span class="mini" data-elvo></span><div><h2 id="profile-title" data-t="profile"></h2><p class="muted" data-t="profileText"></p></div><button type="button" class="shut" id="profile-shut" data-label="cancel">✕</button></header>
     <div class="scroll" id="profile-scroll">
@@ -269,6 +289,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
           <label class="wide"><span data-t="name"></span><input id="p-name" maxlength="30" autocomplete="off" required></label>
           <label><span data-t="age"></span><input id="p-age" type="number" min="3" max="12" required></label>
         </div>
+        <div class="knows"><b id="knows-title" data-t="knows"></b><p class="muted" data-t="knowsText"></p><div class="tongues" id="tongues" role="group" aria-labelledby="knows-title"></div></div>
         <div class="two">
           <label><span data-t="home"></span><input id="p-home" type="time" required></label>
           <label><span data-t="bed"></span><input id="p-bed" type="time" required></label>
@@ -283,6 +304,16 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     <footer><p class="problem" id="profile-problem" role="alert"></p><button type="button" class="toy" id="profile-close" data-t="cancel"></button><button class="toy yes" data-t="save"></button></footer>
   </form>
 </dialog>
+<dialog class="sheet" id="plan-dialog" aria-labelledby="plan-dialog-title">
+  <form id="plan-form">
+    <header><span class="mini" data-elvo></span><div><h2 id="plan-dialog-title" data-t="editPlan"></h2><p class="muted" id="plan-help"></p></div><button type="button" class="shut" id="plan-shut" data-label="cancel">✕</button></header>
+    <div class="scroll" id="plan-scroll">
+      <label><span data-t="planName"></span><input id="p-plan" maxlength="60" dir="auto" autocomplete="off" required></label>
+      <div class="part"><div class="rows" id="p-steps"></div><button type="button" class="add" id="add-step"><span aria-hidden="true">+</span> <span data-t="addStep"></span></button></div>
+    </div>
+    <footer><p class="problem" id="plan-problem" role="alert"></p><button type="button" class="toy" id="plan-cancel" data-t="cancel"></button><button class="toy yes" id="plan-save" data-t="save"></button></footer>
+  </form>
+</dialog>
 <dialog id="pin-dialog" aria-labelledby="pin-title">
   <form id="pin-form">
     <div class="mini" data-elvo></div>
@@ -294,7 +325,9 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
   </form>
 </dialog>
 <dialog id="sure" aria-labelledby="sure-title"><h2 id="sure-title" data-t="sure"></h2><p data-t="sureText" style="margin:10px 0 20px"></p><div class="answer" style="margin:0"><button class="toy no" id="sure-yes" data-t="againDo"></button><button class="toy" id="sure-no" data-t="cancel"></button></div></dialog>
+<div class="toasts" id="toasts" role="status"></div>
 <script src="faces.js"></script>
+<script src="buttons.js"></script>
 <script src="parent.js"></script>
 </body>
 </html>

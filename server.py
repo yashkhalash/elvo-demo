@@ -39,7 +39,7 @@ EARLY = {
 # What the pages of a family may change, with the kind of each value they send.
 CHANGES = {
     "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
-    "/api/parent/pin": {"pin": str}, "/api/parent/language": {"language": str}, "/api/parent/decide": {"plan": int, "approve": bool},
+    "/api/parent/pin": {"pin": str}, "/api/parent/decide": {"plan": int, "approve": bool}, "/api/parent/plan": {"plan": int, "title": str, "steps": list},
     "/api/parent/seen": {"alert": int}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {},
 }
 
@@ -197,13 +197,13 @@ class Handler(SimpleHTTPRequestHandler):
         """What the pages for the child and the parent show. Each has its own sign-in, and neither opens the other's page."""
         child, parent = self.family("child"), self.family("parent")
         if path == "/api/me":
-            return self.reply(200, {"accounts": bool(self.store), "role": "parent" if parent else "child" if child else ""} | ({"language": self.store.language(child)} if child and not parent else {}))
+            return self.reply(200, {"accounts": bool(self.store), "role": "parent" if parent else "child" if child else ""} | ({"languages": self.store.languages(child)} if child and not parent else {}))
         family, today = child if path == "/api/news" else parent, now.strftime("%Y-%m-%d")
         if not family:
             return self.reply(401, {"error": "Please sign in again."})
         plan, thinking = self.store.plan(family, today), self.agent.busy(family)
         if path == "/api/news":  # the reason is for the parent
-            return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "language": self.store.language(family)})
+            return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "languages": self.store.languages(family)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
         self.reply(200, {"account": account, "has_pin": has_pin, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
                          "progress": self.store.progress(family, today), "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
@@ -221,12 +221,12 @@ class Handler(SimpleHTTPRequestHandler):
                 raise Wrong("Please sign in again.", 401)
             if path == "/api/step":
                 self.store.tick(family, data["plan"], data["step"], data["done"] is True)
-            elif path == "/api/parent/language":
-                self.store.set_language(family, data["language"])
             elif path == "/api/parent/pin":
                 self.store.set_pin(family, data["pin"])
             elif path == "/api/parent/decide":
                 self.store.decide(family, data["plan"], data["approve"] is True)
+            elif path == "/api/parent/plan":
+                self.store.edit_plan(family, data["plan"], data["title"], data["steps"])
             elif path == "/api/parent/seen":
                 self.store.seen(family, data["alert"])
             elif path == "/api/parent/profile":
@@ -258,9 +258,11 @@ class Handler(SimpleHTTPRequestHandler):
         if self.locked():
             return
         routes = {
-            "/api/speak": lambda data, keep: self.voice.speak(data["text"], keep, data.get("mood") if data.get("mood") in MOODS else "happy"),
+            "/api/speak": lambda data, keep, shelf: self.voice.speak(data["text"], keep, data.get("mood") if data.get("mood") in MOODS else "happy", shelf),
             "/api/chat": lambda data: self.agent.talk(family, data["messages"], data.get("language"), data.get("lang"), local_now(data.get("now"))) if self.store else self.brain.reply(data["messages"], data.get("language")),
         }
+        if self.store:
+            routes["/api/hello"] = lambda data: self.agent.hello(family, data["mood"], data.get("lang"), local_now(data.get("now")), data.get("told") is True, data.get("calling") is True)
         changing = self.store and CHANGES.get(self.path)
         listening = self.path == "/api/listen"
         if self.path not in routes and not listening and changing is None:
@@ -295,17 +297,18 @@ class Handler(SimpleHTTPRequestHandler):
                 if any(type(data[name]) is not kind for name, kind in changing.items()):
                     raise TypeError
                 return self.change(self.path, data)
-            name, kind = ("text", str) if self.path == "/api/speak" else ("messages", list)
+            name, kind = {"/api/speak": ("text", str), "/api/hello": ("mood", str)}.get(self.path, ("messages", list))
             if not isinstance(data[name], kind):
                 raise TypeError
         except (ValueError, KeyError, TypeError):
             return self.reply(400, {"error": "The text could not be read."})
         keep = self.path == "/api/speak" and data.get("keep") is True and is_fixed(data["text"])
+        shelf = self.store.shelf(family, data["text"]) if self.store and self.path == "/api/speak" and not keep and not self.voice.demo else None
         if not (keep and self.voice.has(data["text"])):  # a kept line costs nothing
             if problem := self.over_limit():
                 return self.reply(429, {"error": problem})
         if self.path == "/api/speak":
-            return self.stream(routes[self.path](data, keep), keep)
+            return self.stream(routes[self.path](data, keep, shelf), keep or shelf is not None)
         self.answer(lambda: routes[self.path](data))
 
     def over_limit(self):

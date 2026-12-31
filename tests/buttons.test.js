@@ -1,0 +1,35 @@
+// Run with: node tests/buttons.test.js. The pictures and words on the buttons of the child's page, without a browser.
+const assert = require('node:assert'), fs = require('node:fs'), path = require('node:path');
+const web = path.join(__dirname, '../web'), html = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
+const element = (name, value) => ({ dataset: { [name]: value }, attributes: {}, setAttribute(key, text) { this.attributes[key] = text; } });
+const found = ['pic', 'word', 'say', 'hint'].flatMap(name => [...html.matchAll(new RegExp(` data-${name}="([^"]+)"`, 'g'))].map(match => element(name, match[1])));
+globalThis.document = { querySelectorAll: selector => found.filter(e => Object.keys(e.dataset).some(name => selector.includes(`[data-${name}]`))) };
+require(path.join(web, 'faces.js')); require(path.join(web, 'buttons.js'));
+
+buttons.draw();
+const pictures = found.filter(e => e.dataset.pic);
+assert.deepEqual([...new Set(pictures.map(e => e.dataset.pic))].sort(), ['end', 'hold', 'hush', 'learn', 'mute', 'out', 'plan', 'raise', 'send', 'start', 'type', 'zoom']);
+for (const e of pictures) {
+  assert.doesNotMatch(e.innerHTML, /undefined/); assert.match(e.innerHTML, /peek\/(bare|body)\.webp/, 'Elvo itself is on every button');
+  for (const [, file] of e.innerHTML.matchAll(/src="([^"]+)"/g)) assert(fs.existsSync(path.join(web, file)), file);
+  assert(/<svg/.test(e.innerHTML) || ['raise', 'hush'].includes(e.dataset.pic), e.dataset.pic);
+}
+const lights = pictures.flatMap(e => [...e.innerHTML.matchAll(/ id="(.+?)"/g)].map(match => match[1])); assert.equal(new Set(lights).size, lights.length);
+
+const feelings = [...MOOD_NAMES, 'frustrated', 'discouraged'].map(moodFace);
+assert.equal(new Set(feelings.map(face => face.replace(/\w+\d+(?=["')])/g, ''))).size, 9, 'every feeling looks different');
+for (const face of feelings) { const [, file] = face.match(/<image href="([^"]+)"/); assert(fs.existsSync(path.join(web, file)), 'the head of Elvo'); assert.doesNotMatch(face, /undefined/); }
+
+const steps = Object.keys(PLAN_KINDS), plan = [...steps, 'thinking', 'waiting', 'trophy', 'plan'].map(buttons.picture); // My plan
+for (const html of plan) { assert.match(html, /peek\/bare\.webp/); assert.match(html, /<svg/); assert.doesNotMatch(html, /undefined/); for (const [, file] of html.matchAll(/src="([^"]+)"/g)) assert(fs.existsSync(path.join(web, file)), file); }
+assert.equal(new Set(plan.map(html => html.replace(/\w+\d+(?=["')])/g, ''))).size, 11, 'every step looks different'); assert.match(buttons.step('unknown'), /<svg/);
+for (const page of ['index.html', 'parent.html']) assert.match(fs.readFileSync(path.join(web, page), 'utf8'), /src="faces\.js"[^]*src="buttons\.js"/, page);
+
+const names = Object.keys(buttons.WORDS.en).sort();
+for (const code of ['en', 'fr', 'ar']) assert.deepEqual(Object.keys(buttons.WORDS[code]).sort(), names, code);
+const shown = () => found.filter(e => !e.dataset.pic).map(e => e.textContent ?? e.placeholder ?? e.attributes['aria-label']);
+buttons.language('ar'); assert(shown().every(text => /\p{Script=Arabic}/u.test(text)), shown().join());
+const hold = found.find(e => e.dataset.word === 'hold'); buttons.language('fr'); buttons.say(hold, 'letgo'); assert.equal(hold.textContent, 'Lâche pour envoyer');
+buttons.language('hi'); assert.equal(hold.textContent, 'Let go to send'); // the languages without words of their own get English
+for (const name of ['app.js', 'index.html']) for (const [, word] of fs.readFileSync(path.join(web, name), 'utf8').matchAll(/buttons\.say\(\$\('[^']+'\), \w+ \? '(\w+)'/g)) assert(names.includes(word), word);
+console.log('The buttons work.');

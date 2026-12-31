@@ -37,6 +37,7 @@ RECORDED = {" ".join(line.split()): language for group in [
     *PHRASES.values(), *LINES.values(),
     *({language: [step["say"] for step in steps] for language, steps in lesson["steps"].items()} for lesson in LESSONS),
     *({language: [line] for language, line in exercise.get("say", {}).items()} for lesson in LESSONS for exercise in lesson.get("exercises", [])),
+    *({language: [line] for language, line in part.get("hint", {}).items()} for lesson in LESSONS for part in (lesson, *lesson.get("exercises", []))),
 ] for language, lines in group.items() for line in lines}
 
 
@@ -378,11 +379,15 @@ class Voice:
         """True if this line is kept, so saying it costs nothing."""
         return self._kept(" ".join(text.split())) is not None
 
+    @property
+    def who(self):
+        """The voice that speaks now. Each service has its own recordings."""
+        voice = self.voice_id if self.speaker.company == "ElevenLabs" else self.keys.get("INWORLD_VOICE", "")
+        return voice if self.service == "elevenlabs" else f"{self.service}\n{voice}"
+
     def _file(self, text):
         """The sound file of a fixed line. Another voice or other words give another name."""
-        voice = self.voice_id if self.speaker.company == "ElevenLabs" else self.keys.get("INWORLD_VOICE", "")
-        if self.service != "elevenlabs":  # each service has its own recordings
-            voice = f"{self.service}\n{voice}"
+        voice = self.who
         return self.folder / (hashlib.sha256(f"{voice}\n{text}".encode()).hexdigest()[:20] + ".wav")
 
     def _kept(self, text):
@@ -414,10 +419,11 @@ class Voice:
         except OSError as error:  # a host may not allow writing: then only the memory is used
             print(f"A fixed line could not be saved: {error}")
 
-    def speak(self, text, keep=False, mood="happy"):
+    def speak(self, text, keep=False, mood="happy", shelf=None):
         """Gives the speech in pieces, as they arrive: {"audio", "format", "mouths"}. mouths covers all the speech so far.
         keep is for the fixed lines of the page: they are made once, then they come from their files.
-        Recorded phrases inside a reply come from their files too, so only the personal words are bought."""
+        Recorded phrases inside a reply come from their files too, so only the personal words are bought.
+        shelf is a place in the database, for words that this family will hear again, see Shelf in store.py."""
         text = " ".join(text.split())
         if not any(c.isalnum() for c in text):
             raise VoiceError("Type something for the character to say.", 400)
@@ -425,6 +431,18 @@ class Voice:
             raise VoiceError(f"That is too long. Use {MAX_LETTERS} characters or fewer.", 400)
         if self.demo:
             yield piece(demo_speech(text))
+            return
+        if shelf:
+            saved = shelf.get(self.who)
+            if saved:
+                self.count("recorded", text)
+                yield from saved
+                return
+            pieces = []
+            for part in self.speak(text, mood=mood):
+                pieces.append(part)
+                yield part
+            shelf.put(self.who, pieces)  # only a whole line is saved
             return
         parts = [(text, True)] if keep else split_recorded(text)
         language = language_of(text)  # of the whole text, because a part may be too short to tell

@@ -1,5 +1,5 @@
 """What the app remembers for each family: its sign-in, profile, moods, plans and alerts. One SQLite file, no packages.
-What the child says is never saved here, only the mood and a short summary."""
+What the child says is never saved here, only the mood and a short summary. Answers of Elvo to general questions are kept, so the same question costs nothing the next time."""
 
 import hashlib
 import hmac
@@ -10,6 +10,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import zlib
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -19,11 +20,14 @@ from voice import ROOT, read_env
 DAY = 86400
 SIGNED_IN = {"child": 30 * DAY, "parent": DAY / 2}  # seconds until the visitor signs in again. The parent page closes sooner
 KEEP = 90 * DAY  # older moods, plans and alerts are deleted
+KEEP_ANSWERS, MOST_ANSWERS = 30 * DAY, 200  # answers to general questions, for each family
+MOST_SOUND = 100_000_000  # bytes of saved speech for all families together. Then the one that was not used for the longest time goes
 SAME_MOOD = 600  # seconds in which the same mood is not written down twice
 SAME_ALERT = 600  # seconds in which more signs of distress belong to the same alert
 TRIES, TRIES_TIME = {"password": 20, "pin": 10}, 900  # wrong ones for one family, and the seconds until they are forgotten
 KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
 LANGUAGES = ("en", "fr", "ar")
+MOST_ROWS = 10  # steps in a plan that the parent changed
 PIN = re.compile(r"[0-9]{4}")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 TABLES = """
@@ -33,7 +37,14 @@ create table if not exists moods (id integer primary key, family integer not nul
 create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
   title text not null, reason text not null, steps text not null, decided real);
 create table if not exists alerts (id integer primary key, family integer not null, at real not null, home integer not null, times integer not null, seen real);
+create table if not exists answers (family integer not null, question text not null, at real not null, answer text not null, primary key (family, question));
+create table if not exists sounds (family integer not null, words text not null, used real not null, voice text, size integer not null default 0, sound blob, primary key (family, words));
 """
+
+
+def mark(text):
+    """A fingerprint of the words, so the words themselves are not saved."""
+    return hashlib.sha256(" ".join(re.findall(r"\w+", text.lower())).encode()).hexdigest()
 
 
 class Wrong(Exception):
@@ -66,7 +77,7 @@ def sample(now, language="en"):
         "ar": ("تمارين الرياضيات", "قراءة قصة", "كرة القدم", "الرياضيات", "الحيوانات والرسم والفضاء"),
     }.get(language, ("Maths exercises", "Read a story", "Football", "Maths", "animals, drawing, space"))
     return {
-        "name": "Adam", "age": 9, "language": language, "home": "16:00", "bed": "20:30", "likes": words[4], "avoid": "",
+        "name": "Adam", "age": 9, "language": language, "languages": [language], "home": "16:00", "bed": "20:30", "likes": words[4], "avoid": "",
         "homework": [{"title": words[0], "due": day(1)}, {"title": words[1], "due": day(3)}],
         "sports": [{"title": words[2], "days": sorted({now.weekday(), (now.weekday() + 3) % 7}), "start": "17:30", "end": "18:30"}],
         "exams": [{"title": words[3], "date": day(3)}],
@@ -103,10 +114,12 @@ def check_profile(data):
     age = data.get("age")
     if type(age) is not int or not 3 <= age <= 12:
         raise Wrong("Elvo is for children from 3 to 12 years old.")
-    if data.get("language") not in LANGUAGES:
-        raise Wrong("Choose a language.")
+    language = data.get("language")
+    languages = data.get("languages", [language])
+    if not isinstance(languages, list) or not languages or any(code not in LANGUAGES for code in languages) or language not in languages:
+        raise Wrong("Choose at least one language, and the one that Elvo speaks first.")
     profile = {
-        "name": text(data.get("name"), 30, True), "age": age, "language": data["language"], "home": clock(data.get("home")), "bed": clock(data.get("bed")),
+        "name": text(data.get("name"), 30, True), "age": age, "language": language, "languages": [code for code in LANGUAGES if code in languages], "home": clock(data.get("home")), "bed": clock(data.get("bed")),
         "likes": text(data.get("likes"), 120), "avoid": text(data.get("avoid"), 120),
         "homework": [{"title": text(row.get("title"), 60, True), "due": date(row.get("due"))} for row in rows("homework")],
         "sports": [], "exams": [{"title": text(row.get("title"), 60, True), "date": date(row.get("date"))} for row in rows("exams")],
@@ -122,6 +135,27 @@ def check_profile(data):
             raise Wrong("Each activity must end after it starts.")
         profile["sports"].append({"title": text(row.get("title"), 60, True), "days": sorted(set(days)), "start": start, "end": end})
     return profile
+
+
+def check_steps(rows, old):
+    """The steps as the parent wrote them, in order of time, or Wrong. The parent may choose any time and length, unlike the AI. `was` is the number of the step before the change, so a finished one stays finished."""
+    if not isinstance(rows, list) or not 1 <= len(rows) <= MOST_ROWS:
+        raise Wrong(f"A plan needs 1 to {MOST_ROWS} steps.")
+    steps = []
+    for row in rows:
+        row = row if isinstance(row, dict) else {}
+        title, start, length, kind, was = " ".join(str(row.get("title", "")).split()), row.get("start"), row.get("minutes"), row.get("kind"), row.get("was")
+        if not title or len(title) > 60 or kind not in KINDS:
+            raise Wrong("Write a short name for each step.")
+        if not isinstance(start, str) or not TIME.fullmatch(start) or type(length) is not int or not 5 <= length <= 480 or minutes(start) + length > 1440:
+            raise Wrong(f'"{title}" needs a start time and 5 or more minutes, and must end before midnight.')
+        before = old[was] if type(was) is int and 0 <= was < len(old) else {}
+        steps.append({"start": start, "minutes": length, "kind": kind, "title": title} | {name: True for name in ("fixed", "done") if before.get(name)})
+    steps.sort(key=lambda step: step["start"])
+    for one, two in zip(steps, steps[1:]):
+        if minutes(one["start"]) + one["minutes"] > minutes(two["start"]):
+            raise Wrong(f'"{one["title"]}" and "{two["title"]}" are at the same time.')
+    return steps
 
 
 def scramble(secret, salt=None):
@@ -161,6 +195,8 @@ class Store:
                 db.execute("alter table families add column language text")
             for table in ("moods", "plans", "alerts"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
+            db.execute("delete from answers where at < ?", (clock() - KEEP_ANSWERS,))
+            db.execute("delete from sounds where used < ?", (clock() - KEEP_ANSWERS,))
             db.execute("delete from sessions where until < ?", (clock(),))
             for name, password, pin in accounts:
                 old = db.execute("select * from families where name = ?", (name,)).fetchone()
@@ -265,35 +301,60 @@ class Store:
 
     # ---- the family
 
-    def language(self, family):
-        """The language that the parent chose for the child, or "" when the child may choose."""
+    def languages(self, family):
+        """The languages of the child, as the parent chose them. The first one is what Elvo speaks when a call begins. Empty: not chosen yet, so the child may choose."""
         with self.open() as db:
             row = db.execute("select language, profile from families where id = ?", (family,)).fetchone()
-        return row["language"] or (json.loads(row["profile"]).get("language", "") if row["profile"] else "")
+        saved = json.loads(row["profile"]) if row["profile"] else {}
+        first = row["language"] or saved.get("language", "")
+        return [first, *(code for code in saved.get("languages", []) if code != first)] if first else []
 
-    def set_language(self, family, language):
-        if language not in LANGUAGES:
-            raise Wrong("Choose a language.")
-        with self.open() as db:
-            db.execute("update families set language = ? where id = ?", (language, family))
+    def language(self, family):
+        return next(iter(self.languages(family)), "")
 
     def profile(self, family, now, language="en"):
         """The profile, and True if it is still the sample. `language` is only used when the parent has not chosen one."""
-        language = self.language(family) or (language if language in LANGUAGES else "en")
+        chosen = self.languages(family) or [language if language in LANGUAGES else "en"]
         with self.open() as db:
             saved = db.execute("select profile from families where id = ?", (family,)).fetchone()["profile"]
-        return (json.loads(saved) | {"language": language}, False) if saved else (sample(now, language), True)
+        return (json.loads(saved) | {"language": chosen[0], "languages": [code for code in LANGUAGES if code in chosen]}, False) if saved else (sample(now, chosen[0]), True)
 
     def save_profile(self, family, data):
         profile = check_profile(data)
         with self.open() as db:
             db.execute("update families set profile = ?, language = ? where id = ?", (json.dumps(profile, ensure_ascii=False), profile["language"], family))
+            for table in ("answers", "sounds"):  # they may have the old name, or a topic that the parent does not want now
+                db.execute(f"delete from {table} where family = ?", (family,))
 
     def reset(self, family):
         with self.open() as db:
-            for table in ("moods", "plans", "alerts"):
+            for table in ("moods", "plans", "alerts", "answers", "sounds"):
                 db.execute(f"delete from {table} where family = ?", (family,))
             db.execute("update families set profile = null, language = null where id = ?", (family,))
+
+    # ---- what was said before. Each family has its own, so nothing about one child can reach another
+
+    def answer(self, family, question):
+        """The answer that Elvo gave to this question before, or None."""
+        with self.open() as db:
+            row = db.execute("select answer from answers where family = ? and question = ? and at > ?", (family, mark(question), self.clock() - KEEP_ANSWERS)).fetchone()
+        return json.loads(row["answer"]) if row else None
+
+    def keep_answer(self, family, question, answer):
+        with self.open() as db:
+            db.execute("insert or replace into answers values (?, ?, ?, ?)", (family, mark(question), self.clock(), json.dumps(answer, ensure_ascii=False)))
+            db.execute("delete from answers where family = ? and question not in (select question from answers where family = ? order by at desc limit ?)", (family, family, MOST_ANSWERS))
+
+    def allow_sound(self, family, text):
+        """From now on the speech of these words may be saved. Everything else that Elvo says is never saved."""
+        with self.open() as db:
+            db.execute("insert or ignore into sounds (family, words, used) values (?, ?, ?)", (family, hashlib.sha256(text.encode()).hexdigest(), self.clock()))
+
+    def shelf(self, family, text):
+        """Where the speech of these words is kept, or None when it may not be saved."""
+        words = hashlib.sha256(" ".join(text.split()).encode()).hexdigest()
+        with self.open() as db:
+            return Shelf(self, family, words) if db.execute("select 1 from sounds where family = ? and words = ?", (family, words)).fetchone() else None
 
     # ---- moods
 
@@ -346,6 +407,25 @@ class Store:
         if not done:
             raise Wrong("This plan was already answered, or there is a newer one.", 409)
 
+    def edit_plan(self, family, plan, title, rows):
+        """The parent changes the plan. One that waits still waits, a declined one waits again, and an approved one stays approved."""
+        title = " ".join(title.split())
+        if not title or len(title) > 60:
+            raise Wrong("Give the plan a short name.")
+        with self.open() as db:
+            row = db.execute("select * from plans where family = ? order by id desc limit 1", (family,)).fetchone()
+            if not row or row["id"] != plan:
+                raise Wrong("There is a newer plan. Close this window to see it.", 409)
+            old = json.loads(row["steps"])
+            steps = check_steps(rows, old)
+            if row["status"] != "approved":
+                db.execute("update plans set title = ?, steps = ?, status = 'proposed', decided = null where id = ?", (title, json.dumps(steps, ensure_ascii=False), plan))
+            elif title != row["title"] or steps != [{name: value for name, value in step.items() if name != "done" or value} for step in old]:
+                # a new number: a tick that the child sends for the old steps must not finish another one, and Elvo tells the child about the change
+                db.execute("update plans set status = 'replaced' where id = ?", (plan,))
+                db.execute("insert into plans (family, at, day, status, title, reason, steps, decided) values (?, ?, ?, 'approved', ?, ?, ?, ?)",
+                           (family, row["at"], row["day"], title, row["reason"], json.dumps(steps, ensure_ascii=False), row["decided"]))
+
     def tick(self, family, plan, step, done):
         """The child finished a step. Only in a plan that the parent approved."""
         with self.open() as db:
@@ -375,3 +455,25 @@ class Store:
     def seen(self, family, alert):
         with self.open() as db:
             db.execute("update alerts set seen = ? where id = ? and family = ? and seen is null", (self.clock(), alert, family))
+
+
+class Shelf:
+    """The place of one saved piece of speech in the database."""
+
+    def __init__(self, store, family, words):
+        self.store, self.family, self.words = store, family, words
+
+    def get(self, voice):
+        """The speech in this voice, or None."""
+        with self.store.open() as db:
+            row = db.execute("select sound from sounds where family = ? and words = ? and voice = ? and sound is not null", (self.family, self.words, voice)).fetchone()
+            if row:
+                db.execute("update sounds set used = ? where family = ? and words = ?", (self.store.clock(), self.family, self.words))
+        return json.loads(zlib.decompress(row["sound"])) if row else None
+
+    def put(self, voice, pieces):
+        sound = zlib.compress(json.dumps(pieces).encode(), 1)
+        with self.store.open() as db:  # only an update: if the parent started again in the meantime, nothing is saved
+            db.execute("update sounds set voice = ?, size = ?, sound = ?, used = ? where family = ? and words = ?", (voice, len(sound), sound, self.store.clock(), self.family, self.words))
+            while (db.execute("select sum(size) from sounds").fetchone()[0] or 0) > MOST_SOUND:
+                db.execute("delete from sounds where rowid = (select rowid from sounds where size > 0 order by used limit 1)")

@@ -1,42 +1,47 @@
-// Drawings used on every page: a face for each mood, Elvo's own face, the pictures of a plan, and the confetti.
+// Drawings used on every page: a face for each mood, Elvo's own picture, the pictures of a plan, and the confetti.
 (root => {
+  // Everything is made of the same soft clay as Elvo: light from the upper left, a lavender shade at the edge. `shape` is a path without a fill.
+  let clays = 0;
+  root.clay = (shape, colour) => {
+    const id = `clay${clays++}`; // each drawing has its own light, so it stays when another drawing is hidden or removed
+    return `<radialGradient id="${id}" cx=".36" cy=".26" r=".82"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".48" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#7a55ad" stop-opacity="0"/><stop offset="1" stop-color="#7a55ad" stop-opacity=".42"/></radialGradient>${shape.replaceAll('<path', `<path fill="${colour}"`)}${shape.replaceAll('<path', `<path fill="url(#${id})"`)}`;
+  };
+  // How Elvo looks with each feeling. The head is Elvo's own picture with an empty face, peek/blank.webp, and only the eyes and the mouth are drawn. They are a little larger than Elvo's, to be seen on a small button.
   const EYES = {
-    dots: '<ellipse cx="35" cy="46" rx="6" ry="8"/><ellipse cx="65" cy="46" rx="6" ry="8"/><g fill="#fff"><circle cx="37" cy="43" r="2.3"/><circle cx="67" cy="43" r="2.3"/></g>',
-    closed: '<g class="line"><path d="M27 47q8 7 16 0M57 47q8 7 16 0"/></g>',
-    joy: '<g class="line"><path d="M27 49q8-11 16 0M57 49q8-11 16 0"/></g>',
+    dots: '<ellipse cx="36.500" cy="41" rx="4.800" ry="4.300"/><ellipse cx="66.500" cy="41" rx="4.800" ry="4.300"/><g fill="#fff"><circle cx="38" cy="39.500" r="1.500"/><circle cx="68" cy="39.500" r="1.500"/></g>',
+    closed: '<g class="line"><path d="M31 41q5.500 5 11 0M61 41q5.500 5 11 0"/></g>',
+    joy: '<g class="line"><path d="M31 43q5.500-8 11 0M61 43q5.500-8 11 0"/></g>',
   };
-  const MOODS = { // colour, eyes, the rest of the face
-    happy: ['#ffe08c', EYES.dots, '<path class="line" d="M33 62q17 17 34 0"/>'],
-    excited: ['#fbb5a5', EYES.joy, '<path d="M32 59h36a18 18 0 0 1-36 0z"/><ellipse cx="50" cy="72" rx="9" ry="4.500" fill="#f4769a"/>'],
-    calm: ['#d3c0f2', EYES.closed, '<path class="line" d="M39 64q11 8 22 0"/>'],
-    tired: ['#c0c3f2', EYES.closed, '<ellipse cx="50" cy="67" rx="6" ry="7"/><path class="line" d="M76 22h11l-11 12h11" stroke-width="3.500"/>'],
-    worried: ['#fccfaf', EYES.dots, '<g class="line"><path d="M27 35l13-5M73 35l-13-5"/><path d="M36 68q4-6 9 0t9 0 9 0"/></g>'],
-    sad: ['#b5d2f4', EYES.dots, '<path class="line" d="M37 70q13-12 26 0"/><path d="M71 56q7 9 0 13-7-4 0-13z" fill="#fff"/>'],
-    angry: ['#f4a3b8', EYES.dots, '<g class="line"><path d="M26 32l15 6M74 32l-15 6"/><path d="M38 68q12-8 24 0"/></g>'],
+  const BLUSH = '<g fill="#f08fb4" opacity=".5"><ellipse cx="28" cy="50" rx="6" ry="3.600"/><ellipse cx="75" cy="50" rx="6" ry="3.600"/></g>', DROP = '#5aa2e8';
+  const MOODS = { // the colour behind Elvo, the eyes, the rest of the face
+    happy: ['#fbd873', EYES.dots, `${BLUSH}<path class="line" d="M41 51q10.500 11 21 0"/>`],
+    excited: ['#fba48f', EYES.joy, `${BLUSH}<path d="M40 50h23a11.500 12 0 0 1-23 0z"/><ellipse cx="51.500" cy="58.500" rx="6" ry="3" fill="#f29ab8"/><g fill="#fff6d2"><path d="M14 15l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"/><path d="M88 11l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></g>`],
+    calm: ['#a5dcc5', EYES.closed, '<path class="line" d="M45 53q6.500 5 13 0"/>'],
+    tired: ['#9fa3e6', EYES.closed, '<ellipse cx="51.500" cy="55" rx="4.500" ry="5.500"/><g class="line"><path d="M79 9h11L79 22h11"/><path d="M71 1.500h6.500l-6.500 7.500h6.500"/></g>'],
+    worried: ['#f9bd8a', EYES.dots, `<g class="line"><path d="M30 33l10-4M73 33l-10-4"/><path d="M42 55q3.200-5 6.400 0t6.400 0 6.400 0"/></g><path fill="${DROP}" d="M82 26q6 8 0 11.500-6-3.500 0-11.500z"/>`],
+    sad: ['#8fbcf0', EYES.dots, `<g class="line"><path d="M30 34l9-3M73 34l-9-3"/><path d="M42 58q9.500-8.500 19 0"/></g><path fill="${DROP}" stroke="#fff" stroke-width="1.200" d="M70 47q6.500 9 0 13-6.500-4 0-13z"/>`],
+    angry: ['#ee7f92', EYES.dots, '<g class="line"><path d="M29 30l13 6M74 30l-13 6"/><path d="M42 58q9.500-7 19 0"/></g>'],
+    frustrated: ['#f2a07c', EYES.dots, '<g class="line"><path d="M30 33l12 3M73 33l-12 3"/><path d="M41 55l5-3.500 5 3.500 5-3.500 5 3.500"/></g>'],
+    discouraged: ['#b9b4d2', EYES.closed, '<g class="line"><path d="M31 34l9-3M72 34l-9-3"/><path d="M44 57q7.500-5.500 15 0"/></g>'],
   };
-  root.MOOD_NAMES = Object.keys(MOODS);
+  root.MOOD_NAMES = Object.keys(MOODS).slice(0, 7); // the ones to tap. Elvo notices the others in what the child says
   root.moodFace = mood => {
-    const [colour, eyes, rest] = MOODS[mood] || MOODS.calm;
-    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><path fill="${colour}" d="M50 5c27 0 44 17 44 45S77 95 50 95 6 78 6 50 23 5 50 5z"/><g fill="#fff" opacity=".35"><ellipse cx="33" cy="19" rx="13" ry="6" transform="rotate(-24 33 19)"/></g><g fill="#352a5c">${eyes}${rest}</g></svg>`;
+    const [colour, eyes, rest] = MOODS[mood] || MOODS.calm, id = `head${clays++}`;
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true">${root.clay('<path d="M50 3a47 47 0 1 1 0 94 47 47 0 0 1 0-94z"/>', colour)}<clipPath id="${id}"><circle cx="50" cy="50" r="47"/></clipPath><g clip-path="url(#${id})"><image href="peek/blank.webp" x="-1.900" y="7" width="103.400" height="103.400"/></g><g fill="#402b5f">${eyes}${rest}</g></svg>`;
   };
-  // Elvo's face, for the pages without the moving character. login.html moves the eyes, and the hands that wait below the picture.
-  let faces = 0; // each drawing has its own colours, because a hidden one cannot lend them
-  root.elvoFace = () => {
-    const skin = `elvo-face-${++faces}`;
-    return `<svg class="face elvo" viewBox="0 0 240 230" aria-hidden="true"><defs><radialGradient id="${skin}" cx=".42" cy=".3" r=".8"><stop offset="0" stop-color="#eadcfa"/><stop offset=".55" stop-color="#d9c6f3"/><stop offset="1" stop-color="#bfa3e2"/></radialGradient></defs><path d="M120 12C170 12 203 48 203 98C203 131 189 152 175 168C168 184 206 190 226 230L14 230C34 190 72 184 65 168C51 152 37 131 37 98C37 48 70 12 120 12Z" fill="url(#${skin})"/><ellipse cx="88" cy="42" rx="26" ry="12" fill="#fff" opacity=".35" transform="rotate(-26 88 42)"/>`
-      + '<g class="eyes"><ellipse cx="86" cy="104" rx="10" ry="8.500" fill="#352a5c"/><ellipse cx="154" cy="104" rx="10" ry="8.500" fill="#352a5c"/><circle cx="89" cy="101" r="2.800" fill="#fff"/><circle cx="157" cy="101" r="2.800" fill="#fff"/></g><path d="M107 131q14 8 28-2" fill="none" stroke="#352a5c" stroke-width="4" stroke-linecap="round"/>'
-      + '<g class="hands" fill="#d3bdf0" stroke="#b497dc" stroke-width="3"><ellipse cx="74" cy="257" rx="28" ry="25"/><ellipse cx="166" cy="257" rx="28" ry="25"/></g></svg>';
-  };
+  // The one picture of Elvo, for every place without the moving character. It is never drawn again in another way: only the whole picture moves.
+  root.elvoPicture = () => '<img class="elvo" src="mascot.webp" width="459" height="605" alt="" draggable="false">';
 
   // Picture, the soft colour for the parent page, and the strong one for the child's path.
+  // The emoji is only for the list of kinds in Edit plan, where a page can show nothing but text. Everywhere else buttons.js draws the step.
   const KINDS = root.PLAN_KINDS = { snack: ['🍎', '#fde0d6', '#f8bdab'], rest: ['😌', '#e6dcfa', '#c6b0ee'], homework: ['📚', '#e0e1fb', '#b4b8f0'], revision: ['🧠', '#fadcec', '#efb2d4'], sport: ['⚽', '#ecdcf8', '#d3aeea'], play: ['🎨', '#fff0c8', '#ffdc87'], family: ['🏡', '#ffe6d2', '#fac59d'] };
   // Draws the steps of a plan. `onTick` is given when the child may finish them.
   root.drawSteps = (list, steps, { minutes, onTick, finished } = {}) => {
     list.replaceChildren(...steps.map((step, i) => {
       const li = document.createElement('li'), stone = document.createElement('span'), words = document.createElement('div'), title = document.createElement('b'), time = document.createElement('small');
-      const [picture, colour] = KINDS[step.kind] || KINDS.play;
+      const [, , colour] = KINDS[step.kind] || KINDS.play;
       li.style.setProperty('--i', i); li.className = step.done ? 'done' : '';
-      stone.className = 'stone'; stone.style.setProperty('--stone', colour); stone.textContent = picture; stone.ariaHidden = 'true';
+      stone.className = 'stone pic'; stone.style.setProperty('--clay', colour); stone.innerHTML = root.buttons.step(step.kind); stone.ariaHidden = 'true';
       title.dir = 'auto'; title.textContent = step.title; time.textContent = `${step.start} · ${step.minutes} ${minutes || 'min'}`;
       words.append(title, time); li.append(stone, words);
       if (onTick || step.done) {
@@ -50,7 +55,7 @@
     }));
   };
 
-  const COLOURS = ['#ffe3a0', '#f8bdab', '#d9c6f3', '#b4b8f0', '#a987dc', '#f3bdd6'];
+  const COLOURS = ['#fbe6ab', '#fad2c0', '#d4bee9', '#e4cff4', '#a987dc', '#efc8e4'];
   // Paper pieces that fly out of a place on the screen.
   root.party = (x = innerWidth / 2, y = innerHeight * 0.4, count = 60) => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -67,6 +72,24 @@
       box.append(piece);
     }
     document.body.append(box); setTimeout(() => box.remove(), 2800);
+  };
+  // Asks before signing out, with Elvo waving goodbye. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
+  let goodbye = null;
+  root.askLeave = (words, leave, next) => {
+    if (goodbye?.open) return;
+    const make = (tag, className, text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; e.dir = 'auto'; return e; };
+    const box = goodbye = make('dialog', 'bye'), scene = make('div', 'bye-scene'), title = make('h2', '', words.title), text = make('p', '', words.text), problem = make('p', 'bye-problem');
+    const buttons = make('div', 'bye-buttons'), stay = make('button', 'toy yes', words.stay), go = make('button', 'toy', words.leave);
+    scene.ariaHidden = 'true'; scene.innerHTML = `<i>★</i><i>★</i><i>★</i>${elvoPicture()}<span></span>`;
+    title.id = 'bye-title'; box.setAttribute('aria-labelledby', title.id); title.setAttribute('aria-live', 'polite'); problem.setAttribute('role', 'alert');
+    stay.type = go.type = 'button'; stay.onclick = () => box.close(); box.onclose = () => box.remove();
+    go.onclick = async () => {
+      go.disabled = stay.disabled = true; problem.textContent = '';
+      try { await leave(); } catch { problem.textContent = words.failed; go.disabled = stay.disabled = false; return; }
+      box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
+      setTimeout(next, 1100); // time to wave
+    };
+    buttons.append(stay, go); box.append(scene, title, text, problem, buttons); document.body.append(box); box.showModal();
   };
   root.localNow = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }; // the time on this device's clock
 })(globalThis);

@@ -159,7 +159,7 @@ def recorded_lines(language):
     """Asks for the lines that are recorded already. They cost nothing and are heard at once."""
     lines = PHRASES["praise"][language] + PHRASES["lessons"][language]
     return ("These sentences are recorded already. When one of them truly fits, use it word for word as a sentence of its own, best at the start. "
-            "Do not force one in, and do not use the same one twice in a row:\n" + "\n".join(lines))
+            "Praise an answer only when the child has just given a right one, and say to try again only after a wrong one. Do not force a sentence in, and do not use the same one twice in a row:\n" + "\n".join(lines))
 
 
 class Brain:

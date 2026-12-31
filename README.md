@@ -34,20 +34,27 @@ Online, set your own accounts in `TEST_ACCOUNTS`, as `name:password` with commas
 | Notice | Each thing the child says is read for mood and distress, at the same time as the reply is written | `notice` in `agent.py` |
 | Write down | The mood and a short summary go to the parent page. The child's words are not saved | `store.py` |
 | Plan | If a plan would help, the agent looks at homework, sports, exams, mood and bedtime. Fixed rules check the plan, and the agent corrects its mistakes once. If it still fails, a simple plan by rules is used | `make` and `check_plan` in `agent.py` |
-| Ask | The parent approves or declines at `/parent.html`. The child cannot approve, and cannot start a step before that | `web/parent.js` |
+| Ask | The parent can change the plan with **Edit plan**, then approves or declines at `/parent.html`. The child cannot approve, and cannot start a step before that | `web/parent.js` |
 | Tell | Elvo says the answer in the call, and the child ticks the finished steps | `web/family.js` |
 | Alert | Distress gives the fixed help line and an alert on the parent page. Clear phrases in English, French and Arabic are found without the AI | `DANGER` in `agent.py` |
 
-- **Four parts:** the menu of the parent page opens Today (numbers of the day, plan, mood, what Elvo did), My child, Progress and Settings (Elvo's language, the PIN, start again). A dot in the menu shows where the parent is needed. An alert shows above every part.
+The child's home page has things to play with (`web/play.js`): balloons to pop, flowers that sing, butterflies, and Elvo laughs when it is tapped. They need no AI. In a call they make no sound, because the microphone would hear them, and they rest while Elvo comforts the child.
+
+- **Four parts:** the menu of the parent page opens Today (numbers of the day, plan, mood, what Elvo did), My child, Progress and Settings (the PIN, start again). A dot in the menu shows where the parent is needed. An alert shows above every part.
 - **My child:** this part shows the name, age, likes, topics to avoid and times. **Edit details** changes them, and the homework, activities and exams.
+- **Edit plan:** the parent changes the name and the steps (type, time, minutes), adds one or removes one. A plan that waits still waits for the answer after that, and a declined one waits again. An approved plan stays approved: finished steps stay finished, and Elvo tells the child that there is a yes for the changed plan. The parent may choose any time, but two steps cannot be at the same time. See `edit_plan` in `store.py`.
 - **Progress:** a bar for each of the last 7 days, with the finished steps out of the steps in the plan. Only a plan that the parent approved counts, and only the newest one of a day. See `progress` in `store.py`.
 - **Someone at home:** if a person at home may be the reason for the distress, the parent page shows softer words and does not say what the child told. Ask a child protection expert to review this before real use.
 - **Sample family:** its dates are counted from today, so it stays usable. It is replaced when the parent saves a profile, and **Start the demo again** brings it back.
 - **Saved data:** one file in `DATA_DIR` (`data/` if empty). Entries older than 90 days are deleted when the server starts.
 - **What Elvo knows in a call:** all that the parent wrote on the parent page (age, likes, homework, exams, activities, times and topics to avoid), the time now, and the plan with its finished steps once the parent has approved it. See `about` in `agent.py`. Until the parent saves a profile, this is the sample child, Adam.
+- **How a call begins:** without the AI. `hello` in `agent.py` says the child's name and what fits best: an answer to the face that was tapped, the approved plan with its next step, the plan that waits, a hard day before (never when there was an alert in the last 7 days), an exam in the next 3 days, homework, or just that Elvo is happy to see the child. The sentences are in `web/lines.json` (`feel_...` and `open_...`) and are recorded once.
+- **The faces in a call:** they show only when the child has not shown a feeling today.
+- **What is not asked twice:** when a family asks a general question again, such as why the sky is blue, the answer and its speech come from the database. They are kept for 30 days, for this family only. The question itself is saved only as a fingerprint. Never taken from the database: sums and school work, jokes and stories, anything about the child, a question that is asked again in the same call, and everything while the child feels bad. Saving the child's details deletes them. See `lasting` in `agent.py` and `Shelf` in `store.py`.
+- **How Elvo helps by feeling:** the child taps a face or just says it. Besides the seven faces, Elvo notices when a child is frustrated ("this is too hard") or discouraged ("I can't do anything"), and the parent page shows it. The feeling stays for the call until the child shows another one, at most an hour. Tired: one short task or a break. Frustrated: a smaller step. Discouraged: encouragement, then something easy. As long as the child has a hard time, Elvo does not give the answer to a school question but helps to find it. See `SUPPORT`, `HELPING` and `feeling` in `agent.py`. This works when a family is signed in.
 - **What Elvo remembers from earlier calls:** at most 5 moods with their short summaries, and the finished steps of the last approved plan, from the last 7 days. The child's words are still not saved, but these notes go to the AI service that writes the replies. Nothing from 12 hours before or after an alert is used, because the person who listens may be the reason for it. **Start the demo again** deletes it all. See `remember` in `agent.py`.
 - **The first name:** Elvo says it, but the services that write and check the replies do not get it from the app. They write `CHILDNAME`, and the server puts the real name there. The voice service does get it, because it speaks it, and a name that the child says itself is sent like all its words.
-- **Language of the child:** the parent chooses English, French or Arabic on the parent page. Elvo and the plans then use it, also in a call that is going on, and the child cannot change it. Until the parent chooses, the child can. Only languages that are in `APP_LANGUAGES` are offered.
+- **Languages of the child:** under **My child**, **Edit details**, the parent taps each language that the child knows (English, French, Arabic) and makes one the default. Elvo and the plans begin in the default, and the child can change only to the others that the parent chose. A change also works in a call that is going on. Until the parent saves the child, the child can choose from all. Only languages that are in `APP_LANGUAGES` are offered.
 - **Arabic:** Elvo and the plans speak it, but the parent page is only in English and French: French when the browser is in French, or else English.
 - **Test page:** open `/?test` to see the link to moves, moods and speech.
 
@@ -179,6 +186,7 @@ Elvo teaches like a teacher at a board. **Lessons** in a call opens a list, or t
 1. Elvo says the first line, which is recorded, and writes on the board.
 2. The next steps are silent: Elvo points and writes. A step stays long enough to read. ▶ goes on at once, and 🔊 reads the step aloud with a recorded line, for children who cannot read yet.
 3. The exercise is said, and the child taps an answer or says it. The page checks it, and Elvo praises or asks to try again with recorded lines. Most lessons have three exercises.
+4. From the second mistake on, Elvo gives a hint instead of only "try again". After four mistakes, the lesson ends with praise and a break. A child who is tired, frustrated or discouraged gets the hint at the first mistake and a shorter lesson.
 
 | What happens | Listening | AI | New speech |
 | --- | --- | --- | --- |
@@ -188,7 +196,7 @@ Elvo teaches like a teacher at a board. **Lessons** in a call opens a list, or t
 
 The microphone is not used during the silent steps. The child can press **Raise hand** to ask something, and ▶ goes on with the lesson afterwards. **✕** on the board closes it and ends the lesson. During an exercise Elvo waits quietly, two minutes before the first waiting line and five before the second (`WORKING` in `web/app.js`).
 
-The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: `steps` has what Elvo would `say` and what the `board` shows, `exercises` has the answers to tap, and its own question in `say` when it differs from the first, `words` has how children say those answers, and `ask` has the words that ask for the lesson. Then run `python record.py phrases`. The steps are played by `web/lessons.js`.
+The lessons are in `web/lessons.json`, in English, French and Arabic. The four there now are examples. To add one, copy its form: `steps` has what Elvo would `say` and what the `board` shows, `exercises` has the answers to tap, its own question in `say` when it differs from the first, and a `hint` (or one `hint` for the whole lesson), `words` has how children say those answers, and `ask` has the words that ask for the lesson. Then run `python record.py phrases`. The steps are played by `web/lessons.js`.
 
 ## Before children use it
 
@@ -236,7 +244,7 @@ The lines are under `invite` in `web/lines.json`, in English, French, Arabic, Hi
 
 Browsers block sound until the first click on a page, so until then the words are shown in a bubble. A click anywhere lets Elvo speak.
 
-The fixed lines (this list and the hello at the start of a call) are sent to ElevenLabs once. The server saves each one in `fixed_lines/` as a sound file (`.wav`) with its mouth shapes (`.txt`), and uses it for every visit, also after a restart, at no cost and without counting toward `DAILY_LIMIT`. If you change the words of a line or the voice, the new line is bought and saved the first time it is said. To make a line again, delete its two files and restart. Commit the folder, so the online app has the files too. Chat replies and typed text are never saved, apart from phrases that are already in `phrases.json`.
+The fixed lines (this list and the hello at the start of a call) are sent to ElevenLabs once. The server saves each one in `fixed_lines/` as a sound file (`.wav`) with its mouth shapes (`.txt`), and uses it for every visit, also after a restart, at no cost and without counting toward `DAILY_LIMIT`. If you change the words of a line or the voice, the new line is bought and saved the first time it is said. To make a line again, delete its two files and restart. Commit the folder, so the online app has the files too. Chat replies and typed text are never saved there, apart from phrases that are already in `phrases.json`.
 
 ## On a phone
 
@@ -311,7 +319,7 @@ It asks for an adult on purpose. ElevenLabs does not accept recordings of anyone
 
 ## Languages
 
-The child chooses the language on the home page, from those in `APP_LANGUAGES`, and the browser remembers it. The first time it is the language of the browser, or English. The whole call stays in that language, so English is not taken for French. In a call, a tap on the language at the top goes to the next one. With Inworld listening, the language is only a hint for Inworld, so when its words look like another language, the sound is sent to Whisper on Groq too, which can be told the language.
+The child chooses the language on the home page, from those that the parent chose or else those in `APP_LANGUAGES`, and the browser remembers it. The first time it is the language of the browser, or English. The whole call stays in that language, so English is not taken for French. In a call, a tap on the language at the top goes to the next one. With Inworld listening, the language is only a hint for Inworld, so when its words look like another language, the sound is sent to Whisper on Groq too, which can be told the language.
 
 The voice speaks the language of the text. Hindi and Gujarati are recognised by their script, and ElevenLabs works out the others itself. It lists 70+ languages for this model.
 
@@ -380,6 +388,7 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `record.py` | Records the phrases, and makes samples to compare voices |
 | `costs.py` | Works out the cost for one child |
 | `brain.py` | Chat replies, the order of AI services, safety rules and the reply check |
+| `web/buttons.js` | The buttons of the child's page: Elvo holding what each button and each step of the plan is, and the words in English, French and Arabic |
 | `ears.py` | Turns speech into text and detects the language |
 | `live.py` | Sends what a child says to Inworld while it is spoken |
 | `.env.example` | Example settings, to copy to `.env` |
@@ -394,6 +403,8 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `web/elvo/elvo_mascot_static.glb` | The still 3D model, copied from `Elvo_Static_Developer_Package/model/` |
 | `web/elvo/three/` | three.js, version 0.180.0 (MIT licence), used by both 3D characters |
 | `web/background.jpg` | The landscape behind the character |
+| `web/mascot.webp`, `web/peek/` | The picture of Elvo, and the pieces cut from it for the places where it waves or covers its eyes |
+| `web/favicon.ico`, `web/icons/` | The logo: the head for browser tabs, and Elvo waving for the app. In the tab icon, the eyes and the smile are a little bigger, so they can be seen |
 | `rive-source/` | The script that builds `character.riv`, and the picture layers it uses |
 
 `character.js` gives six functions: `setMode`, `setMood`, `setMouth`, `followMouth`, `gesture` and `perform`. The voice uses these same functions.
@@ -425,6 +436,7 @@ python -m unittest discover tests
 node tests/lessons.test.js
 node tests/character.test.js
 node tests/family.test.js
+node tests/play.test.js
 node tests/parent.test.js
 ```
 

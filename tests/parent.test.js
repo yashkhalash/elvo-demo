@@ -23,9 +23,9 @@ Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} },
   document: { documentElement: {}, getElementById: $, createElement: tag => new Element(tag), querySelectorAll: name => name === '[data-t]' ? texts : [], querySelector: name => { const part = name.replace('#profile .', ''); assert(html.includes(`class="part ${part}"`), name); return parts[part] ??= new Element(); }, addEventListener() {} } });
 const progress = [['2026-12-29', 2, 4], ['2026-12-30', 0, 0], ['2026-12-31', 0, 0], ['2027-01-01', 0, 0], ['2027-01-02', 3, 3], ['2027-01-03', 0, 2], ['2027-01-04', 1, 4]].map(([day, done, total]) => ({ day, done, total }));
 const page = { account: 'demo', has_pin: true, language: 'en', languages: ['en', 'fr', 'ar'], sample: false, today: '2027-01-04', plan: null, thinking: false, moods: [], alerts: [], progress,
-  profile: { name: 'Lina', age: 7, language: 'en', home: '16:00', bed: '20:15', likes: 'horses', avoid: '', homework: [{ title: 'Read', due: '2027-01-05' }, { title: 'Late', due: '2027-01-02' }], sports: [], exams: [{ title: 'Maths', date: '2027-01-10' }, { title: 'Old', date: '2026-12-01' }] } };
+  profile: { name: 'Lina', age: 7, language: 'en', languages: ['en', 'ar'], home: '16:00', bed: '20:15', likes: 'horses', avoid: '', homework: [{ title: 'Read', due: '2027-01-05' }, { title: 'Late', due: '2027-01-02' }], sports: [], exams: [{ title: 'Maths', date: '2027-01-10' }, { title: 'Old', date: '2026-12-01' }] } };
 globalThis.fetch = async (url, options) => { if (options) sent.push([url, JSON.parse(options.body)]); return { ok: true, status: 200, json: async () => structuredClone(url === 'api/me' ? { accounts: true, role: 'parent' } : page) }; };
-require(path.join(web, 'faces.js')); globalThis.localNow = () => '2027-01-04T16:05'; require(path.join(web, 'parent.js'));
+require(path.join(web, 'faces.js')); require(path.join(web, 'buttons.js')); globalThis.localNow = () => '2027-01-04T16:05'; require(path.join(web, 'parent.js'));
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done => setImmediate(done)); };
 
 (async () => {
@@ -40,7 +40,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   $('tile-week').onclick(); assert.equal(open(), 'progress'); $('tile-homework').onclick(); assert.equal(open(), 'child');
   // My child
   assert.equal($('child-name').textContent, 'Lina'); assert.equal($('child-age').textContent, '7 years old'); assert.equal($('sample').hidden, true); assert.deepEqual(['homework', 'sports', 'exams'].map(list => $(`list-${list}`).textContent), ['Read due Tue, Jan 5 Late due Sat, Jan 2', 'Nothing yet', 'Maths Sun, Jan 10 Old Tue, Dec 1']);
-  assert.deepEqual($('details').children.map(box => box.children.map(e => e.textContent)), [['Likes', 'horses'], ['Topics Elvo should avoid', 'Not filled in yet'], ['Home from school', '16:00'], ['Bedtime', '20:15']]);
+  assert.deepEqual($('details').children.map(box => box.children.map(e => e.textContent)), [['Likes', 'horses'], ['Topics Elvo should avoid', 'Not filled in yet'], ['Home from school', '16:00'], ['Bedtime', '20:15'], ['Languages your child knows', 'English (default), Arabic']]);
   $('edit-child').onclick(); assert($('profile').open); assert.equal($('p-name').value, 'Lina'); assert(!parts.homework); for (const list of ['homework', 'sports', 'exams']) { $(`edit-${list}`).onclick(); assert(parts[list].seen); }
   $('p-likes').value = 'space'; await $('profile-form').onsubmit({ preventDefault() {} });
   assert.equal(sent[0][0], 'api/parent/profile'); assert.deepEqual([sent[0][1].profile.likes, sent[0][1].profile.age, $('profile').open], ['space', 7, false]); assert.deepEqual(sent[0][1].profile.homework, page.profile.homework);
@@ -58,6 +58,40 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   await $('profile-form').onsubmit({ preventDefault() {} }); await settle();
   assert.equal($('progress-box').hidden, true); assert.equal($('dot-today').hidden, false); assert.equal($('dot-settings').hidden, false); assert.equal($('count-week').textContent, 'None');
   assert.equal($('lately').children.length, 1); assert.equal(open(), 'child'); // it stays on the open part
+  // The parent changes the plan before the answer
+  page.plan.steps = [{ start: '16:15', minutes: 15, kind: 'snack', title: 'Snack' }, { start: '17:00', minutes: 20, kind: 'homework', title: 'Read' }];
+  await $('profile-form').onsubmit({ preventDefault() {} }); await settle();
+  $('edit-plan').onclick(); assert($('plan-dialog').open); assert.equal($('p-plan').value, 'A day'); assert.match($('plan-help').textContent, /then approve or decline/);
+  const [snack] = $('p-steps').children; snack.querySelectorAll('input').find(e => e.dataset.name === 'minutes').value = '30'; Element.prototype.focus = () => {}; Element.prototype.querySelector = function (tag) { return this.querySelectorAll(tag)[0]; };
+  $('add-step').onclick(); $('p-steps').lastChild.querySelector('input').value = 'Draw'; $('p-plan').value = 'Our day';
+  await $('plan-form').onsubmit({ preventDefault() {} });
+  assert.deepEqual(sent.at(-1), ['api/parent/plan', { plan: 1, title: 'Our day', steps: [{ kind: 'snack', title: 'Snack', start: '16:15', minutes: 30, was: 0 }, { kind: 'homework', title: 'Read', start: '17:00', minutes: 20, was: 1 }, { kind: 'play', title: 'Draw', start: '17:20', minutes: 15 }] }]);
+  assert(!$('plan-dialog').open);
+  // Elvo tells what every button did
+  const said = () => $('toasts').textContent, online = fetch; let link = ''; navigator.clipboard = { writeText: async text => { link = text; } };
+  assert.match(said(), /Now approve or decline the plan/);
+  Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0 }); globalThis.party = () => {};
+  await $('yes').onclick(); assert.match(said(), /Plan approved! Elvo will tell Lina/); await $('no').onclick(); assert.match(said(), /Plan declined/); assert.equal($('toasts').children.length, 1);
+  page.plan.status = 'approved'; await $('profile-form').onsubmit({ preventDefault() {} }); assert.match(said(), /Elvo will use the new details/); $('edit-plan').onclick(); await $('plan-form').onsubmit({ preventDefault() {} }); assert.match(said(), /Lina sees the new plan/);
+  await $('pin-form').onsubmit({ preventDefault() {} }); assert.match(said(), /PIN created/); page.has_pin = true; await $('profile-form').onsubmit({ preventDefault() {} }); await $('pin-form').onsubmit({ preventDefault() {} }); assert.match(said(), /PIN changed/);
+  // Languages: many can be chosen, one is the default, and one always stays
+  $('edit-child').onclick(); const card = i => $('tongues').children[i].children, tongues = () => [0, 1, 2].map(i => `${card(i)[0].attributes['aria-pressed'] === 'true' ? 'on' : 'off'}${!card(i)[1].hidden && card(i)[1].attributes['aria-pressed'] === 'true' ? ' first' : ''}`).join();
+  assert.equal(tongues(), 'on first,off,on'); card(1)[0].onclick(); card(1)[1].onclick(); assert.equal(tongues(), 'on,on first,on'); card(2)[0].onclick(); assert.equal(tongues(), 'on,on first,off');
+  await $('profile-form').onsubmit({ preventDefault() {} }); assert.deepEqual([sent.at(-1)[1].profile.language, sent.at(-1)[1].profile.languages], ['fr', ['en', 'fr']]); assert.match(said(), /Saved! Elvo now speaks French with Lina/);
+  $('edit-child').onclick(); card(0)[0].onclick(); assert.equal(tongues(), 'off,off,on first'); card(2)[0].onclick(); assert.equal(tongues(), 'off,off,on first'); assert.match($('profile-problem').textContent, /at least one/);
+  assert(!html.includes('speak-title')); // it is no longer in the settings
+  await $('key-link').onclick(); assert.match(said(), /Copied/); assert.match(link, /login.html#child=demo$/);
+  page.alerts = [{ id: 7, at: 2, home: false, seen: false }]; await $('sure-yes').onclick(); assert.match(said(), /starts again/); await $('alert-seen').onclick(); assert.match(said(), /Thank you/); assert.deepEqual(sent.at(-1), ['api/parent/seen', { alert: 7 }]);
+  globalThis.fetch = async (url, options) => { if (options) throw new Error('offline'); return online(url); }; await $('no').onclick(); assert.match(said(), /nothing was changed/); assert.match($('toasts').children[0].className, /oops/); globalThis.fetch = online; page.alerts = [];
+  // Signing out asks first
+  const button = i => box.querySelectorAll('button')[i]; let box, next; document.body = new Element(); Element.prototype.remove = () => {};
+  const before = sent.length; $('out').onclick(); box = document.body.lastChild; assert(box.open); assert.match(box.textContent, /Do you want to sign out/); button(0).onclick(); assert(!box.open); assert.equal(sent.length, before);
+  const works = fetch; $('out').onclick(); box = document.body.lastChild; globalThis.fetch = async () => { throw new Error('offline'); }; await button(1).onclick(); assert.match(box.textContent, /still signed in/); assert(!button(1).disabled);
+  globalThis.fetch = works; globalThis.setTimeout = f => { next = f; }; await button(1).onclick(); assert.deepEqual(sent.at(-1), ['api/logout', {}]); assert.match(box.textContent, /See you soon/); assert.throws(next, /left for login.html#parent/); globalThis.setTimeout = () => 0; box.close();
+  // Elvo notices more moods than the child can tap, and each has a name
+  assert.equal(MOOD_NAMES.length, 7);
+  page.moods = [{ mood: 'frustrated', summary: '', at: 2 }, { mood: 'discouraged', summary: '', at: 1 }]; await $('profile-form').onsubmit({ preventDefault() {} }); await settle();
+  assert.equal($('mood-name').textContent, 'Frustrated'); assert.equal($('lately').children[1].children[1].textContent, 'Discouraged');
   // A browser in French gets the page in French, and every text exists in it
   navigator.language = 'fr-FR'; page.progress[0].total = 2; delete require.cache[require.resolve(path.join(web, 'parent.js'))]; require(path.join(web, 'parent.js')); await settle();
   assert.equal($('hello').textContent, 'La journée de Lina'); assert.match($('progress-text').textContent, /^0 étape/);

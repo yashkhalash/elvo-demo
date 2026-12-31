@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Elvo</title>
-<link rel="icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
+<link rel="icon" href="icons/icon-192.png?v=2" sizes="192x192" type="image/png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#fdece2">
 <meta name="apple-mobile-web-app-title" content="Elvo">
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light;--ink:#352a5c;--soft:#62548c;--violet:#7d52bd;--lilac:#e6d8f8;--peach:#fdece2;--glow:#ffe9b0;--paper:#fffaf7}
@@ -48,7 +49,6 @@ button{font-size:16px;color:inherit}
 .tap{min-height:76px;border-radius:99px;background:var(--violet);color:#fff;font-size:28px}
 .tap:hover:not(:disabled){background:#6d45a9}
 .tap{display:flex;align-items:center;justify-content:center;gap:12px}
-.tap svg{width:34px}
 .stage{isolation:isolate}
 .stage::before{content:"";position:absolute;z-index:-1;inset:-4%;background:inherit;animation:drift 26s ease-in-out infinite alternate}
 .call{position:relative}
@@ -104,17 +104,15 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 #send{border-radius:99px;padding:0 20px;background:var(--ink);color:#fff}
 .bar{grid-row:6;display:flex;gap:clamp(8px,2.5vw,20px)}
 .bar button{display:grid;justify-items:center;gap:4px;width:80px;padding:0;background:none;color:#fff;font-size:14px;text-shadow:0 1px 4px #352a5c}
-.bar svg{width:60px;height:60px;padding:17px;border-radius:50%;background:#fffaf7;color:var(--ink);fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.bar button:hover svg{background:#fff}
-.bar [aria-pressed=true] svg{background:var(--violet);color:#fff}
+.bar{--pic:60px}
+.bar [aria-pressed=true] .pic{background:var(--violet)}
 .slash{display:none}[aria-pressed=true] .slash{display:block}
 /* Hold to talk is only a help in a noisy room, so it looks like the other buttons. */
 .bar{align-items:start}
 .bar #hold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.bar #hold[aria-pressed=true] svg{background:var(--violet);color:#fff;box-shadow:0 0 0 calc(4px + var(--mic,0)*14px) #ffe9b0a6}
-.bar #raise[aria-pressed=true] svg{background:var(--glow);color:var(--ink);animation:wag .5s ease-in-out 3}
+.bar #hold[aria-pressed=true] .pic{background:var(--violet);box-shadow:0 0 0 calc(4px + var(--mic,0)*14px) #ffe9b0a6}
+.bar #raise[aria-pressed=true] .pic{background:var(--glow);animation:wag .5s ease-in-out 3}
 @keyframes wag{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
-#end svg,#end:hover svg{background:#c43f68;color:#fff;padding:14px}
 /* Calling: Elvo's face in a round picture with rings around it. Answering opens the picture into the full view.
    app.js measures the face and sets --x, --y (face), --cx, --cy, --r (picture, on the screen) and --s (size). */
 .stage::after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(#5a3a96f2,#352a5cf7);opacity:0;pointer-events:none;transition:opacity .7s}
@@ -145,16 +143,14 @@ header>*{padding:6px 14px;border-radius:99px;background:#fffaf7e6}
 .waiting.gone{opacity:0;pointer-events:none}
 .waiting p{margin:0;padding:10px 20px;border-radius:22px;background:#fffaf7f2;font:600 21px/1.3 Fredoka,Nunito,system-ui,sans-serif}
 .waiting p span{animation:dot 1.5s infinite}.waiting p span:nth-of-type(2){animation-delay:.25s}.waiting p span:nth-of-type(3){animation-delay:.5s}
-.waiting button{width:min(52%,280px);padding:0;border-radius:50%;background:none;touch-action:manipulation;-webkit-tap-highlight-color:#0000}
-.waiting svg{display:block;width:100%;overflow:visible}
+.waiting button{position:relative;width:min(46%,270px);padding:0;border-radius:40px;background:none;touch-action:manipulation;-webkit-tap-highlight-color:#0000}
+.waiting svg{position:absolute;left:-14%;top:-3%;width:128%;overflow:visible}
+.waiting img{position:relative;display:block;width:100%;height:auto}
+@media(max-height:520px){.waiting button{width:min(34%,150px)}}
 .waiting .hop{transform-box:fill-box;transform-origin:50% 100%;animation:hop 1.5s ease-in-out infinite}
-.waiting .eyes{transform-box:fill-box;transform-origin:50% 50%;animation:blink 3.4s infinite}
-.waiting .hand{transform-box:fill-box;transform-origin:50% 100%;animation:hello 1.5s ease-in-out infinite}
 .waiting .star{transform-box:fill-box;transform-origin:50% 50%;animation:twinkle 2.2s ease-in-out infinite}
 .waiting .star:nth-of-type(2){animation-delay:.7s}.waiting .star:nth-of-type(3){animation-delay:1.4s}
 @keyframes hop{0%,100%{transform:scale(1.05,.94)}45%{transform:translateY(-13%) scale(.98,1.03)}}
-@keyframes blink{0%,92%,100%{transform:none}96%{transform:scaleY(.08)}}
-@keyframes hello{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(22deg)}}
 @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:none}}
 /* What Elvo says on the home page, beside the head. */
 .invite{position:absolute;left:66%;top:9%;margin:0;max-width:min(32%,340px);padding:14px 20px;border-radius:24px 24px 24px 6px;background:#fffaf7f2;box-shadow:0 8px 24px #7d52bd2e;font-size:clamp(17px,1.5vw,21px);line-height:1.35;font-weight:700;pointer-events:none;animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
@@ -246,9 +242,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
  #log{max-height:20dvh}
  .bar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;width:100%;max-width:460px;padding:10px 6px 8px;border-radius:30px}
  .bar button{width:auto;font-size:11.5px;line-height:1.15}
- .bar button svg{width:46px;height:46px;padding:12px}
- .bar #end svg{padding:9px}
- .ringing .bar button svg{width:72px;height:72px;padding:16px}
+ .bar{--pic:48px}.ringing .bar{--pic:80px}
  .ringing .bar button{font-size:15px}
 }
 /* ---- A phone on its side: little height, so everything is lower and beside Elvo. */
@@ -274,8 +268,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
  .typing{padding:8px}
  .bar{gap:10px;padding:6px 16px 4px;border-radius:24px}
  .bar button{width:72px;gap:1px;font-size:11.5px;line-height:1.2}
- .bar button svg{width:44px;height:44px;padding:11px}
- .bar #end svg{padding:9px}
+ .bar{--pic:46px}
 }
 </style>
 <style>
@@ -324,13 +317,8 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
       <button type="button" id="boop" aria-label="Make Elvo jump">
         <svg viewBox="0 0 240 230" aria-hidden="true">
           <g fill="#ffe3a0"><path class="star" d="m30 30 5 11 11 5-11 5-5 11-5-11-11-5 11-5z"/><path class="star" d="m206 12 4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/><path class="star" d="m18 118 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></g>
-          <defs><radialGradient id="elvo-skin" cx=".42" cy=".3" r=".8"><stop offset="0" stop-color="#eadcfa"/><stop offset=".55" stop-color="#d9c6f3"/><stop offset="1" stop-color="#bfa3e2"/></radialGradient></defs>
-          <g class="hop">
-            <g class="hand" fill="none" stroke="#cdb5ea" stroke-linecap="round"><path d="M228 140 204 212" stroke-width="26"/><path d="M214 116V98M228 114V90M242 117V99M212 132l-10-9" stroke-width="14"/><circle cx="228" cy="126" r="10" stroke-width="20"/><path d="m221 128 14-3a7.500 7.500 0 1 0-1.500 7" stroke="#352a5c" stroke-width="3.500"/></g>
-            <path d="M120 12C170 12 203 48 203 98C203 131 189 152 175 168C168 184 202 188 214 212C219 224 210 230 198 230L42 230C30 230 21 224 26 212C38 188 72 184 65 168C51 152 37 131 37 98C37 48 70 12 120 12Z" fill="url(#elvo-skin)"/><ellipse cx="88" cy="42" rx="26" ry="12" fill="#fff" opacity=".35" transform="rotate(-26 88 42)"/>
-            <g class="eyes"><ellipse cx="86" cy="104" rx="10" ry="8.500" fill="#352a5c"/><ellipse cx="154" cy="104" rx="10" ry="8.500" fill="#352a5c"/><circle cx="89" cy="101" r="2.800" fill="#fff"/><circle cx="157" cy="101" r="2.800" fill="#fff"/></g><path d="M107 131q14 8 28-2" fill="none" stroke="#352a5c" stroke-width="4" stroke-linecap="round"/>
-          </g>
         </svg>
+        <img class="hop" src="mascot.webp" width="459" height="605" alt="" draggable="false">
       </button>
     </div>
     <script>
@@ -346,14 +334,13 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <div class="view" id="home">
       <p class="lead" id="lead" dir="auto">Talk about your day, ask anything, or make a plan together.</p>
       <div class="row" id="language" role="group" aria-label="Language" hidden></div>
-      <button type="button" class="tap" id="start" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h7A2.5 2.5 0 0 1 15 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 3 16.5zM16.5 10.5 21 7.5v9l-4.5-3z" fill="currentColor"/></svg>
+      <button type="button" class="tap" id="start" disabled><span class="pic" data-pic="start"></span>
         <span id="start-text">Tap to call</span></button>
       <div class="feel"><p id="feel-title" dir="auto">How do you feel today?</p><div class="feelings" id="feelings"></div></div>
-      <button type="button" class="toy my-plan" id="plan-home" hidden><span class="badge" id="plan-badge" aria-hidden="true">🗺️</span><span class="my-plan-words"><b id="plan-home-text">My plan</b><small id="plan-home-next" dir="auto"></small></span><span class="count" id="plan-count"></span><span class="track" aria-hidden="true"><span id="plan-track"></span></span></button>
+      <button type="button" class="toy my-plan" id="plan-home" hidden><span class="badge pic" id="plan-badge" data-pic="plan" aria-hidden="true"></span><span class="my-plan-words"><b id="plan-home-text">My plan</b><small id="plan-home-next" dir="auto"></small></span><span class="count" id="plan-count"></span><span class="track" aria-hidden="true"><span id="plan-track"></span></span></button>
       <button type="button" class="link" id="install" hidden>Add Elvo to this device</button>
-      <details class="small"><summary id="about">About Elvo and your privacy</summary><p>Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save the recording or the words. When a family is signed in, it saves the mood, a short summary, the plans and any alert for the parent page. Elvo remembers the moods and plans of the last 7 days, so these short notes are also sent to the AI service during a call.</p></details>
-      <div class="foot"><button type="button" class="link" id="sign-out" hidden>Sign out</button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
+      <details class="small" hidden><summary id="about">About Elvo and your privacy</summary><p>Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save your recording or your words. When a family is signed in, it keeps Elvo's answers to general questions, such as why the sky is blue, for up to 30 days, so it does not ask the AI again. It also saves the mood, a short summary, the plans and any alert for the parent page. Elvo remembers the moods and plans of the last 7 days, so these short notes are also sent to the AI service during a call.</p></details>
+      <div class="foot"><button type="button" class="link" id="sign-out" hidden><span class="pic" data-pic="out"></span><span id="sign-out-text">Sign out</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
     </div>
 
     <div class="view" id="controls" hidden>
@@ -385,27 +372,31 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 
   <section class="call" id="call" aria-label="Live call" hidden>
     <div class="ringer"><i></i><i></i><i></i><i></i><div role="status"><b>Elvo</b><p id="ring-state"></p></div></div>
-    <header><b>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><button type="button" id="tongue" title="Change language" aria-label="Change language"></button></header>
-    <div class="you" id="you" aria-hidden="true"><i></i><i></i><i></i><i></i><b>You</b></div>
-    <button type="button" class="zoom" id="zoom">Close up</button>
-    <button type="button" class="learn" id="learn">Lessons</button>
-    <button type="button" class="learn plan-call" id="plan-call" hidden>My plan</button>
-    <div class="words" aria-live="polite"><div id="feel-call" hidden><div class="feelings" id="feelings-call"></div></div><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me">🔊</button><button type="button" id="next" aria-label="Next" title="Next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
+    <header><b class="who"><span class="mini" aria-hidden="true"><img class="elvo" src="mascot.webp" width="459" height="605" alt="" draggable="false"></span>Elvo</b><span class="live"><i></i><span id="clock">Calling</span></span><button type="button" id="tongue" title="Change language" aria-label="Change language" data-say="tongue"></button></header>
+    <div class="you" id="you" aria-hidden="true"><span class="hear"></span><span class="hear"></span>
+      <svg viewBox="0 0 100 100"><defs><radialGradient id="star-light" cx=".36" cy=".26" r=".82"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".48" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#7a55ad" stop-opacity="0"/><stop offset="1" stop-color="#7a55ad" stop-opacity=".42"/></radialGradient></defs>
+        <path fill="#fbe09a" d="M50 7c5 0 8 4 11 11 3 8 5 10 13 11 9 1 16 2 18 7 2 6-3 10-9 16-6 5-7 8-6 16 1 9 2 15-3 18-5 4-11 1-18-3-5-3-7-3-12 0-7 4-13 7-18 3-5-3-4-9-3-18 1-8 0-11-6-16-6-6-11-10-9-16 2-5 9-6 18-7 8-1 10-3 13-11 3-7 6-11 11-11z"/><path fill="url(#star-light)" d="M50 7c5 0 8 4 11 11 3 8 5 10 13 11 9 1 16 2 18 7 2 6-3 10-9 16-6 5-7 8-6 16 1 9 2 15-3 18-5 4-11 1-18-3-5-3-7-3-12 0-7 4-13 7-18 3-5-3-4-9-3-18 1-8 0-11-6-16-6-6-11-10-9-16 2-5 9-6 18-7 8-1 10-3 13-11 3-7 6-11 11-11z"/>
+        <g class="awake" fill="#402b5f"><ellipse cx="37" cy="46" rx="4.600" ry="4"/><ellipse cx="63" cy="46" rx="4.600" ry="4"/><g fill="#fff"><circle cx="38.300" cy="44.700" r="1.300"/><circle cx="64.300" cy="44.700" r="1.300"/></g><ellipse class="mouth" cx="50" cy="59" rx="7" ry="9"/></g>
+        <g class="asleep" fill="none" stroke="#402b5f" stroke-width="3" stroke-linecap="round"><path d="M32 47q5 4 10 0M58 47q5 4 10 0M46 60q4 2.500 8 0"/></g></svg><b>You</b></div>
+    <button type="button" class="zoom" id="zoom"><span class="pic" data-pic="zoom"></span><span class="tag" id="zoom-text" data-word="closeup">Close up</span></button>
+    <button type="button" class="learn" id="learn"><span class="pic" data-pic="learn"></span><span class="tag" data-word="learn">Lessons</span></button>
+    <button type="button" class="learn plan-call" id="plan-call" hidden><span class="pic" data-pic="plan"></span><span class="tag" id="plan-call-text">My plan</span></button>
+    <div class="words" aria-live="polite"><div id="feel-call" hidden><div class="feelings" id="feelings-call"></div></div><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board" data-say="shut">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me" data-say="aloud">🔊</button><button type="button" id="next" aria-label="Next" title="Next" data-say="next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="typing" id="typing" hidden>
       <div id="log" role="log" aria-label="Chat" tabindex="0"></div>
       <form id="ask">
-        <input id="question" maxlength="300" dir="auto" autocomplete="off" aria-label="Your message" placeholder="Type here">
-        <button type="submit" id="send">Send</button>
+        <input id="question" maxlength="300" dir="auto" autocomplete="off" aria-label="Your message" placeholder="Type here" data-hint="here">
+        <button type="submit" id="send"><span class="pic" data-pic="send"></span><span data-word="send">Send</span></button>
       </form>
     </div>
     <div class="bar">
-      <button type="button" id="mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg><span>Mute</span></button>
-      <button type="button" id="type" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Type</span></button>
-      <button type="button" id="hold" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="hold-text">Noisy? Hold</span></button>
-      <button type="button" id="raise" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V6.500a1.500 1.500 0 0 1 3 0V11M10 10.500v-6a1.500 1.500 0 0 1 3 0V11M13 10.500v-5a1.500 1.500 0 0 1 3 0V12M16 12V8.500a1.500 1.500 0 0 1 3 0V15a6.500 6.500 0 0 1-6.500 6.500c-3 0-4.500-1.300-6-3.700L4.200 14a1.500 1.500 0 0 1 2.500-1.600L8 14"/></svg><span>Raise hand</span></button>
-      <button type="button" id="hush"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg><span>Stop talking</span></button>
-      <button type="button" id="end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c5-5 13-5 18 0l-2.5 3-4-1.500V13a9 9 0 0 0-5 0v2.5L5.5 17z" fill="currentColor"/></svg><span>End</span></button>
+      <button type="button" id="mute" aria-pressed="false"><span class="pic" data-pic="mute"></span><span data-word="mute">Mute</span></button>
+      <button type="button" id="type" aria-pressed="false"><span class="pic" data-pic="type"></span><span data-word="type">Type</span></button>
+      <button type="button" id="hold" aria-pressed="false"><span class="pic" data-pic="hold"></span><span id="hold-text" data-word="hold">Noisy? Hold</span></button>
+      <button type="button" id="raise" aria-pressed="false"><span class="pic" data-pic="raise"></span><span data-word="raise">Raise hand</span></button>
+      <button type="button" id="hush"><span class="pic" data-pic="hush"></span><span data-word="hush">Stop talking</span></button>
+      <button type="button" id="end"><span class="pic" data-pic="end"></span><span data-word="end">End</span></button>
     </div>
   </section>
   <aside class="plan" id="plan" role="dialog" aria-labelledby="plan-name" hidden>
@@ -417,7 +408,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <div class="plan-body" id="plan-body">
       <p class="plan-state" id="plan-state" role="status" dir="auto"></p>
       <ol class="path" id="plan-path"></ol>
-      <button type="button" class="toy violet" id="plan-talk"></button>
+      <button type="button" class="toy violet" id="plan-talk"><span class="pic" data-pic="start"></span><span id="plan-talk-text"></span></button>
     </div>
   </aside>
 </main>
@@ -429,12 +420,14 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
   <button type="button" class="link" id="choose-cancel">Not now</button>
 </dialog>
 <dialog id="lessons" aria-labelledby="lessons-title">
-  <h2 id="lessons-title">What shall we learn?</h2>
+  <h2 id="lessons-title" data-word="what" dir="auto">What shall we learn?</h2>
   <div id="lesson-list"></div>
-  <button type="button" class="link" id="lessons-cancel">Not now</button>
+  <button type="button" class="link" id="lessons-cancel" data-word="notnow">Not now</button>
 </dialog>
 <nav class="screens" id="screens" aria-label="See Elvo on another screen"><a href="screens.html#phone" aria-label="Phone" title="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></a><a href="screens.html#tablet" aria-label="Tablet" title="Tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></a><a href="screens.html#laptop" aria-label="Laptop" title="Laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="11" rx="2"/><path d="M2 19h20"/></svg></a></nav>
 <script src="faces.js"></script>
+<script src="buttons.js"></script>
+<script src="play.js"></script>
 <script src="family.js"></script>
 <script src="character.js"></script>
 <script src="lessons.js"></script>

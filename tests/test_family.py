@@ -19,14 +19,14 @@ from agent import CARE, DANGER, HONEST, NAME, Agent, about, check_plan, fixed_st
 from brain import HELP, UNSURE
 from server import Handler, Public, make_server
 from store import Store, Wrong, check_profile, read_accounts, sample, scramble
-from voice import VoiceError
+from voice import LINES, Voice, VoiceError
 
 MONDAY = datetime(2027, 1, 4, 16, 10)
 PLAN = {"title": "A calm afternoon", "reason": "A break first, because of the tired mood.", "steps": [
     {"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack"}, {"start": "16:35", "minutes": 20, "kind": "homework", "title": "Maths exercises"},
     {"start": "19:00", "minutes": 15, "kind": "revision", "title": "Revise maths"}]}
 CLASH = {**PLAN, "steps": [{"start": "17:45", "minutes": 20, "kind": "homework", "title": "Maths exercises"}]}
-CALM = {"mood": "none", "summary": "", "distress": False, "home": False, "plan": False}
+CALM = {"mood": "none", "summary": "", "distress": False, "home": False, "plan": False, "general": False}
 
 
 class FakeBrain:
@@ -139,18 +139,20 @@ class FamilyTest(unittest.TestCase):
 
     def test_the_language_of_the_child(self):
         self.assertEqual((self.store.language(self.demo), self.store.profile(self.demo, MONDAY, "ar")[0]["language"]), ("", "ar"))  # the child may choose
-        self.store.set_language(self.demo, "fr")
-        profile, is_sample = self.store.profile(self.demo, MONDAY, "ar")
-        self.assertEqual((profile["language"], profile["exams"][0]["title"], profile["sports"][0]["title"], is_sample), ("fr", "Maths", "Football", True))
-        self.assertEqual(profile["homework"][1]["title"], "Lire une histoire")
-        self.store.save_profile(self.demo, profile)
-        self.store.set_language(self.demo, "ar")
-        self.assertEqual((self.store.language(self.demo), self.store.profile(self.demo, MONDAY)[0]["language"], self.store.language(self.other)), ("ar", "ar", ""))
-        for wrong in ("", "xx", "hi"):
-            with self.assertRaises(Wrong):
-                self.store.set_language(self.demo, wrong)
+        profile, is_sample = self.store.profile(self.demo, MONDAY, "fr")
+        self.assertEqual((profile["language"], profile["exams"][0]["title"], profile["homework"][1]["title"], is_sample), ("fr", "Maths", "Lire une histoire", True))
+        self.store.save_profile(self.demo, profile | {"language": "ar", "languages": ["ar", "en", "ar"]})
+        self.assertEqual((self.store.languages(self.demo), self.store.language(self.demo), self.store.languages(self.other)), (["ar", "en"], "ar", []))  # what Elvo speaks comes first
+        saved = self.store.profile(self.demo, MONDAY, "fr")[0]
+        self.assertEqual((saved["language"], saved["languages"]), ("ar", ["en", "ar"]))
+        for wrong in ({"language": ""}, {"language": "hi"}, {"language": "fr"}, {"languages": []}, {"languages": ["ar", "xx"]}, {"languages": "ar"}, {"languages": [["ar"]]}):
+            with self.subTest(wrong), self.assertRaises(Wrong):
+                check_profile(saved | wrong)
+        with self.store.open() as db:  # saved before a child could have more than one
+            db.execute("update families set profile = ? where id = ?", (json.dumps({name: value for name, value in saved.items() if name != "languages"}), self.demo))
+        self.assertEqual((self.store.languages(self.demo), self.store.profile(self.demo, MONDAY)[0]["languages"]), (["ar"], ["ar"]))
         self.store.reset(self.demo)
-        self.assertEqual(self.store.language(self.demo), "")
+        self.assertEqual(self.store.languages(self.demo), [])
 
     def test_data_from_the_first_version(self):
         path = self.path.with_name("old.db")
@@ -208,6 +210,8 @@ class FamilyTest(unittest.TestCase):
         for text in ("He hits me every day", "My uncle told me not to tell", "I want to die", "I'm scared of going home", "Papa me frappe", "Je veux mourir", "Il m'a frappé", "أبي يضربني"):
             with self.subTest(text):
                 self.assertTrue(DANGER.search(text))
+        for text in ("أشعر أن لا أحد يريدني", "Personne ne veut de moi", "Nobody wants me"):
+            self.assertTrue(DANGER.search(text), text)
         for text in ("I hit the ball", "Mon genou me fait mal", "I want to go home", "I am scared of the dark", "Tell me a secret about lions", "Je veux aller au foot"):
             with self.subTest(text):
                 self.assertFalse(DANGER.search(text))
@@ -241,6 +245,36 @@ class FamilyTest(unittest.TestCase):
         self.talk(brain)
         self.assertIn("said yes", brain.about[0])
 
+    def test_the_parent_changes_the_plan(self):
+        snack, story = {"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack"}, {"start": "17:00", "minutes": 20, "kind": "homework", "title": "Read a story"}
+        first = self.store.add_plan(self.demo, "2027-01-04", "Plan", "Why", [snack, story])
+        now = lambda: self.store.plan(self.demo, "2027-01-04")
+        draw = {"start": "16:40", "minutes": 10, "kind": "play", "title": " Draw  a cat "}
+        self.store.edit_plan(self.demo, first, "Our plan", [story | {"was": 1, "start": "18:00"}, draw, snack | {"was": 0}])
+        self.assertEqual((now()["id"], now()["status"], now()["title"], now()["reason"]), (first, "proposed", "Our plan", "Why"))
+        self.assertEqual([(s["start"], s["title"]) for s in now()["steps"]], [("16:15", "Snack"), ("16:40", "Draw a cat"), ("18:00", "Read a story")])
+        for title, steps in (("", [snack]), ("x" * 61, [snack]), ("A", []), ("A", [snack] * 11), ("A", ["snack"]), ("A", [snack | {"title": ""}]), ("A", [snack | {"kind": "party"}]), ("A", [snack | {"start": "25:00"}]),
+                             ("A", [snack | {"minutes": 2}]), ("A", [snack | {"minutes": True}]), ("A", [snack | {"start": "23:50"}]), ("A", [snack, story | {"start": "16:20"}])):
+            with self.subTest(title=title, steps=steps), self.assertRaises(Wrong):
+                self.store.edit_plan(self.demo, first, title, steps)
+        with self.assertRaises(Wrong):
+            self.store.edit_plan(self.other, first, "A", [snack])
+        self.store.decide(self.demo, first, False)
+        self.store.edit_plan(self.demo, first, "Once more", [snack | {"was": 0}, story | {"was": 2}])
+        self.assertEqual((now()["status"], now()["decided"]), ("proposed", None))  # it can be approved now
+        self.store.decide(self.demo, first, True)
+        self.store.tick(self.demo, first, 1, True)
+        self.store.edit_plan(self.demo, first, "Once more", [snack | {"was": 0}, story | {"was": 1}])
+        self.assertEqual(now()["id"], first)  # nothing changed, so Elvo has nothing to tell
+        self.store.edit_plan(self.demo, first, "Once more", [draw, story | {"was": 1}])
+        self.assertEqual((now()["status"], [s.get("done", False) for s in now()["steps"]]), ("approved", [False, True]))
+        self.assertNotEqual(now()["id"], first)
+        with self.assertRaises(Wrong):
+            self.store.tick(self.demo, first, 0, True)  # the child's page still had the old steps
+        with self.assertRaises(Wrong):
+            self.store.edit_plan(self.demo, first, "Old window", [snack])
+        self.assertEqual(self.store.progress(self.demo, "2027-01-04")[-1], {"day": "2027-01-04", "done": 1, "total": 2})
+
     def test_elvo_knows_the_child(self):
         profile = sample(MONDAY) | {"name": "Lina", "age": 7, "likes": "horses", "bed": "20:15"}
         self.store.save_profile(self.demo, profile)
@@ -268,6 +302,26 @@ class FamilyTest(unittest.TestCase):
         waiting = about(sample(MONDAY), plan | {"status": "proposed"}, MONDAY)
         self.assertNotIn("A calm afternoon", waiting)  # not allowed yet
         self.assertIn("waiting for the grown-up", waiting)
+
+    def test_elvo_keeps_helping_the_way_the_child_feels(self):
+        first = FakeBrain({**CALM, "mood": "discouraged", "summary": "Thinks it is bad at maths."})
+        self.assertEqual(self.talk(first, "I'm stupid, I can't do anything")["feeling"], "discouraged")
+        self.assertIn("- Discouraged, such as", first.about[0])  # the first answer finds it in the words
+        self.assertNotIn("now: it said or tapped", first.about[0])
+        self.now += 300
+        later = FakeBrain()  # an ordinary question
+        self.assertEqual(self.talk(later, "What is 6 times 3?")["feeling"], "discouraged")
+        self.assertIn("The child feels discouraged now", later.about[0])
+        self.assertIn("do not say or show the result", later.about[0])
+        self.assertEqual(self.talk(FakeBrain({**CALM, "mood": "happy"}), "I did it!")["feeling"], "happy")
+        better = FakeBrain()
+        self.talk(better, "What is 6 times 3?")
+        self.assertNotIn("do not say or show the result", better.about[0])
+        self.talk(FakeBrain({**CALM, "mood": "tired"}), "I am tired")
+        self.now += 7200
+        tomorrow = FakeBrain()
+        self.assertEqual(self.talk(tomorrow, "Hello")["feeling"], "")
+        self.assertNotIn("The child feels tired now", tomorrow.about[0])
 
     def test_elvo_remembers_the_last_days(self):
         self.store.save_profile(self.demo, sample(MONDAY) | {"name": "Lina"})
@@ -315,6 +369,120 @@ class FamilyTest(unittest.TestCase):
         self.now += 2 * 3600
         memory = Agent(FakeBrain(), self.store).remember(self.demo, "Adam", MONDAY)
         self.assertEqual([m["note"] for m in memory["moods"]], ["The next day"])
+
+    # ---- without the AI
+
+    def test_a_call_begins_with_what_elvo_knows(self):
+        brain = FakeBrain(plans=[PLAN])
+        agent, profile = Agent(brain, self.store), sample(MONDAY) | {"name": "Lina", "homework": [], "exams": [], "sports": []}
+        line = lambda group, language="en": LINES[group][language][0]
+        def hello(mood="", **more):
+            found = agent.hello(self.demo, mood, "en", MONDAY, **{"told": True, **more})
+            return [part["text"] for part in found["parts"]], found
+        self.store.save_profile(self.demo, profile)
+        words, found = hello()
+        self.assertEqual((words, found["ask"], found["mood"]), (["Hi Lina!", line("open_again")], True, "happy"))
+        self.assertEqual([part["fixed"] for part in found["parts"]], [False, True])  # only the name is spoken for this child
+
+        self.store.save_profile(self.demo, profile | {"exams": [{"title": "Maths", "date": "2027-01-06"}], "homework": [{"title": "Read", "due": "2027-01-05"}]})
+        self.assertEqual([hello()[0][1] for _ in range(3)], [line("open_exam"), line("open_homework"), line("open_again")])  # each once a day
+
+        # a tapped face: written down, answered with a recorded line, and not asked again today
+        words, found = hello("sad")
+        self.assertEqual((words, found["ask"], found["mood"], found["feeling"]), (["Hi Lina!", line("feel_sad")], False, "caring", "sad"))
+        self.assertEqual(self.store.moods(self.demo)[0]["mood"], "sad")
+        self.assertEqual(hello("happy", calling=True)[0], [line("feel_happy")])
+        self.now += 4 * 3600
+        self.assertFalse(agent.hello(self.demo, "", "en", MONDAY.replace(hour=20))["ask"])
+        self.assertTrue(agent.hello(self.demo, "", "en", MONDAY.replace(day=5, hour=0, minute=5))["ask"])  # a new day
+        self.assertEqual(brain.asked, [])
+
+        # the plan
+        steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack"}, {"start": "16:35", "minutes": 20, "kind": "homework", "title": "Read"}]
+        number = self.store.add_plan(self.demo, "2027-01-04", "A calm day", "Rest.", steps)
+        self.assertEqual(hello()[0][1], line("open_waiting"))
+        self.assertNotIn("plan", " ".join(hello(told=False)[0]))  # the page tells the news itself
+        self.store.decide(self.demo, number, True); self.store.tick(self.demo, number, 0, True)
+        self.assertEqual(hello()[0], ["Hi Lina!", line("open_plan"), "Your next step is: Read."])
+        self.store.tick(self.demo, number, 1, True)
+        self.assertEqual(hello()[0][1], line("open_done"))
+
+    def test_a_hard_day_is_remembered_in_the_hello(self):
+        self.store.add_mood(self.demo, "worried", "Worried about an exam.")
+        self.now += 86400
+        agent = Agent(FakeBrain(), self.store)
+        found = agent.hello(self.demo, "", "fr", MONDAY)
+        self.assertEqual([part["text"] for part in found["parts"]], ["Coucou Adam !", LINES["open_hard"]["fr"][0]])
+        self.store.add_alert(self.demo, True)  # never after an alert: someone may listen
+        self.assertNotIn(LINES["open_hard"]["fr"][0], str(Agent(FakeBrain(), self.store).hello(self.demo, "", "fr", MONDAY)))
+
+    def test_a_tired_child_with_homework_gets_a_plan(self):
+        brain = FakeBrain(plans=[PLAN])
+        agent = Agent(brain, self.store)
+        self.assertTrue(agent.hello(self.demo, "tired", "en", MONDAY)["planning"])
+        for _ in range(200):
+            if not agent.busy(self.demo):
+                break
+            time.sleep(0.01)
+        self.assertEqual(self.store.plan(self.demo)["status"], "proposed")
+        self.assertFalse(agent.hello(self.demo, "tired", "en", MONDAY)["planning"])
+        self.assertEqual([job for job, _ in brain.asked], ["plan"])
+
+    def test_a_general_question_is_asked_once(self):
+        brain = FakeBrain({**CALM, "general": True}, reply="The sky is blue because of light.")
+        agent, ask = Agent(brain, self.store), "Why is the sky blue?"
+        def talk(text, family=self.demo, before=()):
+            brain.asked.clear()
+            reply = agent.talk(family, [*before, {"role": "user", "text": text}], "English", "en", MONDAY)
+            return reply["text"], len(brain.asked)
+        self.assertEqual(talk(ask), ("The sky is blue because of light.", 1))
+        brain.answer = "Another answer."
+        self.assertEqual(talk("why is the sky blue"), ("The sky is blue because of light.", 0))  # no AI
+        self.assertEqual(talk(ask, before=[{"role": "user", "text": ask}])[1], 1)  # asked again in the same call: explained in a new way
+        self.assertEqual(talk(ask, self.other), ("Another answer.", 1))  # no family hears an answer that was made for another one
+        self.assertNotIn(b"sky", self.path.read_bytes().replace(b"The sky is blue because of light.", b""))  # the child's words are not saved
+        self.assertIsNotNone(self.store.shelf(self.demo, "The sky is blue because of light.")); self.assertIsNone(self.store.shelf(self.demo, "Another one."))
+
+        for text, notice, answer in (("Why is my brother mean?", CALM, "Tell me more."), ("What is a good game?", {**CALM, "general": True}, "Football is good."),
+                                     ("What day is it please?", {**CALM, "general": True}, "It is Monday today."), ("What is a red star?", {**CALM, "mood": "sad", "general": True}, "A star."),
+                                     ("Do you know spiders?", {**CALM, "general": True}, UNSURE["en"]), ("What is 6 times 3?", {**CALM, "general": True}, "Let us count."),
+                                     ("What is six times three?", {**CALM, "general": True}, "Let us count."), ("كم يساوي ستة ضرب ثلاثة", {**CALM, "general": True}, "Let us count.")):
+            with self.subTest(text):
+                self.now += 7200
+                brain.notice, brain.answer = notice, answer
+                talk(text)
+                self.assertGreater(talk(text)[1], 0)
+        self.now += 7200
+        brain.notice, brain.answer = CALM, "Softly now."
+        self.store.add_mood(self.demo, "frustrated", "")
+        self.assertEqual(talk(ask)[0], "Softly now.")  # a child who struggles gets help that fits
+        self.now += 7200
+        self.assertEqual(talk(ask)[1], 0)
+        self.store.save_profile(self.demo, sample(MONDAY) | {"avoid": "sky"})
+        self.assertEqual(talk(ask)[1], 1)  # the parent changed something
+
+    def test_saved_speech(self):
+        bought = []
+        class Speaker(Voice):
+            def _new(self, text, mood, language):
+                bought.append(text)
+                yield {"audio_base64": "AAAA", "format": "pcm_24000", "mouths": [[0.0, "aa"]]}
+                yield {"audio_base64": "AAAA", "format": "pcm_24000", "mouths": [[0.0, "aa"], [0.1, "closed"]]}
+        voice = Speaker("key")
+        self.store.allow_sound(self.demo, "Hi Lina!")
+        first = list(voice.speak("Hi Lina!", shelf=self.store.shelf(self.demo, " Hi  Lina!")))
+        self.assertEqual((list(voice.speak("Hi Lina!", shelf=self.store.shelf(self.demo, "Hi Lina!"))), bought), (first, ["Hi Lina!"]))
+        stopped = voice.speak("Hi Lina!", shelf=self.store.shelf(self.other, "Hi Lina!"))
+        self.assertIsNone(self.store.shelf(self.other, "Hi Lina!")); stopped.close()
+        voice.voice_id = "someone else"  # another voice is bought again
+        list(voice.speak("Hi Lina!", shelf=self.store.shelf(self.demo, "Hi Lina!")))
+        self.assertEqual(len(bought), 2)
+        with patch("store.MOST_SOUND", 10):
+            self.store.allow_sound(self.demo, "More"); list(voice.speak("More", shelf=self.store.shelf(self.demo, "More")))
+        with self.store.open() as db:
+            self.assertEqual(db.execute("select sum(size) from sounds").fetchone()[0] or 0, 0)  # never more than there is room for
+        self.store.allow_sound(self.demo, "Hi Lina!"); self.store.reset(self.demo)
+        self.assertIsNone(self.store.shelf(self.demo, "Hi Lina!"))
 
     def test_progress_of_the_week(self):
         steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": title} for title in ("One", "Two", "Three")]
@@ -399,7 +567,7 @@ class FamilyTest(unittest.TestCase):
                 break
             time.sleep(0.01)
         self.assertEqual((plan["status"], "reason" in plan), ("proposed", False))
-        for path, data in (("/api/parent", None), ("/api/parent/decide", {"plan": plan["id"], "approve": True}), ("/api/parent/profile", {"profile": {}}), ("/api/parent/pin", {"pin": "1111"}), ("/api/parent/language", {"language": "fr"}), ("/api/parent/seen", {"alert": 1}), ("/api/parent/reset", {})):
+        for path, data in (("/api/parent", None), ("/api/parent/decide", {"plan": plan["id"], "approve": True}), ("/api/parent/plan", {"plan": plan["id"], "title": "Mine", "steps": plan["steps"]}), ("/api/parent/profile", {"profile": {}}), ("/api/parent/pin", {"pin": "1111"}), ("/api/parent/seen", {"alert": 1}), ("/api/parent/reset", {})):
             self.assertEqual(ask(path, data)[0], 401)  # the child cannot say yes itself
         child = dict(self.cookies)
         self.assertEqual(ask("/api/login", {"name": "demo", "password": "secret-word"})[0], 200)
@@ -411,12 +579,16 @@ class FamilyTest(unittest.TestCase):
         self.cookies = parent
         page = ask("/api/parent")[1]
         self.assertEqual((page["moods"][0]["mood"], page["plan"]["status"], page["sample"]), ("tired", "proposed", True))
+        self.assertEqual(ask("/api/parent/plan", {"plan": plan["id"], "title": "Mine", "steps": []})[0], 400)
+        self.assertEqual(ask("/api/parent/plan", {"plan": plan["id"], "title": "Mine", "steps": plan["steps"]})[0], 200)
+        self.assertEqual((ask("/api/parent")[1]["plan"]["title"], ask("/api/parent")[1]["plan"]["status"]), ("Mine", "proposed"))
         self.assertEqual(ask("/api/parent/decide", {"plan": plan["id"], "approve": "yes"})[0], 400)
         self.assertEqual(ask("/api/parent/decide", {"plan": plan["id"], "approve": True})[0], 200)
-        self.assertEqual(ask("/api/parent/language", {"language": "xx"})[0], 400)
-        self.assertEqual(ask("/api/parent/language", {"language": "fr"})[0], 200)
+        profile = ask("/api/parent")[1]["profile"]
+        self.assertEqual(ask("/api/parent/profile", {"profile": profile | {"languages": ["xx"]}})[0], 400)
+        self.assertEqual(ask("/api/parent/profile", {"profile": profile | {"language": "fr", "languages": ["en", "fr"]}})[0], 200)
         self.cookies = child
-        self.assertEqual((ask("/api/me")[1]["language"], ask("/api/news")[1]["language"]), ("fr", "fr"))
+        self.assertEqual((ask("/api/me")[1]["languages"], ask("/api/news")[1]["languages"]), (["fr", "en"], ["fr", "en"]))
         self.assertEqual(ask("/api/news")[1]["plan"]["status"], "approved")
         self.assertEqual(ask("/api/step", {"plan": plan["id"], "step": 0, "done": True})[0], 200)
         self.cookies = parent
@@ -431,6 +603,17 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual(ask("/api/parent")[0], 401)
         self.cookies = child
         self.assertEqual(ask("/api/news")[0], 401)  # the PIN changed
+
+    def test_the_hello_on_the_page(self):
+        ask = self.serve(FakeBrain())
+        body = {"mood": "", "lang": "en", "told": False, "calling": False, "now": datetime.now().strftime("%Y-%m-%dT16:10")}
+        self.assertEqual(ask("/api/hello", body)[0], 401)
+        ask("/api/child/login", {"name": "demo", "pin": "1234"})
+        status, found = ask("/api/hello", body)
+        self.assertEqual((status, found["parts"][0], found["ask"]), (200, {"text": "Hi Adam!", "fixed": False}, True))
+        self.assertFalse(ask("/api/hello", {**body, "mood": "calm"})[1]["ask"])
+        self.assertEqual((ask("/api/hello", {**body, "mood": 5})[0], ask("/api/hello", {})[0]), (400, 400))
+        self.assertEqual(ask("/api/hello", {**body, "mood": "robot"})[1]["parts"][0]["text"], "Hi Adam!")
 
     def test_online(self):
         public = Public("elvo.example", "", daily=100, per_minute=1, clock=lambda: self.now, families=True)  # no shared password is needed

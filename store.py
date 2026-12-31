@@ -48,6 +48,7 @@ ICONS = {name: re.compile(words, re.I) for name, words in {
     "nature": r"\bwalk|garden|\bplants?\b|nature|\bpark\b|\bjardin|promenade|\bparc\b|نزهة|حديقة|طبيعة|نبات",
     "computer": r"comput|coding|ordinateur|informatique|robot|حاسوب|برمجة|روبوت",
 }.items()}
+OLDEST = 130  # any age is allowed, only not a slip of the finger such as 700
 TOLD = ("exam", "homework", "activity", "like")  # what the child may tell about itself, and the parent adds to the details
 MOST_ROWS = 10  # steps in a plan that the parent changed
 ACTIVE = 35  # the most seconds that a call reports at once. It does so every 30 seconds and when it ends
@@ -169,8 +170,8 @@ def check_profile(data, today=None):
     if birthday:
         birthday = date(birthday)
     age = age_on(birthday, today or datetime.now()) if birthday else data.get("age")
-    if type(age) is not int or not 3 <= age <= 12:
-        raise Wrong("Elvo is for children from 3 to 12 years old.")
+    if type(age) is not int or not 0 <= age <= OLDEST:
+        raise Wrong("Choose an age from 0 to 130, and a date of birth that is not in the future.")
     language = data.get("language")
     languages = data.get("languages", [language])
     if not isinstance(languages, list) or not languages or any(code not in LANGUAGES for code in languages) or language not in languages:
@@ -440,8 +441,8 @@ class Store:
         if not saved:
             return sample(now, chosen[0]), True
         profile = {"birthday": "", "gender": ""} | json.loads(saved) | {"language": chosen[0], "languages": [code for code in LANGUAGES if code in chosen]}
-        if profile["birthday"]:  # the child gets older without a new save. Elvo talks for 3 to 12 years
-            profile["age"] = max(3, min(12, age_on(profile["birthday"], now)))
+        if profile["birthday"]:  # the child gets older without a new save
+            profile["age"] = max(0, age_on(profile["birthday"], now))
         return profile, False
 
     def save_profile(self, family, data):

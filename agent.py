@@ -123,7 +123,7 @@ WRITTEN_NAME = re.compile(r"(?i:childname)|CHILD[ _-]NAME")
 HI = {"en": "Hi {}!", "fr": "Coucou {} !", "ar": "مرحبًا {}!"}
 WISH = {"en": "Happy birthday{}!", "fr": "Joyeux anniversaire{} !", "ar": "عيد ميلاد سعيد{}!"}  # instead of the hello, in the first call on the birthday
 WISH_NAME = {"en": ", {}", "fr": ", {}", "ar": " يا {}"}
-TURNED = {"en": lambda age: f"You are {age} today!", "fr": lambda age: f"Tu as {age} ans aujourd'hui !", "ar": lambda age: f"عمرك اليوم {age} {'سنوات' if age <= 10 else 'سنة'}!"}
+TURNED = {"en": lambda age: f"You are {age} today!", "fr": lambda age: f"Tu as {age} {'an' if age < 2 else 'ans'} aujourd'hui !", "ar": lambda age: f"عمرك اليوم {age} {'سنوات' if age <= 10 else 'سنة'}!"}
 KNOWS = {"en": "I know that you love {}!", "fr": "Je sais que tu aimes {} !", "ar": "أعرف أنك تحب {}!"}  # after the name, when the child feels good
 OFFER = {"en": "If you like, we can also talk about {}.", "fr": "Si tu veux, on peut aussi parler de ce que tu aimes : {}.", "ar": "إن أردت، يمكننا أيضًا أن نتحدث عن أشياء تحبها: {}."}  # last, when the child does not: the feeling comes first
 LIKES = """A parent wrote what their child likes. A cartoon friend says it to the child in LANGUAGE, after "I know that you love ...".
@@ -525,7 +525,7 @@ class Agent:
             noticing = pool.submit(self.notice, question, messages, plan, language, now) if 0 < len(question) <= 300 else None
             problem = reply = None
             try:
-                age = next(name for name in AGES if profile["age"] <= int(name.split("-")[1]))
+                age = next((name for name in AGES if profile["age"] <= int(name.split("-")[1])), list(AGES)[-1])  # the parent may write any age: the nearest group
                 reply = self.brain.reply(messages, heard, about=about(profile, plan, now, memory, self.feeling(family)), age=age, avoid=profile["avoid"],
                                          likes="" if still_sample else " ".join(profile["likes"].split()), away=True)
             except VoiceError as error:

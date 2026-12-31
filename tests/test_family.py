@@ -218,7 +218,7 @@ class FamilyTest(unittest.TestCase):
         saved, is_sample = self.store.profile(self.demo, MONDAY)
         self.assertEqual((saved["name"], is_sample, "extra" in saved), ("Lina", False, False))
         self.assertEqual(self.store.profile(self.other, MONDAY)[0]["name"], "Adam")
-        for bad in ({"age": 40}, {"age": True}, {"name": ""}, {"language": "xx"}, {"home": "25:00"}, {"bed": "16:10"}, {"homework": [{"title": "x"}]}, {"homework": "x"},
+        for bad in ({"age": 131}, {"age": -1}, {"age": True}, {"name": ""}, {"language": "xx"}, {"home": "25:00"}, {"bed": "16:10"}, {"homework": [{"title": "x"}]}, {"homework": "x"},
                     {"sports": [{"title": "x", "days": [7], "start": "10:00", "end": "11:00"}]}, {"sports": [{"title": "x", "days": [1], "start": "12:00", "end": "11:00"}]}, {"exams": [1]}, {"likes": "x" * 121}):
             with self.subTest(bad), self.assertRaises(Wrong):
                 check_profile({**profile, **bad})
@@ -325,13 +325,17 @@ class FamilyTest(unittest.TestCase):
                 self.assertEqual((module.age_on(birthday, day), module.birthday_in({"birthday": birthday}, day)), (age, left))
         self.assertIsNone(module.birthday_in({}, MONDAY))
         self.assertEqual(module.check_profile(lina | {"age": 40}, MONDAY)["age"], 7)  # the date counts, not the number
-        for bad in ({"birthday": "2025-01-01"}, {"birthday": "2010-01-01"}, {"birthday": "soon"}, {"gender": "x"}):
+        for bad in ({"birthday": "2027-01-05"}, {"birthday": "1890-01-01"}, {"birthday": "soon"}, {"gender": "x"}):
             with self.subTest(bad), self.assertRaises(Wrong):
                 module.check_profile(lina | bad, MONDAY)
         old = {name: value for name, value in sample(MONDAY).items() if name not in ("birthday", "gender")}
         self.assertEqual((module.check_profile(old)["birthday"], module.check_profile(old)["gender"]), ("", ""))  # a page from before
         self.now = MONDAY.timestamp(); self.store.save_profile(self.demo, lina)
-        self.assertEqual([self.store.profile(self.demo, MONDAY.replace(year=year))[0]["age"] for year in (2027, 2029, 2045)], [7, 9, 12])  # it grows by itself
+        self.assertEqual([self.store.profile(self.demo, MONDAY.replace(year=year))[0]["age"] for year in (2027, 2029, 2045)], [7, 9, 25])  # it grows by itself
+        self.assertEqual([module.check_profile(lina | {"birthday": day}, MONDAY)["age"] for day in ("2027-01-04", "2025-01-01", "2010-01-01", "1960-05-05")], [0, 2, 17, 66])  # any year
+        for years in (0, 2, 13, 66):  # Elvo answers at every age, in the words of the nearest group
+            self.store.save_profile(self.demo, lina | {"birthday": "", "age": years}); self.assertTrue(self.talk(FakeBrain())["text"])
+        self.store.save_profile(self.demo, lina)
         agent = Agent(FakeBrain(), self.store); say = lambda mood="", language="en", now=MONDAY: agent.hello(self.demo, mood, language, now)
         sad = say("sad"); self.assertEqual((sad["parts"][0]["text"], sad["birthday"]), ("Hi Lina!", False))  # the feeling comes first
         first = say(); self.assertEqual([part["text"] for part in first["parts"]], ["Happy birthday, Lina! You are 7 today!", LINES["birthday"]["en"][0]]); self.assertTrue(first["birthday"]); self.assertEqual([part["fixed"] for part in first["parts"]], [False, True])

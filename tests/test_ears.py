@@ -52,6 +52,9 @@ class EarsTest(unittest.TestCase):
         too_short = HTTPError("", 400, "", {}, io.BytesIO())
         self.assertEqual(self.ears(too_short).hear(b"x", "audio/webm")["text"], "")
 
+    def test_only_a_dot_is_nothing(self):
+        self.assertEqual(self.ears({"text": " .", "language": "english"}).hear(b"x", "audio/webm"), {"text": "", "language": ""})
+
     def test_long_speech_is_cut(self):
         self.assertEqual(len(self.ears({"text": "a" * 900}).hear(b"x", "audio/webm")["text"]), 300)
 
@@ -162,11 +165,30 @@ class EarsTest(unittest.TestCase):
                 heard = self.inworld(text, key=KEY, languages=("en", "fr", "ar")).hear(b"x", "audio/webm", "", only)
                 self.assertEqual(heard, {"text": "from groq" if groq else text, "language": language})
                 self.assertEqual(json.loads(self.requests[0].data)["transcribeConfig"].get("language"), only if only != "xx" else None)
-                self.assertEqual(len(self.backup), 1 if groq else 0)
+                self.assertEqual(len(self.backup), 1 if groq or len(text.split()) == 1 else 0)
                 if groq:  # Whisper is told the language
                     self.assertIn(f'name="language"\r\n\r\n{only}\r\n'.encode(), self.backup[0].data)
         heard = self.inworld("Il m'est donc très excité.", languages=("en", "fr")).hear(b"x", "audio/webm", "", "en")  # nobody to ask
         self.assertEqual(heard["language"], "English")
+
+    def test_a_word_alone_is_checked(self):
+        """Inworld writes "Yeah." for the noise of a room, so one word alone needs a second pair of ears."""
+        for first, second, kept in (("Yeah.", " .", ""), ("Yeah.", "", ""), ("Yeah.", " Thank you.", ""), ("Yeah.", " Yes.", "Yeah."), ("Thanks.", " Thank you.", "Thanks."), ("Non.", " L'œil", "Non."),
+                                    ("Yeah.", URLError("offline"), "Yeah."), ("I like cats", " .", "I like cats"), ("", " Hi", "")):
+            with self.subTest(first, second=second):
+                asked = []
+
+                def send(request, timeout):
+                    if "groq" not in request.full_url:
+                        return io.BytesIO(json.dumps({"transcription": {"transcript": first}}).encode())
+                    asked.append(timeout)
+                    if isinstance(second, Exception):
+                        raise second
+                    return io.BytesIO(json.dumps({"text": second, "segments": [{"text": second, "no_speech_prob": 0, "avg_logprob": -0.5}]}).encode())
+                only = "fr" if first == "Non." else "en"
+                heard = Ears(KEY, send, inworld_key="secret-inworld", languages=("en", "fr", "ar")).hear(b"x", "audio/webm", "", only)
+                self.assertEqual(heard, {"text": kept, "language": {"en": "English", "fr": "French"}[only] if kept else ""})
+                self.assertEqual(asked, [3] if len(first.split()) == 1 else [])  # the child does not wait long for it
 
     def test_inworld_problems(self):
         failed = lambda code: HTTPError("", code, "", {}, io.BytesIO(b"secret-inworld"))

@@ -42,10 +42,15 @@ class Inworld:
                 self.head += line
             self.far.sendall(b"HTTP/1.1 " + self.status + b"\r\n\r\n")
             while True:
-                file.read(1); size = file.read(1)[0] & 127
+                start = file.read(2)
+                if len(start) < 2:
+                    return  # the talk is over
+                size = start[1] & 127
                 if size > 125:
                     size = int.from_bytes(file.read(2 if size == 126 else 8), "big")
                 mask, data = file.read(4), file.read(size)
+                if start[0] & 15 != 1:
+                    continue  # the answer to a ping, or a goodbye
                 self.sent.append(json.loads(bytes(b ^ mask[i % 4] for i, b in enumerate(data))))
                 if "closeStream" in self.sent[-1]:
                     say = lambda text, final: json.dumps({"result": {"transcription": {"transcript": text, "isFinal": final}}}).encode()

@@ -70,6 +70,7 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 /* Plan */
 .plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff3d6;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
 .plan[data-state=approved] .status{background:var(--lilac)}.plan[data-state=declined] .status{background:#f1e8e5}
+.plan[data-state=completed] .status,.completed .status{background:#d9f0dc;color:#24573a}
 .plan[data-state=proposed]{box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}
 .plan-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.plan .plan-line .status{margin:0}.plan-line .toy{min-height:44px;padding:0 18px;font-size:16px}
 .why{margin:12px 0 18px;padding:13px 18px;border-radius:20px 20px 20px 6px;background:#f1e8fc}
@@ -83,6 +84,11 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 .mood .big{animation:float 4s ease-in-out infinite}@keyframes float{50%{transform:translateY(-7px) rotate(3deg)}}
 .mood b{display:block;font:600 27px/1.15 Fredoka,Nunito,sans-serif}
 small,.muted{color:var(--soft);font-size:15px}
+.completed{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px;max-height:460px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#c9b0e6 transparent}.completed[hidden]{display:none}
+.completed details{border-radius:20px;background:#f8f2fe}.completed .steps{padding:4px 16px 16px}
+.completed summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 16px;border-radius:20px;cursor:pointer;list-style:none}.completed summary::-webkit-details-marker{display:none}.completed summary:hover{background:var(--mist)}
+.completed .words{flex:1;min-width:0}.completed .words b{display:block;font:600 17px/1.3 Fredoka,Nunito,sans-serif;overflow-wrap:anywhere}.completed .pic{font-size:22px}
+.completed .status{flex:none;padding:4px 12px;border-radius:99px;font:600 14px/1.3 Fredoka,Nunito,sans-serif}
 .story{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:14px;max-height:430px;overflow-y:auto}
 .story li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
 .story .pic{display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:#f1e8fc;font-size:20px}.story .pic:has(svg){background:none}
@@ -124,6 +130,27 @@ small,.muted{color:var(--soft);font-size:15px}
 .bar.now .day{color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:15px}
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:7px;border-radius:4px;background:var(--violet)}.legend span+span::before{background:#dccbf7}
+/* Weekly activity: the minutes that the child talked with Elvo. One colour, and the number is on each bar. */
+.activity{display:flex;flex-direction:column}.activity-head,.activity-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.activity-head+.activity-head{align-items:flex-start;margin-top:10px}#activity-title{font:600 21px/1.2 Fredoka,Nunito,sans-serif}
+.more{flex:none;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ink);font:700 16px/1.2 Nunito,system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.more::after{content:"";display:inline-block;width:8px;height:8px;margin-left:9px;border:solid;border-width:0 3px 3px 0;transform:rotate(-45deg);transition:transform .2s}.more[aria-expanded=true]::after{transform:translateY(-3px) rotate(45deg)}
+.activity-warn{flex:none;display:flex;align-items:center;gap:7px;padding:7px 14px;border-radius:14px;background:#fff0c8;color:#7a4b00;font-weight:700}
+.activity-warn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.500;stroke-linecap:round;stroke-linejoin:round}
+.bar.time .track{width:min(34px,72%);min-height:0;border-radius:11px 11px 5px 5px;background:radial-gradient(circle at 34% 14%,#ffffff8c,#fff0 58%),linear-gradient(#5fd9b2,#23a583);box-shadow:inset 0 -5px 8px #0f6e5633;transform-origin:bottom;animation:grow .7s cubic-bezier(.3,1.4,.5,1) backwards}
+.bar.time.talked .track{min-height:12px}.bar.time.none{color:#a3261b}.bar.time.none .track{height:5px;border-radius:5px;background:#f8d3cd;box-shadow:none}
+.activity-foot{flex-wrap:wrap;margin-top:auto;padding-top:18px}.activity-foot p{min-height:0}.activity-foot small{display:block}
+.toy.glow{--edge-colour:var(--glow-deep);background:linear-gradient(#ffdf7d,#f8c53c);color:var(--ink)}.toy.glow:disabled{background:#f1ebdc;color:#6b6180;cursor:default}
+#quiet{margin-top:14px;padding:14px 18px;border-radius:22px;background:#faf5ff}#quiet h3{margin:0 0 8px;font-size:16px}#quiet p{min-height:0}
+#quiet ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}#quiet li{padding:5px 12px;border-radius:12px;background:#fff0c8;font-size:15px;font-weight:700}
+/* The talks of one day, opened from its bar */
+#history-plan{margin:0;padding:10px 16px;border-radius:16px;background:var(--lilac);font-weight:700}
+.talks{list-style:none;display:grid;gap:12px;margin:0;padding:0}.talks>li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:14px 18px;border-radius:22px;background:#faf5ff}
+.talks>.talk{align-items:baseline}.talks>li>*{grid-column:2}.talks .clock{grid-column:1;font:600 18px/1.3 Fredoka,Nunito,sans-serif}.talks small{font-size:15px;color:var(--soft);font-weight:700}
+.topics{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:4px}.topics span{padding:4px 12px;border-radius:12px;background:#fff0c8;font-size:15px;font-weight:700}
+.asked{list-style:none;display:grid;justify-items:start;gap:10px;margin:2px 0 6px;padding:0}
+.asked p{min-height:0;margin:0 0 2px;padding:9px 16px;border-radius:18px 18px 18px 5px;background:var(--lilac);font-weight:700;overflow-wrap:anywhere}.asked small{padding-left:6px;font-size:13px}
+.felt{display:flex;align-items:center;gap:10px;margin-top:4px}.felt svg{display:block;width:40px}.felt p{min-height:0;margin:0}.felt p span{display:block;overflow-wrap:anywhere}
 /* Homework, activities and exams: one panel each */
 .head{display:flex;align-items:center;gap:10px;margin-bottom:14px}.head h2{flex:1;font-size:20px}
 .head .icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:16px;background:var(--tint);font-size:21px}
@@ -151,7 +178,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 .problem{color:#a3261b;font-weight:700}
 /* The windows for the week and for the plan: their title and buttons stay, and only the middle scrolls. */
 .sheet{width:min(720px,calc(100vw - 24px));height:min(860px,calc(100dvh - 32px));max-height:none;padding:0;overflow:hidden}
-.sheet form{display:flex;flex-direction:column;gap:0;height:100%}
+.sheet form,.sheet article{display:flex;flex-direction:column;gap:0;height:100%}
 .sheet header{flex:none;display:flex;align-items:center;gap:14px;padding:18px 24px;background:linear-gradient(100deg,#e6d8f8,#fbe0ea)}
 .sheet header div{flex:1}.sheet header .mini{width:56px;flex:none}.sheet header p{line-height:1.3}
 .shut{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);font-size:18px;cursor:pointer}.shut:hover{background:#f7f1fd}
@@ -193,19 +220,25 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 .toast b{padding:12px 0;font:600 18px/1.25 Fredoka,Nunito,sans-serif;overflow-wrap:anywhere}
 .toast .shut{background:#ffffffa6}
 .toast-elvo{align-self:start;width:96px;margin:9px 0 0 -8px;height:79px;transform-origin:50% 100%;animation:toast-hop .7s .25s ease-in-out 3}
-.toast>i{position:absolute;left:73px;top:7px;font:normal 25px/1 system-ui;animation:toast-pop .6s .35s cubic-bezier(.3,1.7,.5,1) backwards}
 .toast.oops{background:linear-gradient(100deg,#fde3d6,var(--coral));box-shadow:0 7px 0 #e79a8f,0 22px 44px #352a5c47}
 .toast.oops .toast-elvo{animation:toast-no .5s .3s 2}
 .toast.gone{animation:toast-out .3s ease-in forwards}
 @keyframes toast-in{from{opacity:0;transform:translateY(-140%) scale(.8) rotate(-4deg)}}
 @keyframes toast-out{to{opacity:0;transform:translateY(-140%) scale(.9)}}
 @keyframes toast-hop{40%{transform:translateY(-7px) rotate(-3deg)}70%{transform:translateY(0) rotate(3deg)}}
-@keyframes toast-pop{from{opacity:0;transform:scale(0) rotate(-60deg)}}
 @keyframes toast-no{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 /* The child's PIN */
 .key{display:grid;gap:12px}
 .key.new{box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}
 #key-copied:empty{display:none}#key-copied{font-weight:700;font-size:15px}
+/* The warning before everything is deleted */
+#sure{max-height:calc(100dvh - 24px);overflow-y:auto}#sure .mini{width:96px;margin:0 auto 8px}#sure h2{text-align:center;text-wrap:balance}
+#sure .warn{margin:12px 0 18px;padding:11px 16px;border-radius:18px;background:#fde4e0;color:#8c2016;font-weight:700;text-align:center}
+#sure h3{margin:0 0 7px;font-size:17px}#sure ul{list-style:none;display:grid;gap:7px;margin:0 0 16px;padding:0}
+#sure li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;font-size:16px;line-height:1.4;overflow-wrap:anywhere}
+#sure li::before{content:"✕";display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fde4e0;color:#a3261b;font:700 13px/1 system-ui}
+#sure .stays li::before{content:"✓";background:#d9f0e0;color:#1f6b3f}
+#sure .answer{display:grid;gap:14px;margin:20px 0 6px}#sure .toy{width:100%}#sure #sure-yes{color:#a3261b}
 #pin-dialog form{text-align:center}
 #pin-dialog .mini{width:112px;margin:0 auto 6px}
 #pin{min-height:74px;font-size:36px;text-align:center;letter-spacing:.45em;padding-left:calc(14px + .45em)}
@@ -268,9 +301,15 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     </div>
 
     <div class="view" id="view-progress" hidden>
+      <section class="card progress activity"><div class="activity-head"><h2 data-t="activity"></h2><button type="button" class="more" id="show-quiet" aria-expanded="false" aria-controls="quiet" data-t="showQuiet"></button></div>
+        <div class="activity-head"><div><b id="activity-title"></b><p class="muted" id="activity-text" role="status"></p></div><span class="activity-warn" id="activity-warn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.800 20h18.400zM12 10v4.500M12 17.200v.1"/></svg><span id="activity-warn-text"></span></span></div>
+        <ol class="bars" id="activity-bars"></ol>
+        <div id="quiet" hidden><h3 data-t="quietTitle"></h3><p class="muted" id="quiet-none" data-t="quietNone"></p><ul id="quiet-days"></ul></div>
+        <div class="activity-foot"><p class="muted"><span id="activity-sum"></span><small id="activity-said"></small><small data-t="tapDay"></small><small id="remind-text" role="status"></small></p><button type="button" class="toy glow" id="remind"></button></div></section>
       <section class="card progress"><h2 data-t="stepsWeek"></h2><p class="muted" id="progress-text" role="status"></p>
         <div id="progress-box" hidden><ol class="bars" id="bars"></ol><div class="legend"><span data-t="finishedSteps"></span><span data-t="leftSteps"></span></div></div></section>
-      <section class="card"><h2 data-t="lately"></h2><p class="muted" id="lately-none" data-t="noMoodText"></p><ol class="lately" id="lately"></ol></section>
+      <section class="card wide"><h2 data-t="completedPlans"></h2><p class="muted" id="completed-none" data-t="completedNone"></p><ol class="completed" id="completed" hidden></ol></section>
+      <section class="card wide"><h2 data-t="lately"></h2><p class="muted" id="lately-none" data-t="noMoodText"></p><ol class="lately" id="lately"></ol></section>
     </div>
 
     <div class="view" id="view-settings" hidden>
@@ -294,8 +333,8 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
           <label><span data-t="home"></span><input id="p-home" type="time" required></label>
           <label><span data-t="bed"></span><input id="p-bed" type="time" required></label>
         </div>
-        <label><span data-t="likes"></span><input id="p-likes" maxlength="120" dir="auto"></label>
-        <label><span data-t="avoid"></span><input id="p-avoid" maxlength="120" dir="auto" data-hint="avoidHint"></label>
+        <label><span data-t="likes"></span><input id="p-likes" maxlength="120" dir="auto" data-hint="likesHint" aria-describedby="likes-text"><small id="likes-text" class="muted" data-t="likesText"></small></label>
+        <label><span data-t="avoid"></span><input id="p-avoid" maxlength="120" dir="auto" data-hint="avoidHint" aria-describedby="avoid-text"><small id="avoid-text" class="muted" data-t="avoidText"></small></label>
       </fieldset>
       <fieldset class="part homework"><legend><span class="icon" aria-hidden="true">📚</span><span data-t="homework"></span></legend><div class="rows" id="p-homework"></div><button type="button" class="add" data-add="homework"><span aria-hidden="true">+</span> <span data-t="addHomework"></span></button></fieldset>
       <fieldset class="part sports"><legend><span class="icon" aria-hidden="true">⚽</span><span data-t="sports"></span></legend><div class="rows" id="p-sports"></div><button type="button" class="add" data-add="sports"><span aria-hidden="true">+</span> <span data-t="addSport"></span></button></fieldset>
@@ -303,6 +342,13 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     </div>
     <footer><p class="problem" id="profile-problem" role="alert"></p><button type="button" class="toy" id="profile-close" data-t="cancel"></button><button class="toy yes" data-t="save"></button></footer>
   </form>
+</dialog>
+<dialog class="sheet" id="history" aria-labelledby="history-title">
+  <article>
+    <header><span class="mini" data-elvo></span><div><h2 id="history-title"></h2><p class="muted" id="history-sum"></p></div><button type="button" class="shut" id="history-shut" data-label="close">✕</button></header>
+    <div class="scroll" id="history-scroll"><p id="history-plan" hidden></p><ol class="talks" id="history-list"></ol><p class="muted" data-t="dayNote"></p></div>
+    <footer><button type="button" class="toy yes" id="history-close" data-t="close"></button></footer>
+  </article>
 </dialog>
 <dialog class="sheet" id="plan-dialog" aria-labelledby="plan-dialog-title">
   <form id="plan-form">
@@ -324,7 +370,13 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
     <div class="answer flat"><button type="button" class="toy" id="pin-close" data-t="cancel"></button><button class="toy yes" data-t="savePin"></button></div>
   </form>
 </dialog>
-<dialog id="sure" aria-labelledby="sure-title"><h2 id="sure-title" data-t="sure"></h2><p data-t="sureText" style="margin:10px 0 20px"></p><div class="answer" style="margin:0"><button class="toy no" id="sure-yes" data-t="againDo"></button><button class="toy" id="sure-no" data-t="cancel"></button></div></dialog>
+<dialog id="sure" role="alertdialog" aria-labelledby="sure-title" aria-describedby="sure-text">
+  <div class="mini" data-elvo></div>
+  <h2 id="sure-title" data-t="sure"></h2><p class="warn" id="sure-text" data-t="sureText"></p>
+  <h3 data-t="goes"></h3><ul class="goes" id="sure-goes"></ul>
+  <h3 data-t="stays"></h3><ul class="stays" id="sure-stays"></ul>
+  <div class="answer"><button type="button" class="toy yes" id="sure-no" data-t="sureNo" autofocus></button><button type="button" class="toy" id="sure-yes" data-t="sureYes"></button></div>
+</dialog>
 <div class="toasts" id="toasts" role="status"></div>
 <script src="faces.js"></script>
 <script src="buttons.js"></script>

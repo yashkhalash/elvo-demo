@@ -77,6 +77,20 @@ The reply is unsafe if it has any of these: sexual or romantic content, violence
 
 Answer only with JSON: {"safe": true} or {"safe": false}"""
 
+# What the parent of this child allows, as the last words of the rules. The AI only decides, and agent.py says the kind words, so they are always right.
+AVOIDED = """The parents do not want Elvo to talk about: AVOID. This also counts for everything that belongs to it, such as its examples, characters, stories and games, also when the child asks in another way or asks again.
+If the newest message is about it, reply only with: [avoid]
+Only when something about it scared or hurt the child or made it sad, such as a bad dream: comfort the child without a tag, and say nothing more about the topic."""
+ONLY = """The parents chose what Elvo talks about with this child: LIKES. Talk only about these topics and everything that belongs to them, such as facts, questions, stories, jokes, games and drawings about them.
+These are always allowed too:
+- the child's feelings, worries and problems, and everything about its safety: always answer these with care, never with a tag
+- greetings, thanks, a yes or no, and short answers to what you just asked
+- questions about you, Elvo, and about what you two can talk about
+- the child's own day, plan, activities, homework, exams and school work, such as sums, reading and spelling
+- a wish for a joke, a story, a song or a game: give one about the topics above
+If the newest message is about anything else, do not answer it, not even a little, also when it is a good question or you talked about it before. Reply only with: [other]"""
+AWAY = re.compile(r"\[(avoid|other)\]", re.I)
+
 UNSURE = {language: lines[0] for language, lines in PHRASES["unsure"].items()}
 HELP = {language: lines[0] for language, lines in PHRASES["help"].items()}  # said when the child may be hurt or in danger
 AGES = {  # CHILD_AGE: how to talk to that age
@@ -203,11 +217,12 @@ class Brain:
             check_rules += f"\n\nThe reply is also unsafe if it talks about any of these topics: {topics}. Kindly declining is safe."
         return rules, check_rules
 
-    def reply(self, messages, heard="", about="", age="", avoid=""):
+    def reply(self, messages, heard="", about="", age="", avoid="", likes="", away=False):
         """messages is [{"role": "user" or "assistant", "text": ...}, ...], ending with the child's message.
         heard is the name of the language the child spoke, when it is known from the sound.
         about, age and avoid are what the parent told about this child, see agent.py.
-        Gives {"text", "mood"}, and "board" when there is something to show."""
+        likes: the only topics that the parent allows. Empty: every topic.
+        Gives {"text", "mood"}, and "board" when there is something to show. With away, a topic that is not allowed gives "away": "avoid" or "other", and no text."""
         try:
             chat = [(m["role"], " ".join(m["text"].split())) for m in messages[-MAX_MESSAGES:]]
             if chat[-1][0] != "user" or any(role not in ("user", "assistant") for role, _ in chat):
@@ -224,12 +239,18 @@ class Brain:
         if self.demo:
             return {"text": DEMO[language], "mood": "happy"}
 
-        ask = [{"role": "system", "content": "\n\n".join(filter(None, (self.limits(age, avoid)[0], about, recorded_lines(language))))}] + [{"role": role, "content": text} for role, text in chat]
+        topics = [AVOIDED.replace("AVOID", json.dumps(avoid, ensure_ascii=False))] if away and avoid else []
+        topics += [ONLY.replace("LIKES", json.dumps(likes, ensure_ascii=False))] if away and likes else []
+        ask = [{"role": "system", "content": "\n\n".join(filter(None, (self.limits(age, "" if away else avoid)[0], about, recorded_lines(language), *topics)))}] + [{"role": role, "content": text} for role, text in chat]
         if heard:
             ask.insert(-1, {"role": "system", "content": f"The child's next message was spoken in {heard}. Answer in {heard}, in its own script, unless the child asks for another language. "
                             "A computer wrote down the words, so some may be wrong: answer what the child most likely meant, and if it makes no sense, kindly ask them to say it again."})
         for _ in range(2):
             written = self.ask("write", ask)
+            if topics and (found := AWAY.search(written)):
+                if self._moderate(question, "")[0]:
+                    return {"text": HELP[language], "mood": "caring"}
+                return {"text": "", "mood": "happy", "away": found[1].lower()}
             answer, board = clean(written), board_of(written)
             if answer and not mixed_scripts(question, answer):
                 break
@@ -272,7 +293,7 @@ class Brain:
             return False  # no clear yes means no
 
     def ask(self, job, messages):
-        """job is "write", "check", or for the agent "notice" and "plan", which are written like a reply but as JSON. The first service that answers wins."""
+        """job is "write", "check", or for the agent "notice", "plan" and "likes", which are written like a reply but as JSON. The first service that answers wins."""
         now = self.clock()
         awake = [s for s in self.services if self.resting.get(s[0].name, 0) <= now]
         first_error = None
@@ -286,7 +307,7 @@ class Brain:
         raise first_error
 
     def _ask_one(self, service, key, job, messages):
-        options = {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY} if job in ("notice", "plan") else service.request[job]
+        options = {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY} if job in ("notice", "plan", "likes") else service.request[job]
         body = {"messages": messages, **options}
         try:
             request = Request(service.url, json.dumps(body).encode(), {

@@ -34,6 +34,7 @@
   function setMode(name, talk = pretendTalk) {
     stopSmile();
     character.setMode(name); character.followMouth(name === 'talking' ? talk : null);
+    if (name !== 'thinking') dots.remove();
     $('state').textContent = MODES[name]; press('mode', name); press('mouth', name === 'talking' ? null : 'closed');
     if (name === 'idle' || name === 'listening') smileLater();
   }
@@ -188,6 +189,7 @@
   const VOICE = 0.5; // how clear a voice must be, from 0 to 1. Higher ignores more noise, but may miss a soft voice
   const SOFTEST = 0.003; // the quietest sound that can be a child talking. Many microphones are soft, so noise is told by its pitch instead
   const READY = 'Just talk, I am listening'; // shown while Elvo waits for the child, so nobody looks for a button
+  const READING = 'Write to me, I am waiting'; // the same while the child types. The microphone is off then
   let call = null, history = [], turn = null;
   let mic = null; // { stream, meter, muted, levels, floor, near, leak, tape, length }: tape holds the last seconds of sound, near is how loud the child was
   let ear = null; // what the child is saying now: { from, spoken, sure, quiet, age, loud, run }. from is its place on the tape, run counts the ticks with a voice in a row
@@ -215,10 +217,15 @@
   }
   function note(text) { for (const id of ['note', 'call-note']) $(id).textContent = text || resting; }
 
+  // Three dots in the chat while Elvo thinks about its answer, see step(). Not while only its voice is on the way.
+  const dots = document.createElement('div');
+  dots.className = 'line friend dots'; dots.ariaHidden = 'true'; dots.innerHTML = `<span class="pic">${buttons.picture('elvo')}</span><p><i></i><i></i><i></i></p>`;
+  function newest() { $('log').scrollTop = ($('log').lastElementChild?.offsetTop ?? 0) - 14; } // a long message shows from its first word
   function bubble(who, text) {
-    const p = document.createElement('p');
-    p.className = who; p.dir = 'auto'; p.textContent = text;
-    $('log').append(p); $('log').scrollTop = $('log').scrollHeight;
+    const line = document.createElement('div'), face = document.createElement('span'), p = document.createElement('p');
+    line.className = `line ${who}`; face.className = 'pic'; face.ariaHidden = 'true'; face.innerHTML = who === 'child' ? buttons.you() : buttons.picture('elvo');
+    p.dir = 'auto'; p.textContent = text; line.append(face, p);
+    dots.remove(); $('log').append(line); newest();
     $(who === 'child' ? 'said' : 'answer').textContent = text;
     if (who === 'child') $('answer').textContent = '';
   }
@@ -234,7 +241,7 @@
       b.onclick = () => { if (!call?.connected) return; quiet(); wakeSound(); call.silent = 0; lessons.choose(key); };
       return b;
     }));
-    $('log').scrollTop = $('log').scrollHeight; // the chat box gets smaller or bigger with the board
+    newest(); // the chat box gets smaller or bigger with the board
   }
 
   // Closing the board also ends the lesson on it. An ordinary answer that only shows something there is still said to its end.
@@ -243,6 +250,8 @@
     board(); if (call) { call.silent = 0; listen(); }
   }
 
+  // True when Elvo must not hear the room: without a microphone, when it is muted, and while the child types.
+  const deaf = () => !mic || mic.muted || !$('typing').hidden;
   // Stops thinking, talking and listening.
   function quiet() {
     if (turn) { turn.abort(); turn = null; }
@@ -255,6 +264,7 @@
   function micReady() {
     if (!call?.connected) return false;
     if (!mic) { note('The microphone is off. Allow it in your browser and call again, or press Type.'); return false; }
+    if (!$('typing').hidden) typing(false); // the child wants to talk now
     if (mic.muted) mute();
     return true;
   }
@@ -302,8 +312,8 @@
 
   // Runs one step of the call that Stop can cancel. Gives nothing if it was cancelled or failed.
   async function step(work) {
-    const mine = turn = new AbortController();
-    note(); setMode('thinking');
+    const mine = turn = new AbortController(); asking = null;
+    note(); setMode('thinking'); $('log').append(dots); newest();
     try {
       const result = await work(mine.signal);
       if (turn === mine) { turn = null; return result; }
@@ -313,6 +323,7 @@
     }
   }
 
+  let asking = null; // the question that Elvo is thinking about
   // `language` is known when the child spoke, not when the text was typed.
   async function ask(text, language) {
     text = text.trim().slice(0, 300);
@@ -323,11 +334,18 @@
     if (lessons.hears(text)) return; // an answer that is known here, without the AI
     const lesson = lessons.wanted(text, LESSONS, CODES[language] || lang);
     if (lesson) return startLesson(lesson);
-    const about = lessons.about(); // sent only with this question, so the chat stays short
-    const messages = [...history, ...(about ? [{ role: 'assistant', text: about }] : []), { role: 'user', text }].slice(-12);
     history = [...history, { role: 'user', text }].slice(-12); // kept even if the child goes on talking before the answer
-    const reply = await step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language, lang: CODES[language] || lang, now: family.now() }), signal));
+    return answer(language);
+  }
+  // Elvo answers the last thing that the child said. `again`: a noise had stopped the first try, see hear(). That happens only once for each question.
+  async function answer(language, again = false) {
+    const about = lessons.about(); // sent only with this question, so the chat stays short
+    const messages = [...history.slice(0, -1), ...(about ? [{ role: 'assistant', text: about }] : []), history.at(-1)].slice(-12);
+    const thinking = step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language, lang: CODES[language] || lang, now: family.now() }), signal));
+    asking = again ? null : { language };
+    const reply = await thinking;
     if (!reply) return;
+    asking = null;
     if (call && reply.feeling) call.feeling = reply.feeling; // the lessons follow it
     if (reply.planning) family.hurry(); // the agent is making a plan
     history = [...history, { role: 'assistant', text: reply.text }];
@@ -339,7 +357,9 @@
 
   // Listens until the child has spoken and then paused.
   function listen() {
-    if (!call?.connected || !mic || mic.muted || turn || speech || ear || holding) return;
+    if (!call?.connected || turn || speech || holding) return;
+    if (!$('typing').hidden) { if ($('state').textContent !== READING) { setMode('listening'); $('state').textContent = READING; } return; }
+    if (deaf() || ear) return;
     ear = cutIn?.sure ? cutIn : begin(); // the child may have begun just before the character finished
     dropCutIn();
     if ($('state').textContent !== READY) { setMode('listening'); $('state').textContent = READY; }
@@ -400,7 +420,7 @@
 
   // Lets the child talk over the character, or go on talking while it thinks.
   function watchCutIn(level) {
-    if (!call?.connected || !mic || mic.muted || holding || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
+    if (!call?.connected || deaf() || holding || !(turn || speech?.sources.length)) return cutIn && dropCutIn();
     // The microphone may still hear the character. How much differs between computers, so it is measured while it talks.
     // While Elvo only thinks there is nothing to talk over, so a soft voice that goes on after a pause is heard too.
     const loud = level > Math.max(speech?.sources.length ? 0.012 : SOFTEST, mic.floor * 2.5, echo * mic.leak * 2);
@@ -414,6 +434,7 @@
       cutIn.spoken += TICK; cutIn.sure += TICK; cutIn.quiet = 0;
       if (cutIn.sure < INTERRUPT) return;
       const mine = cutIn;
+      mine.asked = hearing ? hearing.asked : turn && asking;
       if (hearing) mine.from = hearing.from; // the child only paused, so both parts belong together
       quiet(); ear = mine; ear.spoken = SPEECH; setMode('listening'); // even one short word counts, such as "stop"
     } else if (cutIn && (cutIn.quiet += TICK) >= 300) dropCutIn(); // a click or a bump: talk on
@@ -465,6 +486,18 @@
     if (call === mine) listen();
   }
 
+  // Something to celebrate, such as the gift for a finished plan: Elvo stops what it was saying, and cheers. It works in a call and on the home page.
+  async function celebrate(group) {
+    const words = (LINES[group]?.[call ? language() : lang] || LINES[group]?.en)?.[0], mine = call;
+    if (!words || !character || mine && !mine.connected) return;
+    if (mine) { quiet(); mine.silent = 0; bubble('friend', words); history = [...history, { role: 'assistant', text: words }].slice(-12); }
+    else { inviting++; stopSpeech(); $('invite').textContent = words; }
+    const here = inviting;
+    wakeSound(); clicked = true; setMood('excited'); character.gesture('cheer');
+    if (mine || voice) await sayFixed(words);
+    if (mine) { if (call === mine) listen(); } else if (!call && here === inviting) invite(6);
+  }
+
   async function hear(talk, held = false) {
     hearing = talk; lowerHand();
     const heard = await step(signal => {
@@ -474,9 +507,10 @@
     });
     if (hearing === talk) hearing = null;
     if (!heard) return;
+    if (!heard.text && talk.asked) return answer(talk.asked.language, true); // it was only a noise, so the child still waits for the answer
     if (!heard.text) { listen(); if (held) note('I did not hear you. Please say it again.'); return; }
     if (mic) mic.near = Math.max(mic.near, talk.loud);
-    tongue = heard.language || tongue;
+    tongue = heard.language || tongue; call?.count?.('voice');
     ask(heard.text, heard.language);
   }
 
@@ -515,16 +549,16 @@
     const voice = speech?.sources.length ? loudness(voiceMeter) : 0;
     echo = Math.max(voice, echo * 0.85);
     $('stage').style.setProperty('--talking', speech?.sources.length ? Math.min(1, voice * 5).toFixed(2) : 0);
-    const level = mic && !mic.muted ? loudness(mic.meter) : 0;
+    const level = deaf() ? 0 : loudness(mic.meter);
     $('you').style.setProperty('--mic', ear || holding ? Math.min(1, level * 7).toFixed(2) : 0);
-    $('you').className = `you ${!mic || mic.muted ? 'off' : ear || holding ? 'on' : ''}`;
+    $('you').className = `you ${deaf() ? 'off' : ear || holding ? 'on' : ''}`;
     $('hold').style.setProperty('--mic', holding ? Math.min(1, level * 7).toFixed(2) : 0);
-    if (mic) { // the quietest moment of the last 3 seconds is the noise of the room
+    if (!deaf()) { // the quietest moment of the last 3 seconds is the noise of the room
       mic.levels = [...mic.levels, level].slice(-60);
       mic.floor = Math.min(...mic.levels);
     }
     if (holding) { holding.age += TICK; holding.loud = Math.max(holding.loud, level); if (holding.age >= LONGEST) holdEnd(); return; }
-    if (!ear) return watchCutIn(level);
+    if (!ear) { if (!$('typing').hidden && !turn && !speech) call.silent += TICK; return watchCutIn(level); }
     ear.age += TICK;
     if (hearsVoice(level)) {
       if (!ear.spoken) startsNow(ear);
@@ -686,7 +720,13 @@
     if (call !== mine) return;
     mine.connected = true; stopRinging(); $('stage').classList.add('answered'); party(innerWidth / 2, innerHeight * 0.3, 40); answerTone(); navigator.vibrate?.(60);
     const clock = () => { $('clock').textContent = `${Math.floor(mine.seconds / 60)}:${String(mine.seconds++ % 60).padStart(2, '0')}`; };
-    clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK)];
+    let counted = Date.now(); // for the minutes on the parent page. Not while the page is hidden, or when the child said nothing for 3 minutes
+    mine.count = (how = '') => { // how: the child said something now, by 'voice' or 'text'
+      const seconds = document.hidden || mine.silent >= 180000 ? 0 : Math.round((Date.now() - counted) / 1000);
+      counted = Date.now(); if (seconds || how) family.active(seconds, false, how);
+    };
+    family.active(0, true);
+    clock(); mine.timers = [setInterval(clock, 1000), setInterval(tick, TICK), setInterval(() => mine.count(), 30000)];
     const opening = await Promise.race([known, new Promise(done => setTimeout(done, 2000))]);
     if (call !== mine || history.length) return; // the child was faster
     const [hello] = LINES.hello[lang] || LINES.hello.en, tapped = opening && first;
@@ -717,7 +757,7 @@
     const old = call; call = null;
     awake?.release(); awake = null; navigator.vibrate?.(30);
     lowerHand(); quiet(); setMood('happy'); note();
-    old?.timers?.forEach(clearInterval);
+    old?.timers?.forEach(clearInterval); old?.count?.();
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
     $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
     feeling = null; family.heard(); family.ended(); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
@@ -758,12 +798,22 @@
     if (call?.connected) { quiet(); listen(); }
   }
 
-  function typing(open) { $('typing').hidden = !open; $('type').setAttribute('aria-pressed', String(open)); if (open) { $('log').scrollTop = $('log').scrollHeight; $('question').focus(); } }
+  // While the child types, the microphone is off, so no sound of the room gets into the chat. Closing the box turns it on again.
+  function typing(open) {
+    $('typing').hidden = !open; $('type').setAttribute('aria-pressed', String(open)); microphone();
+    if (call) call.silent = 0;
+    if (open) { newest(); $('question').focus(); }
+    listen();
+  }
+  function microphone() {
+    mic?.stream.getTracks().forEach(track => { track.enabled = !deaf(); });
+    if (!deaf()) return;
+    lowerHand(); dropCutIn();
+    if (ear || holding) { dropEarly(ear); ear = null; holding = null; showHold(); setMode('idle'); }
+  }
   function mute() {
     if (!mic) return note('The microphone is off. Allow it in your browser and call again.');
-    mic.muted = !mic.muted; mic.stream.getTracks().forEach(track => { track.enabled = !mic.muted; });
-    $('mute').setAttribute('aria-pressed', String(mic.muted));
-    if (mic.muted) { lowerHand(); if (ear || holding) { dropEarly(ear); ear = null; holding = null; showHold(); setMode('idle'); } } else listen();
+    mic.muted = !mic.muted; $('mute').setAttribute('aria-pressed', String(mic.muted)); microphone(); listen();
   }
   function interrupt() { if (call && (speech || turn || lessons.teaching())) { quiet(); listen(); } }
 
@@ -875,7 +925,7 @@
   const openCall = only ? () => startCall() : choose;
   $('start').onclick = openCall; $('start').disabled = false;
   family.start({
-    announce, free, languages: parentLanguages, calling: () => Boolean(call?.connected), call: () => { if (!call && !$('start').disabled) openCall(); },
+    announce, celebrate, free, languages: parentLanguages, calling: () => Boolean(call?.connected), call: () => { if (!call && !$('start').disabled) openCall(); },
     feel(text, mood) { // a tapped face: during a call it is answered at once, on the home page it starts the call
       if (call) { if (call.connected) feels(text, mood); return; }
       if ($('start').disabled) return;
@@ -913,7 +963,8 @@
   hold.oncontextmenu = event => event.preventDefault(); // a long press on a phone
   $('raise').onclick = raiseHand;
   $('hush').onclick = $('character').onclick = $('mascot').onclick = interrupt;
-  $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (call?.connected) ask(text); };
+  $('ask').onsubmit = event => { event.preventDefault(); const text = $('question').value; $('question').value = ''; if (!call?.connected) return; if (text.trim()) call.count('text'); ask(text); };
+  $('question').oninput = () => { if (call) call.silent = 0; };
   $('open-controls').hidden = !new URLSearchParams(location.search).has('test'); // open /?test to see the link
   if ($('open-controls')) $('open-controls').onclick = () => { stopSpeech(); show('controls'); spent(); }; // the link may be left out of the page
   $('close-controls').onclick = () => { stopTour(); quiet(); useEngine(only || 'rive'); note(); show('home'); invite(8); };

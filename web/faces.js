@@ -57,7 +57,7 @@
 
   const COLOURS = ['#fbe6ab', '#fad2c0', '#d4bee9', '#e4cff4', '#a987dc', '#efc8e4'];
   // Paper pieces that fly out of a place on the screen.
-  root.party = (x = innerWidth / 2, y = innerHeight * 0.4, count = 60) => {
+  root.party = (x = innerWidth / 2, y = innerHeight * 0.4, count = 60, into = document.body) => { // into: an open window, which lies above the page
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = document.createElement('div'); box.className = 'party'; box.ariaHidden = 'true';
     for (let i = 0; i < count; i++) {
@@ -71,25 +71,37 @@
       ], { duration: 1700 + Math.random() * 900, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'both' });
       box.append(piece);
     }
-    document.body.append(box); setTimeout(() => box.remove(), 2800);
+    into.append(box); setTimeout(() => box.remove(), 2800);
   };
-  // Asks before signing out, with Elvo waving goodbye. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
+  // A window in which Elvo waves and asks something, with two answers.
   let goodbye = null;
-  root.askLeave = (words, leave, next) => {
-    if (goodbye?.open) return;
+  function elvoAsks(words) {
     const make = (tag, className, text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; e.dir = 'auto'; return e; };
     const box = goodbye = make('dialog', 'bye'), scene = make('div', 'bye-scene'), title = make('h2', '', words.title), text = make('p', '', words.text), problem = make('p', 'bye-problem');
     const buttons = make('div', 'bye-buttons'), stay = make('button', 'toy yes', words.stay), go = make('button', 'toy', words.leave);
     scene.ariaHidden = 'true'; scene.innerHTML = `<i>★</i><i>★</i><i>★</i>${elvoPicture()}<span></span>`;
     title.id = 'bye-title'; box.setAttribute('aria-labelledby', title.id); title.setAttribute('aria-live', 'polite'); problem.setAttribute('role', 'alert');
     stay.type = go.type = 'button'; stay.onclick = () => box.close(); box.onclose = () => box.remove();
+    buttons.append(stay, go); box.append(scene, title, text, problem, buttons); document.body.append(box); box.showModal();
+    return { box, title, text, problem, buttons, stay, go };
+  }
+  // The parent asked Elvo to invite the child. `seen` runs with each answer, `call` only when the child wants to talk.
+  root.askChild = (words, seen, call) => {
+    if (goodbye?.open) return false;
+    const { box, stay, go } = elvoAsks(words);
+    stay.onclick = () => { box.close(); call(); }; go.onclick = () => box.close(); box.onclose = () => { box.remove(); seen(); };
+    return true;
+  };
+  // Asks before signing out, with Elvo waving goodbye. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
+  root.askLeave = (words, leave, next) => {
+    if (goodbye?.open) return;
+    const { box, title, text, problem, buttons, stay, go } = elvoAsks(words);
     go.onclick = async () => {
       go.disabled = stay.disabled = true; problem.textContent = '';
       try { await leave(); } catch { problem.textContent = words.failed; go.disabled = stay.disabled = false; return; }
       box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
       setTimeout(next, 1100); // time to wave
     };
-    buttons.append(stay, go); box.append(scene, title, text, problem, buttons); document.body.append(box); box.showModal();
   };
   root.localNow = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }; // the time on this device's clock
 })(globalThis);

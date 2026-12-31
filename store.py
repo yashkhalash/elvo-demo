@@ -1,5 +1,5 @@
 """What the app remembers for each family: its sign-in, profile, moods, plans and alerts. One SQLite file, no packages.
-What the child says is never saved here, only the mood and a short summary. Answers of Elvo to general questions are kept, so the same question costs nothing the next time."""
+What the child says is never saved here, only the mood, a short summary, and the topics of a talk with short notes of what the child asked. Answers of Elvo to general questions are kept, so the same question costs nothing the next time."""
 
 import hashlib
 import hmac
@@ -23,11 +23,15 @@ KEEP = 90 * DAY  # older moods, plans and alerts are deleted
 KEEP_ANSWERS, MOST_ANSWERS = 30 * DAY, 200  # answers to general questions, for each family
 MOST_SOUND = 100_000_000  # bytes of saved speech for all families together. Then the one that was not used for the longest time goes
 SAME_MOOD = 600  # seconds in which the same mood is not written down twice
+MOST_NOTES = 60  # notes of what the child asked, for each talk. Then the oldest goes
+THIS_TALK = 600  # seconds after its last sign of life in which a topic still belongs to a talk
 SAME_ALERT = 600  # seconds in which more signs of distress belong to the same alert
 TRIES, TRIES_TIME = {"password": 20, "pin": 10}, 900  # wrong ones for one family, and the seconds until they are forgotten
 KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
 LANGUAGES = ("en", "fr", "ar")
 MOST_ROWS = 10  # steps in a plan that the parent changed
+ACTIVE = 35  # the most seconds that a call reports at once. It does so every 30 seconds and when it ends
+REMINDER = DAY  # seconds after which a reminder that the child did not see is forgotten
 PIN = re.compile(r"[0-9]{4}")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 TABLES = """
@@ -35,10 +39,15 @@ create table if not exists families (id integer primary key, name text unique no
 create table if not exists sessions (token text primary key, family integer not null, kind text not null, until real not null);
 create table if not exists moods (id integer primary key, family integer not null, at real not null, mood text not null, summary text not null);
 create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
-  title text not null, reason text not null, steps text not null, decided real);
+  title text not null, reason text not null, steps text not null, decided real, opened real);
 create table if not exists alerts (id integer primary key, family integer not null, at real not null, home integer not null, times integer not null, seen real);
 create table if not exists answers (family integer not null, question text not null, at real not null, answer text not null, primary key (family, question));
 create table if not exists sounds (family integer not null, words text not null, used real not null, voice text, size integer not null default 0, sound blob, primary key (family, words));
+create table if not exists activity (family integer not null, day text not null, at real not null, seconds integer not null, talks integer not null default 0,
+  voice integer not null default 0, text integer not null default 0, primary key (family, day));
+create table if not exists talks (id integer primary key, family integer not null, day text not null, at real not null, until real not null, seconds integer not null, voice integer not null, text integer not null, topics text not null, notes text not null default '[]');
+create table if not exists gifts (family integer not null, plan integer not null, day text not null, kind integer not null, primary key (plan, day));
+create table if not exists reminders (family integer primary key, at real not null);
 """
 
 
@@ -193,7 +202,20 @@ class Store:
                 db.executescript("alter table families drop column pin; alter table families add column pin text; delete from sessions;")
             if not any(column["name"] == "language" for column in db.execute("pragma table_info(families)")):
                 db.execute("alter table families add column language text")
-            for table in ("moods", "plans", "alerts"):
+            has = {column["name"] for column in db.execute("pragma table_info(activity)")}
+            for name in ("talks", "voice", "text"):
+                if name not in has:
+                    db.execute(f"alter table activity add column {name} integer not null default 0")
+            if not any(column["name"] == "notes" for column in db.execute("pragma table_info(talks)")):
+                db.execute("alter table talks add column notes text not null default '[]'")
+            if not any(column["name"] == "opened" for column in db.execute("pragma table_info(plans)")):
+                db.execute("alter table plans add column opened real")
+            if not any(column["name"] == "plan" for column in db.execute("pragma table_info(gifts)")):  # made when there was one gift for a day, not for a plan
+                old = db.execute("select family, (select coalesce(max(id), 0) from plans where family = gifts.family and day = gifts.day and status = 'approved') as plan, day, kind from gifts").fetchall()
+                db.execute("drop table gifts")
+                db.executescript(TABLES)
+                db.executemany("insert or ignore into gifts values (?, ?, ?, ?)", [tuple(row) for row in old])
+            for table in ("moods", "plans", "alerts", "activity", "talks"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from answers where at < ?", (clock() - KEEP_ANSWERS,))
             db.execute("delete from sounds where used < ?", (clock() - KEEP_ANSWERS,))
@@ -322,13 +344,16 @@ class Store:
     def save_profile(self, family, data):
         profile = check_profile(data)
         with self.open() as db:
+            before = db.execute("select profile, language from families where id = ?", (family,)).fetchone()
+            if before["profile"] and json.loads(before["profile"]) == profile and before["language"] == profile["language"]:
+                return  # nothing changed, so what was saved is still right
             db.execute("update families set profile = ?, language = ? where id = ?", (json.dumps(profile, ensure_ascii=False), profile["language"], family))
             for table in ("answers", "sounds"):  # they may have the old name, or a topic that the parent does not want now
                 db.execute(f"delete from {table} where family = ?", (family,))
 
     def reset(self, family):
         with self.open() as db:
-            for table in ("moods", "plans", "alerts", "answers", "sounds"):
+            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts"):
                 db.execute(f"delete from {table} where family = ?", (family,))
             db.execute("update families set profile = null, language = null where id = ?", (family,))
 
@@ -379,10 +404,10 @@ class Store:
                               (family, self.clock(), day, title, reason, json.dumps(steps, ensure_ascii=False))).lastrowid
 
     def plan(self, family, today=""):
-        """The newest plan, unless its day is over."""
+        """The newest plan, unless its day is over. opened: when the child opened the gift for it. Then it is complete, and only the parent still sees it."""
         with self.open() as db:
             row = db.execute("select * from plans where family = ? and day >= ? order by id desc limit 1", (family, today)).fetchone()
-        return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided")}, "steps": json.loads(row["steps"])} if row else None
+        return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided", "opened")}, "steps": json.loads(row["steps"])} if row else None
 
     def last_plan(self, family, today, days=6):
         """The newest plan of the days before today that the parent approved, or None."""
@@ -392,13 +417,95 @@ class Store:
         return {"day": row["day"], "title": row["title"], "steps": json.loads(row["steps"])} if row else None
 
     def progress(self, family, today, days=7):
-        """How many steps the child finished on each of the last days, oldest first. Only the newest plan of a day that the parent approved counts."""
+        """How many steps the child finished on each of the last days, oldest first. Only a plan that the parent approved counts: the newest one of a day, and each complete one before it."""
         last = datetime.strptime(today, "%Y-%m-%d")
         dates = [(last - timedelta(days=ago)).strftime("%Y-%m-%d") for ago in reversed(range(days))]
         with self.open() as db:
-            plans = {row["day"]: json.loads(row["steps"]) for row in db.execute(
-                "select day, steps from plans where family = ? and status = 'approved' and day between ? and ? order by id", (family, dates[0], today))}
+            rows = db.execute("select day, steps, opened from plans where family = ? and status = 'approved' and day between ? and ? order by id", (family, dates[0], today)).fetchall()
+        plans, newest = {}, {}
+        for row in rows:
+            if row["opened"]:
+                plans.setdefault(row["day"], []).extend(json.loads(row["steps"]))
+            newest[row["day"]] = [] if row["opened"] else json.loads(row["steps"])
+        plans = {day: plans.get(day, []) + steps for day, steps in newest.items()}
         return [{"day": date, "done": sum(bool(step.get("done")) for step in plans.get(date, [])), "total": len(plans.get(date, []))} for date in dates]
+
+    def complete(self, family, plan):
+        """The child opened the gift for a finished plan. Now the plan is over: it leaves the child's page and stays on the parent's."""
+        with self.open() as db:
+            row = db.execute("select steps, opened from plans where id = ? and family = ? and status = 'approved'", (plan, family)).fetchone()
+            if not row or not all(step.get("done") for step in json.loads(row["steps"])):
+                raise Wrong("This plan is not finished yet.", 409)
+            if not row["opened"]:
+                db.execute("update plans set opened = ? where id = ?", (self.clock(), plan))
+
+    def completed(self, family, today, days=28):
+        """The complete plans of the last days, newest first."""
+        first = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+        with self.open() as db:
+            return [dict(row) | {"steps": json.loads(row["steps"])} for row in db.execute("select id, at, day, title, steps, decided, opened from plans where family = ? and opened is not null and day >= ? order by opened desc", (family, first))]
+
+    # ---- the child's time with Elvo
+
+    def active(self, family, day, seconds, begins=False, how=""):
+        """The child talked with Elvo for some more seconds, or a talk begins. how: the child said one thing now, by "voice" or "text". Only counted, the words are not sent here. Never more than the time that really passed, also when two devices report."""
+        now, seconds = self.clock(), max(0, min(seconds, ACTIVE))
+        with self.open() as db:
+            row = db.execute("select at from activity where family = ? and day = ?", (family, day)).fetchone()
+            if row:
+                seconds = min(seconds, max(0, int(now - row["at"]) + 1))
+            db.execute("insert into activity (family, day, at, seconds, talks, voice, text) values (?, ?, ?, ?, ?, ?, ?) on conflict (family, day) do update set at = excluded.at, "
+                       "seconds = seconds + excluded.seconds, talks = talks + excluded.talks, voice = voice + excluded.voice, text = text + excluded.text",
+                       (family, day, now, seconds, int(begins), int(how == "voice"), int(how == "text")))
+            if begins:
+                db.execute("insert into talks (family, day, at, until, seconds, voice, text, topics) values (?, ?, ?, ?, 0, 0, 0, '[]')", (family, day, now, now))
+            db.execute("update talks set until = ?, seconds = seconds + ?, voice = voice + ?, text = text + ? where id = (select max(id) from talks where family = ?)",
+                       (now, seconds, int(how == "voice"), int(how == "text"), family))
+
+    def add_note(self, family, topic, how, text):
+        """What the talk of this moment is about: a word from TOPICS in agent.py, and a short note of what the child asked by "voice" or "text", never the child's own words. Both may be empty."""
+        with self.open() as db:
+            row = db.execute("select id, topics, notes from talks where family = ? and until > ? order by id desc limit 1", (family, self.clock() - THIS_TALK)).fetchone()
+            if not row:
+                return
+            topics, notes = json.loads(row["topics"]), json.loads(row["notes"])
+            topics += [topic] if topic and topic not in topics else []
+            notes += [{"at": self.clock(), "how": how, "text": text}] if text else []
+            db.execute("update talks set topics = ?, notes = ? where id = ?", (json.dumps(topics), json.dumps(notes[-MOST_NOTES:], ensure_ascii=False), row["id"]))
+
+    def history(self, family, now, days=7):
+        """Each talk of the last days and each feeling, oldest first, for the day that the parent opens. now: the time where the child is."""
+        first, clock = (now - timedelta(days=days - 1)).strftime("%Y-%m-%d"), self.clock()
+        with self.open() as db:
+            talks = [dict(row) for row in db.execute("select day, at, until, seconds, voice, text, topics, notes from talks where family = ? and day >= ? order by id", (family, first))]
+            moods = [dict(row) for row in db.execute("select at, mood, summary from moods where family = ? and at > ? order by id", (family, clock - days * DAY))]
+        return {"talks": [{name: talk[name] for name in ("day", "at", "until", "voice", "text")} | {"minutes": int(talk["seconds"] / 60 + 0.5), "topics": json.loads(talk["topics"]), "notes": json.loads(talk["notes"])} for talk in talks],
+                "moods": [mood | {"day": (now - timedelta(seconds=clock - mood["at"])).strftime("%Y-%m-%d")} for mood in moods]}
+
+    def activity(self, family, now, days=28):
+        """The child's talks with Elvo on each of the last days, oldest first, and the first day of all: before it, a day without a talk says nothing.
+        A day that only has a mood, from before the minutes were counted, is a day with a talk too. now: the time where the child is."""
+        dates, clock = [(now - timedelta(days=ago)).strftime("%Y-%m-%d") for ago in reversed(range(days))], self.clock()
+        with self.open() as db:
+            found = {row["day"]: row for row in db.execute("select * from activity where family = ?", (family,))}
+            felt = {(now - timedelta(seconds=clock - row["at"])).strftime("%Y-%m-%d") for row in db.execute("select at from moods where family = ?", (family,))}
+        number = lambda date, name: found[date][name] if date in found else 0
+        rows = [{"day": date, "minutes": int(number(date, "seconds") / 60 + 0.5), "talked": date in found or date in felt} | {name: number(date, name) for name in ("talks", "voice", "text", "at")} for date in dates]
+        return {"first": min({*found, *felt}, default=""), "days": rows}
+
+    def remind(self, family):
+        with self.open() as db:
+            db.execute("insert or replace into reminders values (?, ?)", (family, self.clock()))
+
+    def reminder(self, family):
+        """When the parent asked Elvo to invite the child, until the child has seen it. Otherwise None."""
+        with self.open() as db:
+            row = db.execute("select at from reminders where family = ? and at > ?", (family, self.clock() - REMINDER)).fetchone()
+        return row and row["at"]
+
+    def reminded(self, family):
+        with self.open() as db:
+            db.execute("delete from reminders where family = ?", (family,))
 
     def decide(self, family, plan, approve):
         with self.open() as db:
@@ -416,6 +523,8 @@ class Store:
             row = db.execute("select * from plans where family = ? order by id desc limit 1", (family,)).fetchone()
             if not row or row["id"] != plan:
                 raise Wrong("There is a newer plan. Close this window to see it.", 409)
+            if row["opened"]:
+                raise Wrong("Your child finished this plan already.", 409)
             old = json.loads(row["steps"])
             steps = check_steps(rows, old)
             if row["status"] != "approved":
@@ -423,18 +532,27 @@ class Store:
             elif title != row["title"] or steps != [{name: value for name, value in step.items() if name != "done" or value} for step in old]:
                 # a new number: a tick that the child sends for the old steps must not finish another one, and Elvo tells the child about the change
                 db.execute("update plans set status = 'replaced' where id = ?", (plan,))
-                db.execute("insert into plans (family, at, day, status, title, reason, steps, decided) values (?, ?, ?, 'approved', ?, ?, ?, ?)",
-                           (family, row["at"], row["day"], title, row["reason"], json.dumps(steps, ensure_ascii=False), row["decided"]))
+                new = db.execute("insert into plans (family, at, day, status, title, reason, steps, decided) values (?, ?, ?, 'approved', ?, ?, ?, ?)",
+                                 (family, row["at"], row["day"], title, row["reason"], json.dumps(steps, ensure_ascii=False), row["decided"])).lastrowid
+                db.execute("update gifts set plan = ? where family = ? and plan = ?", (new, family, plan))  # still the same gift
 
     def tick(self, family, plan, step, done):
         """The child finished a step. Only in a plan that the parent approved."""
         with self.open() as db:
-            row = db.execute("select steps from plans where id = ? and family = ? and status = 'approved'", (plan, family)).fetchone()
+            row = db.execute("select steps from plans where id = ? and family = ? and status = 'approved' and opened is null", (plan, family)).fetchone()
             steps = json.loads(row["steps"]) if row else []
             if not 0 <= step < len(steps):
                 raise Wrong("A grown-up needs to say yes to this plan first.", 409)
             steps[step]["done"] = done
             db.execute("update plans set steps = ? where id = ?", (json.dumps(steps, ensure_ascii=False), plan))
+
+    def gifts(self, family, plan):
+        """The gifts of the child, oldest first: one for each finished plan, counted from 0. It stays when a step is opened again. web/gift.js draws them.
+        plan: the plan of now, which may be finished."""
+        with self.open() as db:
+            if plan and plan["status"] == "approved" and plan["steps"] and all(step.get("done") for step in plan["steps"]):
+                db.execute("insert or ignore into gifts select ?, ?, ?, count(*) from gifts where family = ?", (family, plan["id"], plan["day"], family))
+            return [dict(row) for row in db.execute("select plan, kind from gifts where family = ? order by kind", (family,))]
 
     # ---- alerts
 
@@ -462,6 +580,10 @@ class Shelf:
 
     def __init__(self, store, family, words):
         self.store, self.family, self.words = store, family, words
+
+    def has(self, voice):
+        with self.store.open() as db:
+            return bool(db.execute("select 1 from sounds where family = ? and words = ? and voice = ? and sound is not null", (self.family, self.words, voice)).fetchone())
 
     def get(self, voice):
         """The speech in this voice, or None."""

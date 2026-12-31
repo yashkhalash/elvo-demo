@@ -138,13 +138,19 @@ class Ears:
 
     def _certain(self, heard, sound, kind, only):
         """Inworld takes a language only as a hint, so it sometimes writes English as French words. When its words are not in
-        the language of the call, Whisper is asked, which can be told the language."""
-        if only and heard["text"]:
-            if self.key and language_of(heard["text"], only) != only:
-                try:
-                    heard = self._whisper(sound, kind, only)
-                except VoiceError as error:
-                    print(f"Groq could not check the language: {error}")
+        the language of the call, Whisper is asked, which can be told the language. Inworld also invents a word for noise, such as
+        "Yeah.", so one word alone only counts when Whisper hears a word there too."""
+        other = bool(only and heard["text"]) and language_of(heard["text"], only) != only
+        if self.key and (other or len(heard["text"].split()) == 1):
+            try:
+                second = self._whisper(sound, kind, only, 20 if other else 3)
+                if other:
+                    heard = second
+                elif not second["text"] or POLITE.fullmatch(second["text"]) and not POLITE.fullmatch(heard["text"]):
+                    return {"text": "", "language": ""}
+            except VoiceError as error:  # then the first answer counts
+                print(f"Groq could not check what was heard: {error}")
+        if only and heard["text"] or other:
             heard["language"] = NAMES[only] if heard["text"] else ""
         return heard
 
@@ -232,18 +238,20 @@ class Ears:
 
     # ---- Whisper on Groq
 
-    def _whisper(self, sound, kind, only=None):
+    def _whisper(self, sound, kind, only=None, wait=20):
         body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"} | ({"language": only} if only else {}), f"speech.{KINDS[kind]}", sound, kind)
         try:
             request = Request(API, body, {
                 "Content-Type": content_type, "Authorization": f"Bearer {self.key}", "User-Agent": "cartoon-chat/1.0",
             })
-            with self.send(request, timeout=20) as reply:
+            with self.send(request, timeout=wait) as reply:
                 heard = json.load(reply)
             # Whisper invents words such as "Thank you" for noise, so drop the parts it doubts are speech.
             parts = heard.get("segments") or []
             spoken = [p["text"] for p in parts if is_speech(p)] if parts else [heard["text"]]
             text = " ".join("".join(spoken).split())[:MAX_LETTERS]
+            if not any(c.isalnum() for c in text):  # for noise it often writes only a dot
+                return {"text": "", "language": ""}
             return {"text": text, "language": str(heard.get("language") or "").title()}
         except HTTPError as error:
             with error:

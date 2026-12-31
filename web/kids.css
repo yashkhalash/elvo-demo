@@ -135,7 +135,7 @@ header>*{box-shadow:inset 0 3px 6px #fff,inset 0 -5px 9px #cfb9e566,0 4px 0 #cfb
 /* The buttons. --clay is the colour of each one. */
 .bar{background:linear-gradient(#fffaf7eb,#eadcf8f0);box-shadow:inset 0 4px 8px #fff,inset 0 -9px 18px #cfb9e580,0 7px 0 #cfb9e5d9,0 18px 34px #7d52bd3d}
 .bar button{color:var(--ink);text-shadow:none;font-weight:600}
-.bar .pic{box-shadow:0 5px 0 #b69ecb;transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .12s}
+.bar .pic{background:radial-gradient(circle at 36% 26%,#ffffffb3,#fff0 46%),var(--clay);box-shadow:inset 0 -5px 9px #7a55ad33,0 5px 0 #b69ecb;transition:transform .2s cubic-bezier(.3,1.6,.5,1),box-shadow .12s}
 #mute{--clay:#d4bee9}#type{--clay:#fad2c0}#hold{--clay:#fbe6ab}#raise{--clay:#efc8e4}#hush{--clay:#c3cdf2}
 .bar button:hover:not(:disabled) .pic{transform:translateY(-6px) rotate(-6deg) scale(1.08)}
 .bar button:active:not(:disabled) .pic{transform:translateY(4px) scale(.96);box-shadow:none}
@@ -146,6 +146,23 @@ header>*{box-shadow:inset 0 3px 6px #fff,inset 0 -5px 9px #cfb9e566,0 4px 0 #cfb
 
 /* The chat box and the board */
 .typing{border-radius:32px;background:linear-gradient(150deg,#fffaf7fa,#f3e8fbf7);box-shadow:inset 0 4px 8px #fff,inset 0 -8px 16px #cfb9e566,0 6px 0 #cfb9e5d9}
+/* The messages: Elvo's head beside Elvo's words, the child's star beside the child's. The upper edge is soft, so a line is never cut in half. */
+#log{position:relative;display:flex;flex-direction:column;gap:12px;margin:-4px 0 8px;padding:14px 6px 12px;scrollbar-width:none;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 10px),#0000);mask-image:linear-gradient(#0000,#000 14px,#000 calc(100% - 10px),#0000)}
+#log::-webkit-scrollbar{display:none}#log:empty{display:none}
+#log:focus-visible{outline:3px solid var(--violet);outline-offset:-3px;border-radius:24px}
+.line{--pic:42px;--clay:#fbe6ab;display:flex;align-items:end;gap:9px;animation:say .4s cubic-bezier(.3,1.6,.5,1)}
+.line .pic{box-shadow:0 3px 0 #dcc583}.line.friend .pic{--clay:#efc8e4;box-shadow:0 3px 0 #cda3c1}
+.line .prize{position:absolute;inset:3px;width:auto;height:auto;filter:none}
+.line p{min-width:0;margin:0 0 3px;padding:11px 17px;border-radius:24px 24px 24px 7px;background:linear-gradient(#f3eafd,#e2d2f6);box-shadow:inset 0 3px 5px #fff,0 4px 0 #cdb6e6;font-size:18px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.line.child{flex-direction:row-reverse}.line.child p{border-radius:24px 24px 7px;background:linear-gradient(#fff5d8,#ffe49c);box-shadow:inset 0 3px 5px #fff,0 4px 0 #dcb669}
+.dots p{display:flex;gap:7px;padding:17px 19px}.dots i{width:10px;height:10px;border-radius:50%;background:var(--violet);animation:chat-dot 1.1s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.16s}.dots i:nth-child(3){animation-delay:.32s}
+@keyframes chat-dot{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-7px);opacity:1}}
+#ask{align-items:center;gap:10px}
+#question{min-height:56px;border:3px solid #d9c6f3;background:#fff;box-shadow:inset 0 4px 7px #cfb9e566;font-size:18px;font-weight:700}
+#question::placeholder{color:#76699c;opacity:1}
+#question:focus{outline:none;border-color:var(--violet);box-shadow:inset 0 4px 7px #cfb9e566,0 0 0 4px #ffe9b0}
+#send .pic>svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}#send:hover .pic>svg{transform:translate(8%,-8%) rotate(-6deg)}#send:active .pic>svg{transform:translate(38%,-38%) scale(.8)}
 #send{background:linear-gradient(#8a62c8,#7d52bd);box-shadow:inset 0 3px 6px #ffffff4d,0 4px 0 var(--deep)}
 #choices button{border-radius:22px;background:linear-gradient(#fffaf7,#eadcf8);box-shadow:inset 0 -6px 10px #cfb9e580,0 5px 0 #b69ecb}
 #choices button:not(:disabled):hover{transform:translateY(-4px) rotate(-3deg)}
@@ -180,7 +197,7 @@ header>*{box-shadow:inset 0 3px 6px #fff,inset 0 -5px 9px #cfb9e566,0 4px 0 #cfb
 .my-plan .count{display:inline-flex;align-items:center;gap:5px;font:600 17px/1 Fredoka,Nunito,sans-serif;white-space:nowrap}
 .my-plan .track{grid-column:1/-1;height:9px;border-radius:9px;background:#ffffff8c;overflow:hidden}
 .my-plan .track span{display:block;height:100%;border-radius:9px;background:var(--violet);transition:width .6s cubic-bezier(.3,1.3,.5,1)}
-.my-plan[data-state=approved],.my-plan[data-state=finished]{--edge-colour:var(--glow-deep);background:linear-gradient(#fff6dc,var(--glow))}
+.my-plan:is([data-state=approved],[data-state=finished],[data-state=over]){--edge-colour:var(--glow-deep);background:linear-gradient(#fff6dc,var(--glow))}
 .my-plan[data-state=thinking],.my-plan[data-state=proposed]{--edge-colour:#b99bdf;background:linear-gradient(#f1e8fc,var(--body))}
 .plan-call{top:calc(220px + var(--top));padding:0 6px;background:var(--body);color:var(--ink)}
 .plan-call[data-state=approved]{background:var(--glow)}
@@ -208,7 +225,7 @@ header>*{box-shadow:inset 0 3px 6px #fff,inset 0 -5px 9px #cfb9e566,0 4px 0 #cfb
 .plan-body>*{flex:none}
 .plan-state{align-self:start;max-width:100%;margin:0 0 16px;padding:10px 16px;border-radius:20px 20px 20px 6px;background:#fff3d6;font-size:15.5px;font-weight:700;line-height:1.35}
 .stage[data-view=home] .plan-state{font-size:18px}
-.plan:is([data-state=approved],[data-state=finished]) .plan-state{background:var(--lilac)}
+.plan:is([data-state=approved],[data-state=finished],[data-state=over]) .plan-state{background:var(--lilac)}
 .plan[data-state=thinking] .plan-state::after{content:" ●";animation:think-dot 1s infinite}
 @keyframes think-dot{50%{opacity:.1}}
 #plan-talk{align-self:center;margin:8px 0 6px}.stage[data-view=call] #plan-talk{display:none}
@@ -279,12 +296,74 @@ details.small summary{min-height:28px;cursor:pointer}details.small p{margin:4px 
 .zoom,.learn{--pic:40px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px 0 5px;line-height:1.1}
 .zoom{--clay:#fbe6ab}.learn{--clay:#fbe6ab}.plan-call{--clay:#d4bee9}
 #sign-out{--pic:34px;--clay:#fbe4ee;display:inline-flex;align-items:center;gap:8px}#sign-out[hidden]{display:none}
-#send{--pic:36px;--clay:#fff3d6;display:flex;align-items:center;gap:7px;padding:0 16px 0 6px}
+#send{--pic:42px;--clay:#fff3d6;flex:none;display:flex;align-items:center;gap:8px;min-height:56px;padding:0 18px 0 7px;font-size:18px}
 #plan-talk{--pic:44px;--clay:#fff3d6;display:flex;align-items:center;gap:10px;padding:5px 24px 5px 8px}#plan-talk[hidden]{display:none}
 /* On a phone these three are only the picture. The word is still read aloud. */
 @media(max-width:700px) and (orientation:portrait),(orientation:landscape) and (max-height:520px){
  .zoom,.learn{--pic:46px;width:46px;min-height:46px;padding:0}
  .tag{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- .tap{--pic:46px}#send{padding-right:12px}
+ .tap{--pic:46px}#send{--pic:36px;min-height:48px;padding:0 13px 0 6px;font-size:16px}
+ #question{min-height:48px;padding-inline:14px;font-size:17px}.line{--pic:34px}.line p{padding:8px 14px;font-size:16.5px}.dots p{padding:13px 16px}#log{gap:9px}
 }
 @media(min-width:701px) and (max-height:800px){.tap{--pic:50px}}
+
+/* ---- The gift for a finished plan, see gift.js. The window is as big as the screen, and everything stands in one column. */
+.gift{box-sizing:border-box;position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:calc(18px + var(--top)) 18px calc(18px + var(--bottom));border:0;background:none;color:#fff;text-align:center;overflow:hidden auto;scrollbar-width:none}
+.gift[open]{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:6px}
+.gift::-webkit-scrollbar{display:none}
+.gift::backdrop{background:radial-gradient(circle at 50% 45%,#8a62c8e6,#3d2a72f2 75%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:gift-in .4s}
+@keyframes gift-in{from{opacity:0}}
+.gift>*{flex:none}
+.gift h2{position:relative;z-index:2;margin:0;font:600 clamp(34px,6vmin,58px)/1.1 Fredoka,Nunito,sans-serif;text-shadow:0 4px 0 #4a2f86;animation:boing .7s .15s backwards}
+.gift p{position:relative;z-index:2;margin:0;font:600 clamp(18px,3vmin,25px)/1.3 Fredoka,Nunito,sans-serif}
+.gift .gift-name{padding:5px 24px;border-radius:99px;background:#fff3c4;color:var(--ink);font-size:clamp(22px,3.6vmin,32px);animation:boing .7s .5s backwards}
+.gift-scene{position:relative;width:min(400px,86vw,50dvh);aspect-ratio:1/1.12}
+/* Elvo looks over the box and cheers */
+.gift-elvo .elvo{display:block;width:100%;height:auto}
+.gift-elvo{position:absolute;left:22%;top:0;width:56%;transform-origin:50% 90%;animation:gift-elvo-in .7s cubic-bezier(.3,1.5,.5,1) backwards,cheer 2.4s 1s ease-in-out infinite}
+@keyframes gift-elvo-in{from{opacity:0;transform:translateY(60%) scale(.6)}}
+.gift-box{--taps:0;position:absolute;left:12%;bottom:0;width:76%;aspect-ratio:240/220;min-height:0;padding:0;border:0;border-radius:40px;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transform-origin:50% 100%;animation:gift-drop .9s .25s cubic-bezier(.3,1.3,.5,1) backwards,gift-wiggle 1.8s 1.4s ease-in-out infinite}
+.gift-box:disabled{cursor:default;opacity:1}.gift-box:focus-visible{outline:4px solid #fff3c4}
+.gift-box>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 8px 10px #2a1a5540)}
+.gift-box>svg.gift-back{filter:none}
+@keyframes gift-drop{0%{transform:translateY(-120vh) rotate(-14deg)}60%{transform:translateY(0) scale(1.12,.84)}80%{transform:translateY(-22px) scale(.96,1.05)}}
+@keyframes gift-wiggle{0%,55%,100%{transform:none}62%,78%{transform:rotate(-4deg) scale(1.03)}70%,86%{transform:rotate(4deg) scale(1.03)}}
+.gift-box.shake{animation:gift-shake .55s ease-in-out,gift-wiggle 1s .55s ease-in-out infinite}
+@keyframes gift-shake{20%{transform:translateY(-16px) rotate(-9deg) scale(1.08)}45%{transform:translateY(-4px) rotate(9deg) scale(1.1)}70%{transform:translateY(-10px) rotate(-6deg) scale(1.05)}}
+/* The lid flies off, and the gift comes up between the back and the front of the box */
+.gift-thing{position:absolute;left:25%;top:14%;width:50%;opacity:0}
+.gift-thing svg{display:block;width:100%;height:auto;overflow:visible}
+.gift.opened .gift-box{animation:gift-pop .5s}
+@keyframes gift-pop{30%{transform:scale(1.14,.82)}65%{transform:scale(.94,1.08)}}
+.gift.opened .gift-lid{opacity:0;animation:gift-lid 1s cubic-bezier(.2,.7,.5,1)}
+@keyframes gift-lid{0%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translate(70%,-190%) rotate(200deg)}}
+.gift.opened .gift-thing{opacity:1;transform:translateY(-52%) scale(1.45);animation:gift-up 1.1s .1s cubic-bezier(.3,1.5,.5,1) backwards}
+.gift.opened .gift-thing svg{animation:gift-float 2.6s 1.2s ease-in-out infinite}
+@keyframes gift-up{from{opacity:0;transform:translateY(40%) scale(.3) rotate(-30deg)}}
+@keyframes gift-float{50%{transform:translateY(-9%) rotate(5deg)}}
+/* When the gift is out, Elvo steps aside and stays small beside it */
+.gift.opened .gift-elvo{left:-16%;top:26%;width:42%;animation:cheer 1.3s ease-in-out infinite}
+.gift-lights{position:fixed;left:50%;top:50%;width:min(1000px,190vw,130dvh);aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:repeating-conic-gradient(#fff3c42e 0 12deg,#fff0 12deg 30deg);-webkit-mask:radial-gradient(#000 18%,#0000 68%);mask:radial-gradient(#000 18%,#0000 68%);animation:gift-turn 26s linear infinite;pointer-events:none}
+.gift.opened .gift-lights{background:repeating-conic-gradient(#ffe9b080 0 12deg,#fff0 12deg 30deg);animation-duration:12s}
+@keyframes gift-turn{to{transform:rotate(360deg)}}
+.gift-stars{position:fixed;inset:0;pointer-events:none}
+.gift-stars i{position:absolute;left:calc(4% + var(--i)*8.300%);top:var(--y);font:normal clamp(18px,3.4vmin,34px)/1 system-ui;color:#ffe9b0;opacity:.75;animation:bye-star 2.4s calc(var(--i)*-.45s) ease-in-out infinite}
+.gift-stars i:nth-child(3n+2){color:#f6bfdf}.gift-stars i:nth-child(3n){color:#d9c6f3}
+/* The shelf with all gifts */
+.gift-shelf{position:relative;z-index:2;list-style:none;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;width:min(900px,100%);margin:10px 0 0;padding:12px;border-radius:28px;background:#ffffff2e;animation:rise-up .6s .9s backwards}
+@keyframes rise-up{from{opacity:0;transform:translateY(40px)}}
+.gift-shelf li{position:relative;display:grid;place-items:center;aspect-ratio:1;padding:10%;border-radius:18px;background:#fffaf7;color:var(--ink)}
+.gift-shelf svg{display:block;width:100%;height:100%;overflow:visible}
+.gift-shelf .secret{background:#ffffff40;color:#fff;font:600 24px/1 Fredoka,Nunito,sans-serif}
+.gift-shelf .fresh{box-shadow:0 0 0 4px #ffe08a;animation:boing .7s 1.4s}
+.gift-shelf b{position:absolute;right:-4px;bottom:-4px;padding:2px 7px;border-radius:99px;background:var(--deep);color:#fff;font:600 14px/1.3 Fredoka,Nunito,sans-serif}
+.gift-close{position:relative;z-index:2;min-width:180px;min-height:58px;margin-top:14px;font-size:22px}.gift-close[hidden]{display:none}
+.gift-all .gift-shelf{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;width:min(520px,100%,62dvh);animation:none}
+.gift-all .gift-shelf li:not(.secret){animation:hop-in .5s calc(var(--i)*60ms) cubic-bezier(.3,1.6,.5,1) backwards}
+@media(max-width:700px){.gift-one .gift-shelf{grid-template-columns:repeat(6,minmax(0,1fr))}.gift.opened .gift-elvo{left:-6%;width:38%}}
+@media(orientation:landscape) and (max-height:520px){.gift-one .gift-shelf{display:none}.gift-scene{width:min(300px,52dvh)}.gift-all .gift-shelf{grid-template-columns:repeat(6,minmax(0,1fr));width:min(560px,100%)}.gift-close{min-height:46px;margin-top:6px}}
+/* The way to the gifts, at the end of the plan */
+.my-gifts{--edge-colour:#e3bd62;align-self:center;display:flex;align-items:center;gap:10px;min-height:60px;margin:18px 0 6px;padding:6px 22px 6px 12px;border-radius:30px;background:linear-gradient(#fff3c4,#fbe08c);box-shadow:var(--toy);color:var(--ink);font:600 18px/1.2 Fredoka,Nunito,sans-serif}.my-gifts[hidden]{display:none}
+.gift-few{display:flex}.gift-few>svg{width:40px;height:40px;overflow:visible}.gift-few>svg+svg{margin-left:-8px}
+.gift-small{position:relative;display:block;width:52px;height:48px}.gift-small svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.my-gifts.new .gift-small{transform-origin:50% 100%;animation:gift-wiggle 1.8s ease-in-out infinite}

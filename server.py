@@ -40,7 +40,7 @@ EARLY = {
 CHANGES = {
     "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
     "/api/parent/pin": {"pin": str}, "/api/parent/decide": {"plan": int, "approve": bool}, "/api/parent/plan": {"plan": int, "title": str, "steps": list},
-    "/api/parent/seen": {"alert": int}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {},
+    "/api/parent/seen": {"alert": int}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {}, "/api/parent/remind": {}, "/api/active": {"now": str, "seconds": int, "begins": bool, "how": str}, "/api/reminded": {}, "/api/gift": {"plan": int},
 }
 
 
@@ -132,6 +132,11 @@ class Handler(SimpleHTTPRequestHandler):
         ".webmanifest": "application/manifest+json",
     }
 
+    def log_request(self, code="-", size="-"):
+        """The open pages ask for news every few seconds. That is only shown when it goes wrong."""
+        if not (code == 200 and getattr(self, "path", "").partition("?")[0] in ("/api/news", "/api/parent")):
+            super().log_request(code, size)
+
     def __init__(self, *args, voice, brain, ears, public=None, store=None, agent=None, **kwargs):
         self.public, self.store, self.agent = public, store, agent
         self.voice, self.brain, self.ears = voice, brain, ears
@@ -202,11 +207,12 @@ class Handler(SimpleHTTPRequestHandler):
         if not family:
             return self.reply(401, {"error": "Please sign in again."})
         plan, thinking = self.store.plan(family, today), self.agent.busy(family)
-        if path == "/api/news":  # the reason is for the parent
-            return self.reply(200, {"plan": plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "languages": self.store.languages(family)})
+        if path == "/api/news":  # the reason is for the parent. A complete plan leaves the child's page, and "over" says why there is none
+            over = bool(plan and plan["opened"])
+            return self.reply(200, {"over": over, "plan": None if over else plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "languages": self.store.languages(family), "reminder": self.store.reminder(family), "gifts": self.store.gifts(family, plan)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
-        self.reply(200, {"account": account, "has_pin": has_pin, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "thinking": thinking,
-                         "progress": self.store.progress(family, today), "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
+        self.reply(200, {"account": account, "has_pin": has_pin, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "completed": self.store.completed(family, today), "thinking": thinking,
+                         "progress": self.store.progress(family, today), "activity": self.store.activity(family, now), "history": self.store.history(family, now), "reminder": self.store.reminder(family), "moods": self.store.moods(family), "alerts": self.store.alerts(family)})
 
     def change(self, path, data):
         """Signing in, and what the child and the parent change."""
@@ -216,11 +222,20 @@ class Handler(SimpleHTTPRequestHandler):
                 token = self.store.sign_in(data["name"], data["password"]) if kind == "parent" else self.store.child_sign_in(data["name"], data["pin"]) if kind else ""
                 self.store.sign_out(self.token("child"), self.token("parent"))
                 return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie(name, token if name == kind else "")) for name in SIGNED_IN])
-            family = self.family("child" if path == "/api/step" else "parent")
+            family = self.family("parent" if path.startswith("/api/parent/") else "child")
             if not family:
                 raise Wrong("Please sign in again.", 401)
             if path == "/api/step":
                 self.store.tick(family, data["plan"], data["step"], data["done"] is True)
+                return self.reply(200, {"ok": True, "gifts": self.store.gifts(family, self.store.plan(family))})
+            elif path == "/api/active":
+                self.store.active(family, local_now(data["now"]).strftime("%Y-%m-%d"), data["seconds"], data["begins"], data["how"])
+            elif path == "/api/gift":
+                self.store.complete(family, data["plan"])
+            elif path == "/api/reminded":
+                self.store.reminded(family)
+            elif path == "/api/parent/remind":
+                self.store.remind(family)
             elif path == "/api/parent/pin":
                 self.store.set_pin(family, data["pin"])
             elif path == "/api/parent/decide":
@@ -304,7 +319,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.reply(400, {"error": "The text could not be read."})
         keep = self.path == "/api/speak" and data.get("keep") is True and is_fixed(data["text"])
         shelf = self.store.shelf(family, data["text"]) if self.store and self.path == "/api/speak" and not keep and not self.voice.demo else None
-        if not (keep and self.voice.has(data["text"])):  # a kept line costs nothing
+        if not (keep and self.voice.has(data["text"]) or shelf and shelf.has(self.voice.who)):  # a saved line costs nothing
             if problem := self.over_limit():
                 return self.reply(429, {"error": problem})
         if self.path == "/api/speak":

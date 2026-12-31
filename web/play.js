@@ -91,5 +91,5 @@
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) event.target.animate([{ translate: '0 0', scale: '1 1' }, { translate: '0 0', scale: '1.04 .95', offset: 0.2 }, { translate: '0 -5%', scale: '.98 1.03', offset: 0.5 }, { translate: '0 0', scale: '1.03 .97', offset: 0.8 }, { translate: '0 0', scale: '1 1' }], { duration: 620, easing: 'ease-in-out' });
     });
   }
-  root.play = { title, start, burst };
+  root.play = { title, start, burst, note };
 })(globalThis);

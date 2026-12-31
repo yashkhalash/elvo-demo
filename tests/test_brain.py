@@ -70,6 +70,17 @@ class SafetyTest(unittest.TestCase):
         self.ask("Hello!", SAFE, key="")
         self.assertEqual(self.fake.moderations, [])
 
+    def test_the_topics_of_the_parent(self):
+        def ask(*answers, results=None, **more):
+            self.fake = FakeAI(*answers); self.fake.results = results or self.fake.results
+            return Brain({"GROQ_API_KEY": KEY, "OPENAI_API_KEY": "openai-key"}, self.fake).reply(said("Hi"), avoid="films", **more)
+        self.assertEqual(ask("[happy] [other]", likes="cats", away=True), {"text": "", "mood": "happy", "away": "other"})
+        self.assertIn('"cats"', self.fake.body(0)["messages"][0]["content"]); self.assertEqual(len(self.fake.requests), 1)  # no words, so nothing to check
+        self.assertEqual(ask("[avoid]", away=True)["away"], "avoid"); self.assertNotIn("[other]", self.fake.body(0)["messages"][0]["content"])
+        self.assertEqual(ask("[avoid]", away=True, results=[verdict("violence"), verdict()])["text"], HELP["en"])  # safety comes first
+        self.assertEqual(ask("Cats purr!", SAFE, likes="cats", away=True)["text"], "Cats purr!"); self.assertIn("films", self.fake.body(1)["messages"][0]["content"])  # the checker knows it too
+        ask("Hello!", SAFE); self.assertNotIn("[avoid]", self.fake.body(0)["messages"][0]["content"])
+
     def test_age_and_topics(self):
         self.ask("Hello!", SAFE, age="3-5", blocked="war, , Santa")
         for request in self.fake.requests:  # both the writer and the checker are told

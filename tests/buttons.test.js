@@ -10,9 +10,10 @@ buttons.draw();
 const pictures = found.filter(e => e.dataset.pic);
 assert.deepEqual([...new Set(pictures.map(e => e.dataset.pic))].sort(), ['end', 'hold', 'hush', 'learn', 'mute', 'out', 'plan', 'raise', 'send', 'start', 'type', 'zoom']);
 for (const e of pictures) {
-  assert.doesNotMatch(e.innerHTML, /undefined/); assert.match(e.innerHTML, /peek\/(bare|body)\.webp/, 'Elvo itself is on every button');
+  assert.doesNotMatch(e.innerHTML, /undefined/); const action = ['mute', 'type', 'hold', 'raise', 'hush', 'end', 'send'].includes(e.dataset.pic); // under a call and in the chat: the action alone
+  assert.equal(/peek\/bare\.webp/.test(e.innerHTML), !action, e.dataset.pic);
   for (const [, file] of e.innerHTML.matchAll(/src="([^"]+)"/g)) assert(fs.existsSync(path.join(web, file)), file);
-  assert(/<svg/.test(e.innerHTML) || ['raise', 'hush'].includes(e.dataset.pic), e.dataset.pic);
+  assert.match(e.innerHTML, /<svg/, e.dataset.pic);
 }
 const lights = pictures.flatMap(e => [...e.innerHTML.matchAll(/ id="(.+?)"/g)].map(match => match[1])); assert.equal(new Set(lights).size, lights.length);
 

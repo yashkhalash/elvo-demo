@@ -180,6 +180,16 @@
    "ليس هذه الخطة اليوم، ولا بأس. قل لي ماذا تحب أن تفعل!"
   ]
  },
+ "gift_ready": {
+  "en": ["You finished your whole plan! I am so proud of you. I have a gift for you. Tap the box!"],
+  "fr": ["Tu as fini tout ton plan ! Je suis très fière de toi. J'ai un cadeau pour toi. Touche la boîte !"],
+  "ar": ["أنهيت خطتك كلها! أنا فخورة بك جدًا. عندي هدية لك. المس العلبة!"]
+ },
+ "gift_open": {
+  "en": ["Ta-da! This is for you. You did a great job today!"],
+  "fr": ["Et voilà ! C'est pour toi. Tu as fait du très bon travail aujourd'hui !"],
+  "ar": ["تادا! هذه لك. لقد قمت بعمل رائع اليوم!"]
+ },
  "step_done": {
   "en": [
    "Well done! One more step finished!"

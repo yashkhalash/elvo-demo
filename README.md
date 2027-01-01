@@ -350,7 +350,7 @@ It asks for an adult on purpose. ElevenLabs does not accept recordings of anyone
 
 ## Languages
 
-The child chooses the language on the home page, from those that the parent chose or else those in `APP_LANGUAGES`, and the browser remembers it. The first time it is the language of the browser, or English. The whole call stays in that language, so English is not taken for French. In a call, a tap on the language at the top goes to the next one. With Inworld listening, the language is only a hint for Inworld, so when its words look like another language, the sound is sent to Whisper on Groq too, which can be told the language.
+The child chooses the language on the home page, from those that the parent chose or else those in `APP_LANGUAGES`, and the browser remembers it. The first time it is the language of the browser, or English. The whole call stays in that language, so English is not taken for French. To change it, the child ends the call and chooses another one on the home page. With Inworld listening, the language is only a hint for Inworld, so when its words look like another language, the sound is sent to Whisper on Groq too, which can be told the language.
 
 The voice speaks the language of the text. Hindi and Gujarati are recognised by their script, and ElevenLabs works out the others itself. It lists 70+ languages for this model.
 
@@ -440,7 +440,7 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `web/elvo/three/` | three.js, version 0.180.0 (MIT licence), used by both 3D characters |
 | `web/background.jpg` | The landscape behind the character |
 | `web/mascot.webp`, `web/peek/` | The picture of Elvo, and the pieces cut from it for the places where it waves or covers its eyes |
-| `web/logo.png` | The logo with the name, on the child's home page and in the menu of the parent page |
+| `web/logo.png` | The logo with the name, on the child's home page, in a call and in the menu of the parent page |
 | `web/favicon.ico`, `web/icons/` | The logo: the head for browser tabs, and Elvo waving for the app. In the tab icon, the eyes and the smile are a little bigger, so they can be seen |
 | `rive-source/` | The script that builds `character.riv`, and the picture layers it uses |
 

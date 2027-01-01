@@ -945,15 +945,10 @@
     addButtons('language', Object.fromEntries(languages.map(code => [code, OWN[code]])), code => { setLanguage(code); if (!character) return; inviting++; stopSpeech(); line = 0; wakeSound(); clicked = true; invite(0.2); });
     for (const b of $('language').children) b.lang = b.dataset.name;
   }
-  function showTongue() { family.language(lang); buttons.language(lang); $('tongue').textContent = OWN[lang]; $('tongue').disabled = $('language').hidden = languages.length < 2; press('language', lang); }
+  function showTongue() { family.language(lang); buttons.language(lang); $('language').hidden = languages.length < 2; press('language', lang); }
   function setLanguage(code) {
     lang = code; tongue = Object.keys(CODES).find(name => CODES[name] === code); showTongue();
     try { localStorage.setItem('language', code); } catch { /* not allowed: only for this visit */ }
-  }
-  // In a call, a tap on the language goes to the next one.
-  function nextLanguage() {
-    setLanguage(languages[(languages.indexOf(lang) + 1) % languages.length]);
-    if (call?.connected) { quiet(); listen(); }
   }
 
   // While the child types, the microphone is off, so no sound of the room gets into the chat. Closing the box turns it on again.
@@ -1074,7 +1069,7 @@
   let before; try { before = localStorage.getItem('language'); } catch { /* not allowed */ }
   lang = [parents[0], before, navigator.language.slice(0, 2), 'en'].find(code => languages.includes(code)) || languages[0];
   drawLanguages();
-  showTongue(); $('tongue').onclick = nextLanguage;
+  showTongue();
   let only = { true: 'rive', false: 'blender' }[status.riva_animation];
   $('engine').parentElement.hidden = Boolean(only);
   const SHOW_NAME = false; // true shows the name of the character in the bottom right corner, and a tap on it changes the character

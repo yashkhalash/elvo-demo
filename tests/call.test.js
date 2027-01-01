@@ -108,10 +108,10 @@ async function waited(parts, { late = 50, others = 0 } = {}) {
   { const page = await visit({}, { page: { talking: true } }); await page.call(); assert.equal(JSON.parse(page.leave().call).saying.text, 'Hi Lina!'); }
 
   // The language of the call and the lesson with its exercise
-  { const page = await visit({}); await page.call(); page.$('tongue').onclick(); assert.equal(page.$('tongue').textContent, 'Français'); await page.type('Je veux apprendre les couleurs'); await page.wait(400); await settle();
+  { const page = await visit({}); page.$('language').children.find(one => one.dataset.name === 'fr').onclick(); await page.call(); await page.type('Je veux apprendre les couleurs'); await page.wait(400); await settle();
     const talk = JSON.parse(page.leave().call); assert.equal(talk.lang, 'fr'); assert.equal(talk.lesson.id, 'colours');
     const board = JSON.parse(read('lessons.json')).lessons.find(one => one.id === 'colours'), at = 1, next = await visit({ call: JSON.stringify({ ...talk, lesson: { ...talk.lesson, from: board.steps.fr.length - 1, at } }) }); await next.wait(30);
-    assert.equal(next.$('tongue').textContent, 'Français'); assert.equal(next.$('board').hidden, false); assert.equal(next.$('board-text').textContent, board.exercises[at].board); assert.equal(next.$('choices').children.length, board.exercises[at].choices.length); next.leave(); }
+    assert.equal(next.$('board').hidden, false); assert.equal(next.$('board-text').textContent, board.exercises[at].board); assert.equal(next.$('choices').children.length, board.exercises[at].choices.length); assert.equal(JSON.parse(next.leave().call).lang, 'fr'); }
 
   // Still ringing: it rings again, and the feeling that was tapped is not lost
   { const page = await visit({}); page.$('start').onclick(); const next = await visit(page.leave()); await next.wait(80); await settle(); assert(next.inCall()); assert.deepEqual(next.chat(), ['I feel good', 'Hi Lina!']); assert.deepEqual(next.active, [[0, true]]); next.leave(); }

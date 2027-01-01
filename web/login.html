@@ -64,7 +64,7 @@ small{color:var(--soft);font-size:14px;line-height:1.4;text-align:center}
     </div>
     <p id="problem" role="alert"></p>
     <form id="parent">
-      <label><span data-en="Account name" data-fr="Nom du compte">Account name</span><input id="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
+      <label><span data-en="Username" data-fr="Nom d’utilisateur">Username</span><input id="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
       <div class="with-eye">
         <label><span data-en="Password" data-fr="Mot de passe">Password</span><input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="100" required></label>
         <button type="button" class="eye" id="eye" aria-pressed="false" aria-label="Show the password"></button>
@@ -121,8 +121,8 @@ async function enter(path, body, next) {
   for (const b of document.querySelectorAll('.go,.pad button')) b.disabled = true;
   try {
     const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (reply.ok) { if (body.password) memory.set(body.name.trim().toLowerCase()); document.activeElement.blur(); $('peek').classList.remove('shy'); play('hooray'); party(innerWidth / 2, innerHeight * 0.35, 40); setTimeout(() => location.replace(next), 700); return; }
-    const inFrench = { 401: path.includes('child') ? "Ce code n'est pas correct. Demande à tes parents." : "Ce nom ou ce mot de passe n'est pas correct.", 409: 'Cet appareil ne connaît pas encore ta famille. Demande à tes parents de se connecter ici une fois.' };
+    if (reply.ok) { if (body.password) memory.set((await reply.json()).device || body.name.trim().toLowerCase()); document.activeElement.blur(); $('peek').classList.remove('shy'); play('hooray'); party(innerWidth / 2, innerHeight * 0.35, 40); setTimeout(() => location.replace(next), 700); return; }
+    const inFrench = { 401: path.includes('child') ? "Ce code n'est pas correct. Demande à tes parents." : "Ce nom d’utilisateur ou ce mot de passe n'est pas correct.", 409: 'Cet appareil ne connaît pas encore ta famille. Demande à tes parents de se connecter ici une fois.' };
     $('problem').textContent = french && inFrench[reply.status] || (await reply.json()).error;
   } catch { $('problem').textContent = french ? 'Pas de connexion. Réessaie.' : 'No connection. Please try again.'; }
   busy = false; $('pin').value = ''; cover();

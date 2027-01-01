@@ -162,14 +162,46 @@ class FamilyTest(unittest.TestCase):
                 self.store.save_parent(self.demo, {**sara, **wrong})
         self.store.reset(self.demo)  # "Start the demo again" keeps the account
         self.assertEqual((self.store.parent(self.demo), self.store.parent(self.other)), (sara, empty))
+        empty["account"] = "demo"; shown = {name: value for name, value in empty.items() if name != "account"}
         ask, change = self.serve(FakeBrain()), {"old": "secret-word", "new": "my-own-word"}
         ask("/api/child/login", {"name": "demo", "pin": "1234"})
         self.assertEqual((ask("/api/parent/password", change)[0], ask("/api/parent/me", empty)[0]), (401, 401)); self.assertNotIn("sara", json.dumps(ask("/api/news")[1]).lower())
         ask("/api/login", {"name": "demo", "password": "secret-word"})
-        self.assertEqual((ask("/api/parent/me", {**empty, "first": "Sara"})[0], ask("/api/parent")[1]["me"], ask("/api/parent")[1]["shortest"]), (200, {**empty, "first": "Sara"}, 6))
+        self.assertEqual((ask("/api/parent/me", {**empty, "first": "Sara"})[0], ask("/api/parent")[1]["me"], ask("/api/parent")[1]["shortest"]), (200, {**shown, "first": "Sara"}, 6))
         self.assertEqual(ask("/api/parent/me", {**empty, "children": "2"})[0], 400)
         self.assertEqual([ask("/api/parent/password", data, host)[0] for data, host in (({"old": "secret-word"}, "localhost"), ({**change, "old": "no"}, "localhost"), (change, "evil.example"), (change, "localhost"))], [400, 403, 403, 200])
         self.assertEqual((ask("/api/parent")[0], ask("/api/login", {"name": "demo", "password": "secret-word"})[0], ask("/api/login", {"name": "demo", "password": "my-own-word"})[0]), (200, 401, 200))
+
+    def test_the_parent_changes_the_account_name(self):
+        details = {"first": "Sara", "last": "", "email": "", "phone": "", "birthday": "", "children": 0}
+        here, child = self.store.sign_in("demo", "secret-word"), self.store.child_sign_in("demo", "1234")
+        for name, status in (("", 400), ("s", 400), ("x" * 31, 400), ("sara ben", 400), ("sara:b", 400), ("sarà", 400), ("Other", 409)):
+            with self.subTest(name), self.assertRaises(Wrong) as caught:
+                self.store.save_parent(self.demo, {**details, "account": name})
+            self.assertEqual(caught.exception.status, status)
+        self.assertEqual((self.store.account(self.demo)[0], self.store.parent(self.demo)["first"]), ("demo", ""))  # nothing was saved
+        self.store.save_parent(self.demo, {**details, "account": " Sarah "})
+        for name in ("sarah", "demo"):  # the other family can take neither of the two names
+            with self.subTest(name), self.assertRaises(Wrong):
+                self.store.save_parent(self.other, {**details, "account": name})
+        accounts = ("demo", "secret-word", "1234"), ("other", "secret-word", "9876")
+        for store in (self.store, self.open(*accounts), self.open(*accounts)):  # also after a restart
+            self.assertEqual((store.account(self.demo)[0], store.device(self.demo), store.who(here, "parent"), store.who(child, "child")), ("sarah", "demo", self.demo, self.demo))
+            self.assertEqual([store.who(store.sign_in("SARAH", "secret-word"), "parent"), *(store.who(store.child_sign_in(name, "1234"), "child") for name in ("demo", "sarah"))], [self.demo] * 3)
+            with self.assertRaises(Wrong):
+                store.sign_in("demo", "secret-word")
+        store.set_password(self.demo, "secret-word", "my-own-word", here); self.assertEqual(store.who(store.sign_in("sarah", "my-own-word"), "parent"), self.demo)
+        taken = self.open(*accounts, ("sarah", "third-word", ""))  # the settings win
+        self.assertEqual((taken.account(self.demo)[0], taken.who(taken.sign_in("demo", "my-own-word"), "parent")), ("demo", self.demo)); self.assertNotIn(taken.who(taken.sign_in("sarah", "third-word"), "parent"), (self.demo, self.other))
+        taken.save_parent(self.demo, {**details, "account": "noor"}); reset = self.open(("demo", "given-again", "1234"), accounts[1])  # forgotten: the settings count again
+        self.assertEqual(reset.who(reset.sign_in("demo", "given-again"), "parent"), self.demo)
+
+    def test_the_account_name_over_the_internet(self):
+        ask, details = self.serve(FakeBrain()), {"first": "", "last": "", "email": "", "phone": "", "birthday": "", "children": 0}
+        self.assertEqual(ask("/api/login", {"name": "demo", "password": "secret-word"})[1]["device"], "demo")
+        self.assertEqual([ask("/api/parent/me", data)[0] for data in (details, {**details, "account": "other"}, {**details, "account": "sarah"})], [400, 409, 200])
+        self.assertEqual([ask("/api/parent")[1][name] for name in ("account", "device")], ["sarah", "demo"])
+        self.assertEqual([ask("/api/login", {"name": name, "password": "secret-word"})[0] for name in ("demo", "sarah")], [401, 200])
 
     def test_the_pin_of_the_child(self):
         store = self.open(("new", "secret-word", ""))

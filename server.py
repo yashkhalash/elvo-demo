@@ -39,7 +39,7 @@ EARLY = {
 # What the pages of a family may change, with the kind of each value they send.
 CHANGES = {
     "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
-    "/api/parent/pin": {"pin": str}, "/api/parent/password": {"old": str, "new": str}, "/api/parent/me": {"first": str, "last": str, "email": str, "phone": str, "birthday": str, "children": int}, "/api/parent/decide": {"plan": int, "approve": bool}, "/api/parent/plan": {"plan": int, "title": str, "steps": list}, "/api/parent/plan/delete": {"plan": int},
+    "/api/parent/pin": {"pin": str}, "/api/parent/password": {"old": str, "new": str}, "/api/parent/me": {"account": str, "first": str, "last": str, "email": str, "phone": str, "birthday": str, "children": int}, "/api/parent/decide": {"plan": int, "approve": bool}, "/api/parent/plan": {"plan": int, "title": str, "steps": list}, "/api/parent/plan/delete": {"plan": int},
     "/api/parent/seen": {"alert": int}, "/api/parent/read": {"items": list}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {}, "/api/parent/remind": {}, "/api/parent/clear": {"day": str, "now": str}, "/api/parent/told": {"id": int, "approve": bool}, "/api/active": {"now": str, "seconds": int, "begins": bool, "how": str}, "/api/reminded": {}, "/api/gift": {"plan": int},
 }
 
@@ -211,7 +211,7 @@ class Handler(SimpleHTTPRequestHandler):
             over, mine = bool(plan and plan["opened"]), self.store.profile(family, now)[0]
             return self.reply(200, {"over": over, "plan": None if over else plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "languages": self.store.languages(family), "reminder": self.store.reminder(family), "birthday": birthday_in(mine, now) == 0, "gender": mine.get("gender", ""), "gifts": self.store.gifts(family, plan)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
-        self.reply(200, {"account": account, "has_pin": has_pin, "me": self.store.parent(family), "shortest": self.store.shortest, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "plans": self.store.plans(family, today), "completed": self.store.completed(family, today), "told": self.store.told(family), "thinking": thinking,
+        self.reply(200, {"account": account, "device": self.store.device(family), "has_pin": has_pin, "me": self.store.parent(family), "shortest": self.store.shortest, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "plans": self.store.plans(family, today), "completed": self.store.completed(family, today), "told": self.store.told(family), "thinking": thinking,
                          "progress": self.store.progress(family, today), "activity": self.store.activity(family, now), "history": self.store.history(family, now), "reminder": self.store.reminder(family), "moods": self.store.moods(family), "alerts": self.store.alerts(family), "read": self.store.noticed(family)})
 
     def change(self, path, data):
@@ -221,7 +221,7 @@ class Handler(SimpleHTTPRequestHandler):
                 kind = {"/api/login": "parent", "/api/child/login": "child"}.get(path)
                 token = self.store.sign_in(data["name"], data["password"]) if kind == "parent" else self.store.child_sign_in(data["name"], data["pin"]) if kind else ""
                 self.store.sign_out(self.token("child"), self.token("parent"))
-                return self.reply(200, {"ok": True}, [("Set-Cookie", self.cookie(name, token if name == kind else "")) for name in SIGNED_IN])
+                return self.reply(200, {"ok": True} | ({"device": self.store.device(self.store.who(token, kind))} if kind == "parent" else {}), [("Set-Cookie", self.cookie(name, token if name == kind else "")) for name in SIGNED_IN])
             family = self.family("parent" if path.startswith("/api/parent/") else "child")
             if not family:
                 raise Wrong("Please sign in again.", 401)

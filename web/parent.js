@@ -8,8 +8,8 @@
         me: () => 'Saved! Your details are changed.', password: () => 'Your password is changed. Use the new one from now on.',
         profile: () => 'Saved! Elvo will use the new details.', plan: () => 'Saved! Now approve or decline the workflow.', remind: name => `Reminder sent! Elvo invites ${name} on the Elvo page.`, dropped: () => 'The workflow is deleted.', pinNew: name => `PIN created! ${name} can open Elvo now.`, pin: name => `PIN changed. ${name} needs the new one from now on.` },
       close: 'Close', notSent: 'No connection, so nothing was changed. Please try again.', out: 'Sign out', newKey: 'Create a PIN for your child', newKeyText: 'Your child needs it to open Elvo. This page stays closed for your child.', key: 'How your child opens Elvo', keyText: 'Your child needs no password, only a PIN.', pinRow: 'PIN with 4 digits', pinRowText: 'On this device, your child chooses Child and types the PIN.', pinReady: '✓ Ready', pinMissing: 'Not created yet', deviceRow: 'Another phone or tablet', deviceRowText: 'Open the child link there once. After that, the PIN is enough.', copyLink: 'Copy child link', copied: 'Copied. Open it on the device of your child.', makePin: 'Create PIN', changePin: 'Change PIN', pinTitle: "Your child's PIN", pinText: 'Choose 4 digits that your child can remember, but not your own password or bank PIN.', pinLabel: '4 digits', pinAgain: 'Type the same 4 digits again', pinOther: 'The two PINs are not the same. Type the second one again.', savePin: 'Save PIN',
-      me: 'My account', meText: 'Your own details. Only you see them on this page, and Elvo never tells them to your child.', meEdit: 'Edit my details', meTitle: 'My details', meHelp: 'You can leave them empty.', meFirst: 'First name', meLast: 'Last name', mePhone: 'Phone', meChildren: 'How many children do you have?', meCount: 'Children', meEmail: 'Email', meSign: 'Account name for signing in',
-      emailWrong: 'This email address is not right. It looks like name@example.com.', phoneWrong: 'This phone number is not right. It looks like +33 6 12 34 56 78.',
+      me: 'My account', meText: 'Your own details. Only you see them on this page, and Elvo never tells them to your child.', meEdit: 'Edit my details', meTitle: 'My details', meHelp: 'Only the username is needed. You sign in with it.', meFirst: 'First name', meLast: 'Last name', mePhone: 'Phone', meChildren: 'How many children do you have?', meCount: 'Children', meEmail: 'Email', meSign: 'Username',
+      accountWrong: 'The username needs 2 to 30 letters from a to z, numbers, - or _, without spaces.', accountUsed: 'This username is already used. Choose another one.', emailWrong: 'This email address is not right. It looks like name@example.com.', phoneWrong: 'This phone number is not right. It looks like +33 6 12 34 56 78.',
       passwordEdit: 'Change password', passwordHelp: 'Your other devices are signed out. The PIN of your child stays the same.', passwordOld: 'Current password', passwordNew: n => `New password (${n} or more letters, numbers or signs)`, passwordAgain: 'Type the new password again', passwordShow: 'Show', passwordHide: 'Hide',
       passwordShort: n => `The new password needs ${n} or more letters, numbers or signs.`, passwordOther: 'The two new passwords are not the same. Type the second one again.', passwordSame: 'The new password is the same as the old one.', passwordWrong: 'Your current password is not right.', passwordTries: 'Too many tries. Wait 15 minutes, then try again.',
       hello: name => `${name}'s day`,
@@ -50,8 +50,8 @@
         me: () => 'Enregistré ! Vos informations sont à jour.', password: () => 'Mot de passe changé. Utilisez le nouveau à partir de maintenant.',
         profile: () => 'Enregistré ! Elvo utilisera les nouveaux détails.', plan: () => 'Enregistré ! Acceptez ou refusez maintenant le workflow.', remind: name => `Invitation envoyée ! Elvo la montre à ${name} sur sa page.`, dropped: () => 'Le workflow est supprimé.', pinNew: name => `Code créé ! ${name} peut maintenant ouvrir Elvo.`, pin: name => `Code changé. ${name} doit utiliser le nouveau.` },
       close: 'Fermer', notSent: "Pas de connexion : rien n'a changé. Veuillez réessayer.", out: 'Se déconnecter', newKey: 'Créez un code pour votre enfant', newKeyText: "Votre enfant en a besoin pour ouvrir Elvo. Cette page reste fermée pour lui ou elle.", key: 'Comment votre enfant ouvre Elvo', keyText: "Votre enfant n'a pas besoin de mot de passe, seulement d'un code.", pinRow: 'Code à 4 chiffres', pinRowText: 'Sur cet appareil, votre enfant choisit Enfant et tape le code.', pinReady: '✓ Prêt', pinMissing: 'Pas encore créé', deviceRow: 'Un autre téléphone ou une tablette', deviceRowText: "Ouvrez-y une fois le lien enfant. Ensuite, le code suffit.", copyLink: 'Copier le lien enfant', copied: "Copié. Ouvrez-le sur l'appareil de votre enfant.", makePin: 'Créer le code', changePin: 'Changer le code', pinTitle: 'Le code de votre enfant', pinText: "Choisissez 4 chiffres faciles à retenir pour votre enfant, mais pas votre code bancaire.", pinLabel: '4 chiffres', pinAgain: 'Tapez encore les 4 mêmes chiffres', pinOther: 'Les deux codes ne sont pas pareils. Tapez encore le deuxième.', savePin: 'Enregistrer',
-      me: 'Mon compte', meText: "Vos propres informations. Vous seul·e les voyez sur cette page, et Elvo ne les dit jamais à votre enfant.", meEdit: 'Modifier mes informations', meTitle: 'Mes informations', meHelp: 'Vous pouvez les laisser vides.', meFirst: 'Prénom', meLast: 'Nom', mePhone: 'Téléphone', meChildren: "Combien d'enfants avez-vous ?", meCount: 'Enfants', meEmail: 'E-mail', meSign: 'Nom du compte pour se connecter',
-      emailWrong: "Cette adresse e-mail n'est pas correcte. Elle ressemble à nom@exemple.com.", phoneWrong: "Ce numéro de téléphone n'est pas correct. Il ressemble à +33 6 12 34 56 78.",
+      me: 'Mon compte', meText: "Vos propres informations. Vous seul·e les voyez sur cette page, et Elvo ne les dit jamais à votre enfant.", meEdit: 'Modifier mes informations', meTitle: 'Mes informations', meHelp: 'Seul le nom d’utilisateur est nécessaire. Il sert à vous connecter.', meFirst: 'Prénom', meLast: 'Nom', mePhone: 'Téléphone', meChildren: "Combien d'enfants avez-vous ?", meCount: 'Enfants', meEmail: 'E-mail', meSign: 'Nom d’utilisateur',
+      accountWrong: 'Le nom d’utilisateur doit avoir 2 à 30 lettres de a à z sans accent, chiffres, - ou _, sans espace.', accountUsed: 'Ce nom d’utilisateur est déjà pris. Choisissez-en un autre.', emailWrong: "Cette adresse e-mail n'est pas correcte. Elle ressemble à nom@exemple.com.", phoneWrong: "Ce numéro de téléphone n'est pas correct. Il ressemble à +33 6 12 34 56 78.",
       passwordEdit: 'Changer le mot de passe', passwordHelp: 'Vos autres appareils seront déconnectés. Le code de votre enfant ne change pas.', passwordOld: 'Votre mot de passe actuel', passwordNew: n => `Nouveau mot de passe (au moins ${n} caractères)`, passwordAgain: 'Tapez encore le nouveau mot de passe', passwordShow: 'Afficher', passwordHide: 'Cacher',
       passwordShort: n => `Le nouveau mot de passe doit avoir au moins ${n} caractères.`, passwordOther: 'Les deux nouveaux mots de passe ne sont pas pareils. Tapez encore le deuxième.', passwordSame: "Le nouveau mot de passe est le même que l'ancien.", passwordWrong: "Votre mot de passe actuel n'est pas correct.", passwordTries: 'Trop de tentatives. Attendez 15 minutes, puis réessayez.',
       hello: name => `La journée de ${name}`,
@@ -725,7 +725,7 @@
   function askPin() { $('pin').value = $('pin-again').value = ''; $('pin-problem').textContent = ''; $('pin-dialog').showModal(); }
   $('key-set').onclick = askPin; $('pin-close').onclick = () => $('pin-dialog').close();
   $('key-link').onclick = async () => { // it holds the name of the family, never the PIN
-    const link = new URL(`login.html#child=${data.account}`, location.href).href;
+    const link = new URL(`login.html#child=${data.device || data.account}`, location.href).href;
     try { await navigator.clipboard.writeText(link); $('key-copied').textContent = ''; toast(t.copied); } catch { $('key-copied').textContent = link; }
   };
   for (const id of ['pin', 'pin-again']) $(id).oninput = () => {
@@ -745,7 +745,7 @@
   chips(childrenPaints, 'me-children', [1, 2, 3, 4, 5, 6], countText, value => value === children, value => setChildren(value === children ? 0 : value)); // a second tap takes it back
   $('me-edit').onclick = () => {
     const me = data.me || {}; for (const name of ['first', 'last', 'email', 'phone']) $(`me-${name}`).value = me[name] || '';
-    setMyBirth(me.birthday || ''); setChildren(me.children || 0); $('me-problem').textContent = ''; $('me-dialog').showModal();
+    $('me-account').value = data.account; setMyBirth(me.birthday || ''); setChildren(me.children || 0); $('me-problem').textContent = ''; $('me-dialog').showModal();
   };
   $('me-close').onclick = () => $('me-dialog').close();
   $('me-form').onsubmit = async event => {
@@ -753,11 +753,13 @@
     const [first, last, email, phone] = ['first', 'last', 'email', 'phone'].map(name => $(`me-${name}`).value.trim()), digits = phone.replace(/\D/g, '').length;
     const wrong = (text, id) => { $('me-problem').textContent = text; if (id) $(id).focus(); };
     if (data.me?.first === undefined) return wrong(t.oldServer);
+    const account = $('me-account').value.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{2,30}$/.test(account)) return wrong(t.accountWrong, 'me-account');
     if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>".]+$/.test(email)) return wrong(t.emailWrong, 'me-email'); // the same rules as check_parent in store.py
     if (phone && !(/^\+?[0-9 ()./-]{7,24}$/.test(phone) && digits >= 7 && digits <= 15)) return wrong(t.phoneWrong, 'me-phone');
     $('me-save').disabled = true;
-    try { await send('parent/me', { first, last, email, phone, birthday: $('me-birthday').value, children }); $('me-dialog').close(); await load(); tell('me'); }
-    catch (error) { wrong(error.message); } finally { $('me-save').disabled = false; }
+    try { await send('parent/me', { account, first, last, email, phone, birthday: $('me-birthday').value, children }); $('me-dialog').close(); await load(); tell('me'); }
+    catch (error) { if (error.status === 409) wrong(t.accountUsed, 'me-account'); else wrong(error.message); } finally { $('me-save').disabled = false; }
   };
   const PASSWORDS = ['password-old', 'password-new', 'password-again'];
   function showPassword(id, shown) { // each field has its own eye

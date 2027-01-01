@@ -27,6 +27,7 @@ SAME_MOOD = 600  # seconds in which the same mood is not written down twice
 MOST_NOTES = 60  # notes of what the child asked, for each talk. Then the oldest goes
 THIS_TALK = 600  # seconds after its last sign of life in which a topic still belongs to a talk
 SAME_ALERT = 600  # seconds in which more signs of distress belong to the same alert
+NAME = re.compile(r"[a-z0-9_-]{2,30}")  # what an account can be called
 TRIES, TRIES_TIME = {"password": 20, "pin": 10}, 900  # wrong ones for one family, and the seconds until they are forgotten
 KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
 LANGUAGES = ("en", "fr", "ar")
@@ -65,7 +66,7 @@ SHORTEST, LONGEST = {True: 12, False: 6}, 128  # letters in a password: online, 
 PHONE = re.compile(r"\+?[0-9 ()./-]{7,24}")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 TABLES = """
-create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text, language text, given text, parent text);
+create table if not exists families (id integer primary key, name text unique not null, password text not null, pin text, profile text, language text, given text, parent text, login text);
 create table if not exists sessions (token text primary key, family integer not null, kind text not null, until real not null);
 create table if not exists moods (id integer primary key, family integer not null, at real not null, mood text not null, summary text not null);
 create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
@@ -278,7 +279,7 @@ def read_accounts(text, public):
     accounts = []
     for part in filter(None, (part.strip() for part in text.split(","))):
         name, password, pin = (part.split(":") + [""] * 3)[:3] if part.count(":") < 3 else ("", "", "")
-        if not re.fullmatch(r"[a-z0-9_-]{2,30}", name) or pin and not PIN.fullmatch(pin) or len(password) < SHORTEST[public]:
+        if not NAME.fullmatch(name) or pin and not PIN.fullmatch(pin) or len(password) < SHORTEST[public]:
             raise ValueError(f"Each of TEST_ACCOUNTS must be name:password or name:password:pin, with a small-letter name, a password of {SHORTEST[public]} or more characters without : or , and a PIN of 4 digits.")
         accounts.append((name, password, pin))
     if len({name for name, *_ in accounts}) < len(accounts):
@@ -299,7 +300,7 @@ class Store:
             if not any(column["name"] == "language" for column in db.execute("pragma table_info(families)")):
                 db.execute("alter table families add column language text")
             has = {column["name"] for column in db.execute("pragma table_info(families)")}
-            for name in ("given", "parent"):
+            for name in ("given", "parent", "login"):
                 if name not in has:
                     db.execute(f"alter table families add column {name} text")
             has = {column["name"] for column in db.execute("pragma table_info(activity)")}
@@ -325,9 +326,11 @@ class Store:
                 if not old:
                     db.execute("insert into families (name, password, pin) values (?, ?, ?)", (name, scramble(password), scramble(pin) if pin else None))
                 elif not matches(password, old["given"] or old["password"]):  # changed in the settings: everybody signs in again. The PIN stays as the parent chose it
-                    db.execute("update families set password = ?, given = null where id = ?", (scramble(password), old["id"]))
+                    db.execute("update families set password = ?, given = null, login = null where id = ?", (scramble(password), old["id"]))
                     db.execute("delete from sessions where family = ?", (old["id"],))
-            names = [name for name, *_ in accounts]  # an account that was taken out of the settings can no longer be used
+            names = [name for name, *_ in accounts]
+            db.execute(f"update families set login = null where login in ({','.join('?' * len(names))})", names)  # a name in the settings belongs to that family
+            # an account that was taken out of the settings can no longer be used
             db.execute(f"delete from sessions where family not in (select id from families where name in ({','.join('?' * len(names))}))", names)
         self.names = set(names)
 
@@ -370,28 +373,30 @@ class Store:
             db.execute("insert into sessions values (?, ?, ?, ?)", (hashlib.sha256(token.encode()).hexdigest(), family, kind, self.clock() + SIGNED_IN[kind]))
         return token
 
-    def _find(self, name):
+    def _find(self, name, column="coalesce(login, name)"):
+        """The family that signs in with this name: the one the parent chose, or else the one from TEST_ACCOUNTS."""
         with self.open() as db:
-            return db.execute("select * from families where name = ?", (name,)).fetchone() if name in self.names else None
+            row = db.execute(f"select * from families where {column} = ?", (name,)).fetchone()
+        return row if row and row["name"] in self.names else None
 
     def sign_in(self, name, password):
         """The parent."""
-        name = name.strip().lower()
-        row = self._find(name)
-        if not row or not self._try(("password", name), password, row["password"]):
-            raise Wrong("That name or password is not right.", 401)
+        row = self._find(name.strip().lower())
+        if not row or not self._try(("password", row["name"]), password, row["password"]):
+            raise Wrong("That username or password is not right.", 401)
         return self._start(row["id"], "parent")
 
     def child_sign_in(self, name, pin):
         """The child, with only the PIN that the parent created. The device knows the name of the family, see login.html.
+        That name is the one from TEST_ACCOUNTS, so the devices still know the family when the parent chooses another name.
         A PIN is never looked up in all families: two could have the same one, and guessing would be easy."""
         name = name.strip().lower()
         if len(self.names) == 1:
             name, = self.names
         if not name:
             raise Wrong("This device does not know your family yet. Ask your parents to sign in here once.", 409)
-        row = self._find(name)
-        if not row or not row["pin"] or not self._try(("pin", name), pin, row["pin"]):
+        row = self._find(name, "name") or self._find(name)
+        if not row or not row["pin"] or not self._try(("pin", row["name"]), pin, row["pin"]):
             raise Wrong("That PIN is not right. Ask your parents for help.", 401)
         return self._start(row["id"], "child")
 
@@ -404,10 +409,15 @@ class Store:
             db.execute("delete from sessions where family = ? and kind = 'child'", (family,))
 
     def account(self, family):
-        """The name of the family, and True if the child has a PIN."""
+        """The name for signing in, and True if the child has a PIN."""
         with self.open() as db:
-            row = db.execute("select name, pin from families where id = ?", (family,)).fetchone()
+            row = db.execute("select coalesce(login, name) as name, pin from families where id = ?", (family,)).fetchone()
         return row["name"], bool(row["pin"])
+
+    def device(self, family):
+        """The name that a device keeps for the child. It never changes, see child_sign_in."""
+        with self.open() as db:
+            return db.execute("select name from families where id = ?", (family,)).fetchone()["name"]
 
     def set_password(self, family, old, new, token=""):
         """The parent chooses another password. The other devices of the parent sign in again, this one (token) stays. The child has its PIN, so nothing changes there.
@@ -433,8 +443,16 @@ class Store:
         return {"first": first, "last": last, "email": "", "phone": "", "birthday": "", "children": 0} | saved
 
     def save_parent(self, family, data):
+        """The details, and with "account" also the name for signing in. Both are saved, or nothing."""
         details = check_parent(data, datetime.fromtimestamp(self.clock()))
+        name = data["account"].strip().lower() if "account" in data else None
+        if name is not None and not NAME.fullmatch(name):
+            raise Wrong("The username needs 2 to 30 letters from a to z, numbers, - or _, without spaces.")
         with self.open() as db:
+            if name is not None:
+                if db.execute("select 1 from families where id != ? and ? in (name, login)", (family, name)).fetchone():
+                    raise Wrong("This username is already used. Choose another one.", 409)
+                db.execute("update families set login = nullif(?, name) where id = ?", (name, family))  # empty: the one from TEST_ACCOUNTS
             db.execute("update families set parent = ? where id = ?", (json.dumps(details, ensure_ascii=False), family))
 
     def who(self, token, kind):

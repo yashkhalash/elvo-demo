@@ -281,14 +281,13 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 4. For families and the parent page, use a paid instance with a disk: the free one sleeps and forgets the saved data. Mount the disk at `/var/data`, then add `DATA_DIR=/var/data` and `TEST_ACCOUNTS`. `APP_PASSWORD` is not used then.
 5. Deploy and open the `onrender.com` address. Without `TEST_ACCOUNTS`, leave the user name empty or type anything, and enter `APP_PASSWORD`.
 
-## Put it online with Railway
+## Put it online on your own server
 
-The app needs a server that is always running, so it fits Railway as it is. It does not fit Vercel without rewriting the server. Keep it to adult testers until the points under "Before children use it" are settled.
+For Ubuntu 22.04, Debian 12 or newer, with a domain that points to the server and ports 80 and 443 open. Docker is not needed. Keep it to adult testers until the points under "Before children use it" are settled.
 
-1. In this folder, run `npx @railway/cli login`, then `npx @railway/cli init` and `npx @railway/cli up`. This sends the code from your computer, without `.env`. The first start fails until step 3 is done.
-2. On railway.com, open the service, then **Settings > Networking > Generate Domain**.
-3. Under **Variables**, add `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` and `APP_PASSWORD` (12 or more characters). Deploy again.
-4. Open the address. Any user name works with your password.
+1. Get the code on the server and run `sudo bash deploy.sh` in its folder. The first time it asks for the domain, the accounts and the keys, and saves them in `.env`.
+2. It installs Python, Nginx and the https certificate, and starts Elvo as the service `elvo`, which also starts after a reboot. If port 8000 is taken: `sudo HOST_PORT=8010 bash deploy.sh`, also for each update.
+3. Logs: `sudo journalctl -u elvo -f`. Update: `git pull && sudo bash deploy.sh`. The saved data is in `/var/lib/elvo`, with a copy from before the last update.
 
 `DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs, OpenAI and Groq too.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts Elvo online on an Ubuntu or Debian server, with Docker, Nginx and HTTPS.
+# Puts Elvo online on an Ubuntu or Debian server, with Python, Nginx and HTTPS. No Docker.
 #
 #   First time:  sudo bash deploy.sh      (asks for the domain, accounts and keys, unless .env is already here)
 #   Update:      git pull && sudo bash deploy.sh
@@ -12,6 +12,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 HOST_PORT="${HOST_PORT:-8000}"
 SITE=/etc/nginx/sites-available/elvo
+APP=/opt/elvo-app        # the copy of the code that runs
+DATA=/var/lib/elvo       # the database, and a copy of it from before each update
+UNIT=/etc/systemd/system/elvo.service
 
 say()  { printf '\n==> %s\n' "$*"; }
 stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
@@ -26,7 +29,9 @@ ask() {  # name, question, "secret" to hide the typing
 
 [ "$(id -u)" = 0 ] || stop "Run it with sudo:  sudo bash deploy.sh"
 command -v apt-get >/dev/null || stop "This script is for Ubuntu or Debian."
-[ -f Dockerfile ] && [ -f server.py ] || stop "Keep deploy.sh in the project folder, next to Dockerfile."
+[ -f server.py ] && [ -d web ] || stop "Keep deploy.sh in the project folder, next to server.py."
+[ "$PWD" != "$APP" ] || stop "Put the project in another folder than $APP."
+[[ "$HOST_PORT" =~ ^[0-9]+$ ]] || stop "HOST_PORT must be a number."
 
 # ---- 1. settings
 if [ ! -f .env ]; then
@@ -61,33 +66,66 @@ DOMAIN="$(setting APP_DOMAIN)"
 # ---- 2. programs
 say "Installing what is missing"
 export DEBIAN_FRONTEND=noninteractive
-packages=(curl ca-certificates nginx certbot python3-certbot-nginx)
-command -v docker >/dev/null || packages+=(docker.io)
+packages=(python3 curl ca-certificates nginx certbot python3-certbot-nginx)
 apt-get update -q
 apt-get install -y -q "${packages[@]}"
-systemctl enable --now docker
 systemctl enable --now nginx || stop "Nginx did not start. Another program may be using port 80: sudo ss -ltnp | grep ':80 '"
 
-# ---- 3. the app. It is built first, so the running one is only replaced when the build worked
-say "Building Elvo"
-docker build -t elvo .
-docker volume create elvo-data >/dev/null
-docker run --rm --user root -v elvo-data:/var/data elvo chown nobody /var/data
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || stop "Elvo needs Python 3.10 or newer: Ubuntu 22.04, Debian 12 or later."
+
+# ---- 3. the app. It runs as its own user, who can change nothing but the saved data
+say "Installing Elvo"
+id elvo >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin elvo
+rm -rf "$APP.new"
+install -d -m 755 "$APP.new"
+cp -r ./*.py phrases.json web fixed_lines "$APP.new/"
+chmod -R u=rwX,go=rX "$APP.new"
+install -m 640 -g elvo .env "$APP.new/.env"
+
+systemctl stop elvo 2>/dev/null || true
+if command -v ss >/dev/null && [ -n "$(ss -Hltn "sport = :$HOST_PORT")" ]; then
+    systemctl start elvo 2>/dev/null || true
+    stop "Another program uses port $HOST_PORT. Choose another one:  sudo HOST_PORT=8010 bash deploy.sh"
+fi
+install -d -m 700 -o elvo -g elvo "$DATA"
+[ ! -f "$DATA/elvo.db" ] || install -m 600 "$DATA/elvo.db" "$DATA/elvo-before-update.db"
+rm -rf "$APP"
+mv "$APP.new" "$APP"
 
 say "Starting Elvo"
-settings="$(mktemp)"  # Docker keeps quotes as part of a value, so they are taken off here
-trap 'rm -f "$settings"' EXIT
-sed -nE "/^[[:space:]]*[A-Z_]+[[:space:]]*=/{s/^[[:space:]]*([A-Z_]+)[[:space:]]*=[[:space:]\"']*/\1=/; s/[[:space:]\"']+\$//; p}" .env > "$settings"
-docker rm -f elvo >/dev/null 2>&1 || true
-docker run -d --name elvo --restart unless-stopped --env-file "$settings" \
-    -e PORT=8000 -e DATA_DIR=/var/data -p "127.0.0.1:$HOST_PORT:8000" -v elvo-data:/var/data elvo >/dev/null \
-    || stop "The container did not start. If port $HOST_PORT is taken:  sudo HOST_PORT=8010 bash deploy.sh"
+cat > "$UNIT" <<EOF
+[Unit]
+Description=Elvo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=elvo
+WorkingDirectory=$APP
+ExecStart=/usr/bin/python3 server.py
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=$HOST_PORT DATA_DIR=$DATA LISTEN_ON=127.0.0.1
+Restart=always
+RestartSec=3
+KillSignal=SIGINT
+TimeoutStopSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=$DATA
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload
+systemctl enable -q elvo
+systemctl start elvo
 healthy=""
-for _ in $(seq 30); do
+for _ in $(seq 20); do
     if curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$HOST_PORT/health"; then healthy=yes; break; fi
     sleep 1
 done
-docker logs --tail 20 elvo
+journalctl -u elvo -n 12 --no-pager -o cat || true
 [ "$healthy" ] || stop "Elvo does not answer. The reason is in the lines above. Correct .env, then run this script again."
 
 # ---- 4. Nginx. A site that is already right is left alone, because certbot adds the HTTPS lines to it
@@ -124,6 +162,6 @@ if ! grep -q "ssl_certificate " "$SITE"; then
 fi
 
 say "Done. Open https://$DOMAIN"
-echo "Logs:     sudo docker logs -f elvo"
-echo "Restart:  sudo docker restart elvo"
-echo "The saved data is in the Docker volume elvo-data. Do not delete it."
+echo "Logs:     sudo journalctl -u elvo -f"
+echo "Restart:  sudo systemctl restart elvo   (after a change in .env, run this script again instead)"
+echo "The saved data is in $DATA. Do not delete it."

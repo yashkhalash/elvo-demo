@@ -399,7 +399,7 @@ class Server(ThreadingHTTPServer):
 
 def make_server(port, voice=None, brain=None, ears=None, public=None, store=None):
     brain = brain or Brain()
-    return Server(("0.0.0.0" if public else "127.0.0.1", port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain, ears=ears or Ears(), public=public, store=store, agent=store and Agent(brain, store)))
+    return Server((os.getenv("LISTEN_ON") or ("0.0.0.0" if public else "127.0.0.1"), port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain, ears=ears or Ears(), public=public, store=store, agent=store and Agent(brain, store)))
 
 
 if __name__ == "__main__":

@@ -285,9 +285,9 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 
 For Ubuntu 22.04, Debian 12 or newer, with a domain that points to the server and ports 80 and 443 open. Docker is not needed. Keep it to adult testers until the points under "Before children use it" are settled.
 
-1. Get the code on the server and run `sudo bash deploy.sh` in its folder. The first time it asks for the domain, the accounts and the keys, and saves them in `.env`.
-2. It installs Python, Nginx and the https certificate, and starts Elvo as the service `elvo`, which also starts after a reboot. If port 8000 is taken: `sudo HOST_PORT=8010 bash deploy.sh`, also for each update.
-3. Logs: `sudo journalctl -u elvo -f`. Update: `git pull && sudo bash deploy.sh`. The saved data is in `/var/lib/elvo`, with a copy from before the last update.
+1. Get the code on the server and run `bash deploy.sh` in its folder as root. The first time it asks for the domain, the accounts and the keys, and saves them in `.env`.
+2. It installs Python, Nginx and the https certificate, and starts Elvo as the service `elvo`, which also starts after a reboot. If port 8000 is taken: `HOST_PORT=8010 bash deploy.sh`, also for each update.
+3. Logs: `journalctl -u elvo -f`. Update: `git pull && bash deploy.sh`. The saved data is in `/var/lib/elvo`, with a copy from before the last update.
 
 `DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs, OpenAI and Groq too.
 

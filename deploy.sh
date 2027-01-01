@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Puts Elvo online on an Ubuntu or Debian server, with Python, Nginx and HTTPS. No Docker.
 #
-#   First time:  sudo bash deploy.sh      (asks for the domain, accounts and keys, unless .env is already here)
-#   Update:      git pull && sudo bash deploy.sh
+#   Run it as root.
+#   First time:  bash deploy.sh      (asks for the domain, accounts and keys, unless .env is already here)
+#   Update:      git pull && bash deploy.sh
 #
 # Safe to run again: the settings (.env), the saved data and the certificate are kept.
-# If port 8000 is taken on this server:  sudo HOST_PORT=8010 bash deploy.sh
+# If port 8000 is taken on this server:  HOST_PORT=8010 bash deploy.sh
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -27,7 +28,7 @@ ask() {  # name, question, "secret" to hide the typing
     printf -v "$1" '%s' "$value"
 }
 
-[ "$(id -u)" = 0 ] || stop "Run it with sudo:  sudo bash deploy.sh"
+[ "$(id -u)" = 0 ] || stop "Log in as root, then run:  bash deploy.sh"
 command -v apt-get >/dev/null || stop "This script is for Ubuntu or Debian."
 [ -f server.py ] && [ -d web ] || stop "Keep deploy.sh in the project folder, next to server.py."
 [ "$PWD" != "$APP" ] || stop "Put the project in another folder than $APP."
@@ -69,7 +70,7 @@ export DEBIAN_FRONTEND=noninteractive
 packages=(python3 curl ca-certificates nginx certbot python3-certbot-nginx)
 apt-get update -q
 apt-get install -y -q "${packages[@]}"
-systemctl enable --now nginx || stop "Nginx did not start. Another program may be using port 80: sudo ss -ltnp | grep ':80 '"
+systemctl enable --now nginx || stop "Nginx did not start. Another program may be using port 80: ss -ltnp | grep ':80 '"
 
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || stop "Elvo needs Python 3.10 or newer: Ubuntu 22.04, Debian 12 or later."
 
@@ -85,7 +86,7 @@ install -m 640 -g elvo .env "$APP.new/.env"
 systemctl stop elvo 2>/dev/null || true
 if command -v ss >/dev/null && [ -n "$(ss -Hltn "sport = :$HOST_PORT")" ]; then
     systemctl start elvo 2>/dev/null || true
-    stop "Another program uses port $HOST_PORT. Choose another one:  sudo HOST_PORT=8010 bash deploy.sh"
+    stop "Another program uses port $HOST_PORT. Choose another one:  HOST_PORT=8010 bash deploy.sh"
 fi
 install -d -m 700 -o elvo -g elvo "$DATA"
 [ ! -f "$DATA/elvo.db" ] || install -m 600 "$DATA/elvo.db" "$DATA/elvo-before-update.db"
@@ -162,6 +163,6 @@ if ! grep -q "ssl_certificate " "$SITE"; then
 fi
 
 say "Done. Open https://$DOMAIN"
-echo "Logs:     sudo journalctl -u elvo -f"
-echo "Restart:  sudo systemctl restart elvo   (after a change in .env, run this script again instead)"
+echo "Logs:     journalctl -u elvo -f"
+echo "Restart:  systemctl restart elvo   (after a change in .env, run this script again instead)"
 echo "The saved data is in $DATA. Do not delete it."

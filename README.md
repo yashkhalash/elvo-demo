@@ -283,11 +283,11 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 
 ## Put it online on your own server
 
-`deploy.sh` runs Elvo on the dev server as the normal user. It installs nothing: Python 3.10 or newer is enough. Keep it to adult testers until the points under "Before children use it" are settled.
+`./deploy.sh` starts or restarts Elvo on the dev server as the normal user. It installs nothing: Python 3.10 or newer is enough. Keep it to adult testers until the points under "Before children use it" are settled.
 
-1. Get the code on the server, add `.env` to its folder and run `./deploy.sh`. If the folder is in `public_html`, the script moves the project to `~/elvo`, because the keys must not be in a public folder. Use `~/elvo` from then on.
-2. Elvo then runs on `127.0.0.1:4081`. The web server of the host must send `https://elvo.nyusoft.in` there, with the original `Host` header. The domain and the port are at the top of `deploy.sh`.
-3. Update: `cd ~/elvo && git pull && ./deploy.sh`. After a reboot run `./deploy.sh` again. The log is `~/elvo.log` and the saved data is in `~/elvo-data`.
+- **Folder:** keep the project outside `public_html`, because the keys in `.env` must not be in a public folder.
+- **Address:** Elvo runs on `127.0.0.1:4081`. The web server of the host must send `https://elvo.nyusoft.in` there, with the original `Host` header. The domain and the port are at the top of `deploy.sh`, and they count instead of those in `.env`.
+- **Update:** `git pull && ./deploy.sh`. After a reboot run `./deploy.sh` again. The log is `~/elvo.log` and the saved data is in `~/elvo-data`.
 
 `DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs, OpenAI and Groq too.
 

@@ -1,6 +1,11 @@
 // Live call, speech, and the buttons that set the character's moves, moods and mouth shapes.
 (async () => {
   buttons.draw();
+  const fileUrl = globalThis.fileUrl || (name => name); // see faces.js
+  // Asked for at once, together with the sign-in, because each answer of a far server takes a moment.
+  const texts = Promise.all(['lines.json', 'lessons.json'].map(file => fetch(fileUrl(file)).then(r => r.json())));
+  texts.catch(() => {}); // handled below
+  const asked = fetch('api/status').then(r => r.json()).catch(() => ({}));
   const me = await family.ready; // the sign-in, when this server has families. See family.js
   const $ = id => document.getElementById(id);
   const MODES = { idle: 'Resting', listening: 'Listening', thinking: 'Thinking', talking: 'Talking' };
@@ -71,19 +76,10 @@
   }
 
   let voiceMeter = null, volume = null;
-  // Passes the sound of the microphone on, in pieces of about 40 ms.
-  const TAPE = `registerProcessor('tape', class extends AudioWorkletProcessor {
-    constructor() { super(); this.part = new Float32Array(2048); this.at = 0; }
-    process([[sound]]) {
-      if (sound) { this.part.set(sound, this.at); this.at += sound.length; }
-      if (this.at >= 2048) { this.port.postMessage(this.part.slice()); this.at = 0; }
-      return true;
-    }
-  })`;
   let tapeReady = null;
   function wakeSound() {
     if (!sound) { sound = new AudioContext(); voiceMeter = sound.createAnalyser(); volume = sound.createGain(); volume.connect(sound.destination); volume.connect(voiceMeter);
-      tapeReady = sound.audioWorklet.addModule(URL.createObjectURL(new Blob([TAPE], { type: 'text/javascript' }))); }
+      tapeReady = sound.audioWorklet.addModule(fileUrl('tape.js')); tapeReady.catch(() => {}); }
     sound.resume();
   }
 
@@ -113,13 +109,27 @@
     }
   }
 
-  async function decode({ audio, format }) {
+  // The small sound of small.py: each letter says how far a sample is from what the two before it promise. One for each line, because a piece goes on where the last one ended.
+  const STEPS = [7]; while (STEPS.at(-1) < 32767) STEPS.push(Math.min(32767, Math.floor(STEPS.at(-1) * 11 / 10) + 1));
+  const LETTER = new Uint8Array(128); [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'].forEach((letter, i) => { LETTER[letter.charCodeAt(0)] = i; });
+  function unpacker() {
+    let last = 0, before = 0, at = 0;
+    return text => {
+      const samples = new Float32Array(text.length);
+      for (let i = 0; i < text.length; i++) {
+        const letter = LETTER[text.charCodeAt(i)], size = letter & 31, move = (2 * size + 1) * STEPS[at] >> 5, guess = 44 * last - 14 * before >> 5;
+        before = last; last = Math.max(-32768, Math.min(32767, letter & 32 ? guess - move : guess + move));
+        at = Math.max(0, Math.min(STEPS.length - 1, at + (size < 8 ? -1 : 1 + Math.floor((size - 8) / 3)))); samples[i] = last / 32768;
+      }
+      return samples;
+    };
+  }
+  async function decode({ audio, format }, unpack) {
+    const own = samples => { const result = sound.createBuffer(1, samples.length, Number(format.split('_')[1])); result.copyToChannel(samples, 0); return result; };
+    if (format.startsWith('small_')) return own(unpack(audio));
     const { buffer } = Uint8Array.from(atob(audio), c => c.charCodeAt(0));
     if (format === 'file') return sound.decodeAudioData(buffer);
-    const samples = Float32Array.from(new Int16Array(buffer), x => x / 32768); // such as pcm_24000
-    const result = sound.createBuffer(1, samples.length, Number(format.split('_')[1]));
-    result.copyToChannel(samples, 0);
-    return result;
+    return own(Float32Array.from(new Int16Array(buffer), x => x / 32768)); // such as pcm_24000
   }
 
   function stopSpeech(finished = false) {
@@ -136,14 +146,40 @@
   function speak(text, kept, mood) {
     return new Promise(done => { say(text, done, kept, mood); });
   }
-  async function* fetchSpeech(text, signal, keep, mood) {
-    const reply = await fetch('api/speak', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, keep, mood }), signal,
+  let recordings = ''; // the voice of the recorded lines, from the status. Part of their address, so the browser keeps them for the next visit
+  async function* askSpeech(text, signal, keep, mood) {
+    let reply = keep && recordings ? await fetch(`api/line?v=${recordings}&text=${encodeURIComponent(text)}`, { signal }).catch(() => null) : null;
+    if (!reply?.ok) reply = await fetch('api/speak', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, keep, mood, small: true }), signal,
     }).catch(error => { throw signal.aborted ? error : new Error('Something went wrong'); });
     if (!reply.ok) throw new Error((await reply.json()).error);
+    const unpack = unpacker();
     for await (const part of lines(reply.body)) {
       if (part.error) throw new Error(part.error);
-      yield { audio: await decode(part), mouths: part.mouths };
+      yield { audio: await decode(part, unpack), mouths: part.mouths };
+    }
+  }
+  // Lines that are fetched before they are said, such as the hello while it rings, so the voice begins at once.
+  const early = new Map();
+  function prepare(text, keep, mood) {
+    if (!sound || early.has(text) || keep && said.get(text)?.length) return;
+    const line = { parts: [], over: false, failed: null, stop: new AbortController(), wake() {} };
+    early.set(text, line);
+    (async () => {
+      try { for await (const part of askSpeech(text, line.stop.signal, keep, mood)) { line.parts.push(part); line.wake(); } } catch (error) { line.failed = error; }
+      line.over = true; line.wake();
+    })();
+  }
+  function forget() { for (const line of early.values()) line.stop.abort(); early.clear(); }
+  async function* fetchSpeech(text, signal, keep, mood) {
+    const line = early.get(text); early.delete(text);
+    if (!line || line.failed) { yield* askSpeech(text, signal, keep, mood); return; }
+    signal.addEventListener('abort', () => line.stop.abort());
+    for (let i = 0; ;) {
+      if (i < line.parts.length) yield line.parts[i++];
+      else if (line.failed) throw line.failed;
+      else if (line.over) return;
+      else await new Promise(done => { line.wake = done; });
     }
   }
   async function say(text, done, kept, mood) {
@@ -159,7 +195,7 @@
       const parts = [];
       for await (const part of kept?.length ? kept : fetchSpeech(text, mine.request.signal, Boolean(kept), mood)) {
         if (speech !== mine) return;
-        const { audio } = part; mouths = part.mouths; parts.push(part);
+        const { audio } = part; mouths = part.mouths || mouths; parts.push(part); // the later parts of a piece have none of their own
         const source = sound.createBufferSource();
         source.buffer = audio; source.connect(volume);
         source.onended = () => { playing--; finish(); };
@@ -200,6 +236,7 @@
   let tongue = ''; // the language the child spoke last in this call. It helps when the next words are short or unclear
   let raised = null; // the timer that lowers the hand when nothing is said
   let echo = 0; // how loud the character was just now
+  let ticked = 0, passed = TICK; // when tick() ran last, and the milliseconds since then. On a busy computer it runs late, and the child must not wait longer for that
 
   // "Stop" in the languages we know. It ends the talking, and gets no answer. Other languages go to the AI.
   const STOP = new Set(('stop stopp wait quiet enough hush shush shh pause shut halt para basta silencio arrête arrêtez chut قف توقف توقفي كفى اسكت اسكتي ' +
@@ -264,7 +301,7 @@
   }
   function micReady() {
     if (!call?.connected) return false;
-    if (!mic) { note('The microphone is off. Allow it in your browser and call again, or press Type.'); return false; }
+    if (!mic) { note(micHelp()); return false; }
     if (!$('typing').hidden) typing(false); // the child wants to talk now
     if (mic.muted) mute();
     return true;
@@ -342,7 +379,7 @@
   async function answer(language, again = false) {
     const about = lessons.about(); // sent only with this question, so the chat stays short
     const messages = [...history.slice(0, -1), ...(about ? [{ role: 'assistant', text: about }] : []), history.at(-1)].slice(-12);
-    const thinking = step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language, lang: CODES[language] || lang, now: family.now() }), signal));
+    const thinking = step(signal => post('api/chat', 'application/json', JSON.stringify({ messages, language, lang: CODES[language] || lang, now: family.now(), speak: true }), signal)); // speak: the server begins with the voice at once
     asking = again ? null : { language };
     const reply = await thinking;
     if (!reply) return;
@@ -416,7 +453,8 @@
   function hearsVoice(level) {
     mic.near *= 0.997; // forgotten in about 20 seconds, so a quieter child is heard too
     // The room still sounds of Elvo for a moment after it stops, so that is not taken for the child.
-    return level > Math.max(SOFTEST, mic.floor * 2.5, mic.near * 0.2, echo * mic.leak * 2) && isVoice(mic.meter);
+    // While the child talks, and while its words are read, a much softer voice is somebody else, such as the television. It does not keep Elvo waiting.
+    return level > Math.max(SOFTEST, mic.floor * 2.5, Math.max(mic.near, (ear || hearing)?.loud || 0) * 0.2, echo * mic.leak * 2) && isVoice(mic.meter);
   }
 
   // Lets the child talk over the character, or go on talking while it thinks.
@@ -432,13 +470,13 @@
         // Talk softly at once, because the browser mutes the microphone when both are loud.
         volume.gain.setTargetAtTime(0.15, sound.currentTime, 0.01);
       }
-      cutIn.spoken += TICK; cutIn.sure += TICK; cutIn.quiet = 0;
+      cutIn.spoken += TICK; cutIn.sure += TICK; cutIn.quiet = 0; cutIn.loud = Math.max(cutIn.loud, level);
       if (cutIn.sure < INTERRUPT) return;
       const mine = cutIn;
       mine.asked = hearing ? hearing.asked : turn && asking;
       if (hearing) mine.from = hearing.from; // the child only paused, so both parts belong together
       quiet(); ear = mine; ear.spoken = SPEECH; setMode('listening'); // even one short word counts, such as "stop"
-    } else if (cutIn && (cutIn.quiet += TICK) >= 300) dropCutIn(); // a click or a bump: talk on
+    } else if (cutIn && (cutIn.quiet += passed) >= 300) dropCutIn(); // a click or a bump: talk on
   }
 
   function read(talk, signal) { return post('api/listen', 'audio/wav', wav(talk.from), signal, { 'X-Language': tongue, 'X-Only': lang }); }
@@ -539,7 +577,7 @@
 
   // Counts the quiet time while Elvo listens, and says one of the waiting lines when it gets long.
   async function waiting() {
-    call.silent += TICK;
+    call.silent += passed;
     if (!(call.silent >= (lessons.working() ? WORKING : QUIET)[call.waits]) || !$('typing').hidden) return; // nobody is interrupted while typing
     const words = LINES.waiting[language()] || LINES.waiting.en;
     dropEarly(ear); ear = null; setMood('happy');
@@ -548,6 +586,7 @@
 
   // Watches the microphone and moves the sound meters.
   function tick() {
+    const now = performance.now(); passed = Math.min(150, Math.max(TICK, now - ticked)); ticked = now; // at most 150, so a pause is always heard more than once
     const voice = speech?.sources.length ? loudness(voiceMeter) : 0;
     echo = Math.max(voice, echo * 0.85);
     $('stage').style.setProperty('--talking', speech?.sources.length ? Math.min(1, voice * 5).toFixed(2) : 0);
@@ -559,27 +598,96 @@
       mic.levels = [...mic.levels, level].slice(-60);
       mic.floor = Math.min(...mic.levels);
     }
-    if (holding) { holding.age += TICK; holding.loud = Math.max(holding.loud, level); if (holding.age >= LONGEST) holdEnd(); return; }
-    if (!ear) { if (!$('typing').hidden && !turn && !speech) call.silent += TICK; return watchCutIn(level); }
-    ear.age += TICK;
+    if (holding) { holding.age += passed; holding.loud = Math.max(holding.loud, level); if (holding.age >= LONGEST) holdEnd(); return; }
+    if (!ear) { if (!$('typing').hidden && !turn && !speech) call.silent += passed; return watchCutIn(level); }
+    ear.age += passed;
     if (hearsVoice(level)) {
       if (!ear.spoken) startsNow(ear);
       ear.spoken += TICK; ear.loud = Math.max(ear.loud, level);
       if (++ear.run > 1) ear.quiet = 0; // one short blip of noise does not start the pause again
-    } else { ear.run = 0; ear.quiet += TICK; }
+    } else { ear.run = 0; ear.quiet += passed; }
     const enough = ear.spoken >= SPEECH;
     // Real silence, not only no voice: the "s" at the end of "yes" has no pitch, but it must not be cut off.
-    ear.still = level > Math.max(SOFTEST, mic.floor * 2.5) ? 0 : (ear.still || 0) + TICK;
+    ear.still = level > Math.max(SOFTEST, mic.floor * 2.5, ear.loud * 0.06) ? 0 : (ear.still || 0) + passed;
     if (!ear.still && ear.early) dropEarly(ear); // the child goes on
-    if (enough && !ear.early && (ear.tries || 0) < 3) { if (ear.still >= EARLY) readEarly(ear); else if (canStream) stream(ear); }
+    // A child who makes many gaps is read a little later, and after six tries only at the end. The words are always sent on, because the whole sound at the end takes a second longer.
+    const tries = ear.tries || 0;
+    if (enough && !ear.early) { if (tries < 6 && ear.still >= (tries < 3 ? EARLY : EARLY * 2)) readEarly(ear); else if (canStream) stream(ear); }
     if (enough && (ear.quiet >= PAUSE || ear.age >= LONGEST)) { const mine = ear; ear = null; return hear(mine); }
     if (!enough && ear.quiet >= PAUSE) ear.spoken = 0; // a click or a bump
     if (!ear.spoken) { ear.age = 0; if (!raised) waiting(); }
   }
 
+  let heard = false; // the microphone worked in this visit
+  const askForMic = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true } });
+    heard = true; try { localStorage.setItem('mic', 'yes'); } catch { /* not allowed: then the browser knows it */ }
+    return stream;
+  };
+  const micPermission = async () => { try { return await navigator.permissions.query({ name: 'microphone' }); } catch { return null; } }; // some browsers do not tell
+  // Why it did not work: the child closed the question, the browser blocks it, there is no microphone, or another app uses it. See words.mic in family.js.
+  async function micTrouble(error) {
+    if (!navigator.mediaDevices || ['NotFoundError', 'OverconstrainedError'].includes(error.name)) return 'missing';
+    return error.name === 'NotAllowedError' ? { prompt: 'closed', granted: 'busy' }[(await micPermission())?.state] || 'blocked' : 'busy'; // allowed here and still refused: turned off on the device
+  }
+  let trouble = 'blocked';
+  const micHelp = () => family.micProblem?.(trouble) || 'I cannot hear you yet. Turn on the microphone next to the web address, or press Type.';
+  // Elvo's own window comes before the question of the browser, and also when the browser allows the microphone already: the child says yes to Elvo once on each device.
+  let permission = null, silent = false; // what the browser says now, it changes by itself. silent: the child said "Later" to this call, so the browser does not ask either
+  const asksPermission = micPermission().then(found => { permission = found; });
+  const saidYes = () => { try { return Boolean(localStorage.getItem('mic')); } catch { return false; } };
+  const askElvo = then => { // false when another window is open
+    let yes = false;
+    return family.askMic(async () => {
+      wakeSound(); clicked = true; // the same tap allows the voice of Elvo
+      try { (await askForMic()).getTracks().forEach(track => track.stop()); yes = true; return true; } catch (error) { return micTrouble(error); } // only asked, nothing is heard until a call
+    }, () => then(yes), permission);
+  };
+  // The second window: does the child hear Elvo? Asked until the first yes on this device, or `again` from the button on the home page: the sound may be
+  // turned off later, and the page cannot know it. Gives false when there is nothing to ask. `then` runs when it is closed.
+  function askHearing(then, again = false) {
+    let yes = ''; try { yes = localStorage.getItem('sound'); } catch { /* not allowed */ }
+    if (yes && !again || !family.askSound) return false;
+    let turn = 0; // a hello that was stopped does not go on
+    return family.askSound(async () => {
+      const mine = ++turn; wakeSound(); clicked = true; answerTone(); // three notes, so there is something to hear also when the voice does not work
+      await new Promise(done => setTimeout(done, 700));
+      if (mine === turn) sayFixed((LINES.hello[lang] || LINES.hello.en)[0]);
+    }, () => { turn++; stopSpeech(); }, heard => {
+      if (heard) try { localStorage.setItem('sound', 'yes'); } catch { /* only for this visit */ }
+      then();
+    });
+  }
+  // On the home page. After "Later" the microphone waits for the next visit or a call, but the sound is asked each time the page opens. Gives false when there is nothing to ask.
+  async function inviteMic() {
+    if (!family.askMic || !navigator.mediaDevices) return false;
+    await asksPermission;
+    let later; try { later = sessionStorage.getItem('mic-later'); } catch { /* not allowed */ }
+    if (call || $('stage').dataset.view !== 'home') return false;
+    const over = () => { try { sessionStorage.setItem('mic-later', 'yes'); } catch { /* not allowed */ } if (!call) invite(2); }; // the jokes go on
+    if (later || saidYes() && permission?.state !== 'denied') return askHearing(over);
+    return askElvo(() => { if (!askHearing(over)) over(); });
+  }
+  // Before a call, when the browser would ask or refuse, or the child did not say yes yet. `go` runs after the answer, or at once.
+  function micFirst(go) {
+    silent = false;
+    const needed = family.askMic && navigator.mediaDevices && (permission?.state === 'denied' || !heard && (!saidYes() || permission?.state === 'prompt'));
+    const next = () => { if (!askHearing(go)) go(); };
+    if (!needed || !askElvo(yes => { silent = !yes; next(); })) next();
+  }
+  // The child turns the microphone on during the call: Elvo hears at once, without a new call.
+  async function whenAllowed(current) {
+    const permission = await micPermission();
+    permission?.addEventListener('change', async () => {
+      silent = false;
+      if (permission.state !== 'granted' || mic || call !== current || await openMic(current) || call !== current) return;
+      note(); typing(false);
+    }, { once: true });
+  }
   async function openMic(current) {
+    if (silent) { trouble = 'later'; whenAllowed(current); return micHelp(); }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, voiceIsolation: true } });
+      const stream = await askForMic();
       await tapeReady;
       if (call !== current) return stream.getTracks().forEach(track => track.stop());
       const meter = sound.createAnalyser();
@@ -593,8 +701,9 @@
       };
       clean.connect(recorder);
       mic = mine;
-    } catch {
-      return 'The microphone is off. Allow it in your browser and call again, or press Type.';
+    } catch (error) {
+      trouble = await micTrouble(error); whenAllowed(current);
+      return micHelp();
     }
   }
 
@@ -662,7 +771,8 @@
       if (!canSpeak()) await Promise.race([wait(8), new Promise(done => { onClick = done; })]);
       if (!home()) break;
       if (canSpeak()) {
-        const finished = await sayFixed(text);
+        const saying = sayFixed(text); prepare(words[(line + 1) % words.length], true); // the next one is fetched meanwhile
+        const finished = await saying;
         if (!home()) break;
         if (!finished) voice = false; // no credits or no internet: only the bubble from now on
         else smile(FUNNY.test(text));
@@ -719,6 +829,7 @@
     setMode('idle'); setMood('happy'); startRinging();
     const first = feeling; feeling = null;
     const known = family.hello(lang, first?.mood); // asked while it rings, so Elvo knows the child when it answers
+    known.then(opening => { if (opening && call === mine) for (const part of opening.parts) prepare(part.text, part.fixed, opening.mood); }).catch(() => {});
     const [problem] = await Promise.all([openMic(mine), new Promise(done => setTimeout(done, RING + 1100))]);
     if (call !== mine) return;
     mine.connected = true; stopRinging(); $('stage').classList.add('answered'); party(innerWidth / 2, innerHeight * 0.3, 40); answerTone(); navigator.vibrate?.(60);
@@ -801,7 +912,7 @@
   document.addEventListener('visibilitychange', stayAwake);
 
   function endCall() {
-    const old = call; call = null; forgetCall(); $('go-on').hidden = true;
+    const old = call; call = null; forgetCall(); forget(); $('go-on').hidden = true;
     awake?.release(); awake = null; navigator.vibrate?.(30);
     lowerHand(); quiet(); setMood('happy'); note();
     old?.timers?.forEach(clearInterval); old?.count?.();
@@ -863,7 +974,7 @@
     if (ear || holding) { dropEarly(ear); ear = null; holding = null; showHold(); setMode('idle'); }
   }
   function mute() {
-    if (!mic) return note('The microphone is off. Allow it in your browser and call again.');
+    if (!mic) return note(micHelp());
     mic.muted = !mic.muted; $('mute').setAttribute('aria-pressed', String(mic.muted)); microphone(); listen(); if (!speech) character.gesture(mic.muted ? 'shrug' : 'nod');
   }
   // The picture is a wide square with Elvo in the middle, and the rest of it is empty, so there it is the sky. True when Elvo is drawn under this finger.
@@ -948,9 +1059,7 @@
   $('install').onclick = () => { installer?.prompt(); installer = null; $('install').hidden = true; };
 
   // RIVA_ANIMATION in .env: true is only Rive, false is only Blender. Without it, Rive is on the home page and each call asks.
-  const texts = Promise.all(['lines.json', 'lessons.json'].map(file => fetch(file).then(r => r.json()))); // at the same time as the status
-  texts.catch(() => {}); // handled below
-  const status = await fetch('api/status').then(r => r.json()).catch(() => ({}));
+  const status = await asked;
   const [LINES, { words: WORDS, lessons: LESSONS }] = await texts
     .catch(() => [{ hello: { en: ['Hi!'] }, invite: { en: ['Hi!'] }, waiting: { en: [] } }, { words: {}, lessons: [] }]);
   lessons = createLessons({
@@ -958,7 +1067,7 @@
     say: text => { dropEarly(ear); ear = null; return sayFixed(text); },
     gesture: name => { setMode('idle'); $('state').textContent = 'Teaching'; character.gesture(name); },
   });
-  canStream = Boolean(status.live);
+  canStream = Boolean(status.live); recordings = status.recordings || '';
   if (status.languages?.length) spoken = status.languages.filter(code => OWN[code]);
   const parents = (me?.languages || []).filter(code => spoken.includes(code));
   known = parents.join(); languages = parents.length ? parents : spoken;
@@ -989,8 +1098,11 @@
   function tapCall() {
     if (call || $('start').disabled) return;
     wakeSound(); stopTour(); inviting++; stopSpeech(); $('invite').textContent = ''; // no talking behind the question
-    const asked = family.askFeeling(answer => { if (answer === undefined) return invite(8); feeling = answer || null; openCall(); });
-    if (!asked) invite(8); // another window is open
+    micFirst(() => {
+      if (call) return;
+      const asked = family.askFeeling(answer => { if (answer === undefined) return invite(8); feeling = answer || null; openCall(); });
+      if (!asked) invite(8); // another window is open
+    });
   }
   $('start').onclick = tapCall; $('start').disabled = false;
   family.start({
@@ -1015,6 +1127,7 @@
   // Elvo joins in with what happens on the page, when it is not talking.
   const act = name => { if (!speech && !tourTimer && mood !== 'caring') character.gesture(name); };
   $('start').onpointerenter = $('plan-home').onpointerenter = () => act('offer'); // points to the button
+  $('hear').onclick = () => { if (!call) askHearing(() => { if (!call) invite(2); }, true); };
   $('sign-out').onpointerenter = () => act('lean');
   play.start({
     actor: document.querySelector('.actor'), stage: $('stage'), sky: document.querySelector('.sky'), onElvo, place: () => { const view = $('stage').dataset.view; return view === 'home' && !call ? view : view === 'call' && call?.connected && mood !== 'caring' ? view : ''; },
@@ -1076,5 +1189,5 @@
   if (missing.length) resting = `Demo mode: add your ${missing.join(' and ')} key${missing[1] ? 's' : ''}`;
   if (!speech && !$('note').textContent) note();
   addEventListener('click', firstClick);
-  const left = leftCall(); if (left) goOn(left); else if (!inviting && !call) invite();
+  const left = leftCall(); if (left) goOn(left); else if (!await inviteMic() && !inviting && !call) invite();
 })();

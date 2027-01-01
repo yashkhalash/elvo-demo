@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#fdece2">
 <link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
 <link rel="icon" href="icons/icon-192.png?v=2" sizes="192x192" type="image/png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="theme.css">
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -21,8 +21,8 @@ p{margin:0;overflow-wrap:anywhere}
 /* A dashboard: the menu stays at the left edge from top to bottom, and the panels fill the rest. On a phone the menu is a bar at the bottom. */
 .page{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:100dvh;align-items:start}
 .side{position:sticky;top:0;display:flex;flex-direction:column;gap:26px;height:100dvh;padding:24px 16px;overflow-y:auto;background:linear-gradient(#fffaf7,#f3e9fd);box-shadow:1px 0 0 #e3d4f6,8px 0 30px #7d52bd14}
-.brand{display:flex;align-items:center;gap:12px;padding:0 6px}
-.brand .logo{flex:none;width:62px}.brand b{font:600 30px/1.1 Fredoka,Nunito,sans-serif}
+.brand{display:flex;align-items:center;padding:0 16px}
+.brand .logo{flex:none;width:auto;height:46px}
 .menu{display:grid;gap:6px}
 .menu button{position:relative;display:flex;align-items:center;gap:12px;min-height:50px;padding:0 16px;border:0;border-radius:16px;background:none;color:var(--ink);font:600 17px/1.2 Fredoka,Nunito,sans-serif;text-align:start;cursor:pointer;transition:background .15s}
 .menu button:hover{background:#ffffffb3}
@@ -55,7 +55,7 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 @media(max-width:980px){
  .page{grid-template-columns:minmax(0,1fr);padding-bottom:calc(92px + env(safe-area-inset-bottom))}
  .side{position:static;height:auto;flex-direction:row;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;overflow:visible;box-shadow:0 1px 0 #e3d4f6}
- .brand .logo{width:48px}.brand b{font-size:25px}
+ .brand{padding:0 6px}.brand .logo{height:36px}
  .out{margin:0;margin-inline-start:auto;padding:0 12px}
  main{padding:16px 14px}
  .menu{position:fixed;z-index:4;left:0;right:0;bottom:0;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:7px 6px calc(7px + env(safe-area-inset-bottom));background:#fffaf7;box-shadow:0 -1px 0 #e3d4f6,0 -8px 26px #7d52bd1f}
@@ -345,7 +345,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
 <body>
 <div class="page" id="page" hidden>
   <div class="side">
-    <div class="brand"><svg class="logo" viewBox="2 5 96 93" aria-hidden="true"><clipPath id="logo-round"><circle cx="50" cy="50" r="47"/></clipPath><image clip-path="url(#logo-round)" href="peek/bare.webp" x="-54.500" y="7" width="215.700" height="197.400"/></svg><b>Elvo</b></div>
+    <div class="brand"><img class="logo" src="logo.png" alt="Elvo" width="136" height="60" draggable="false"></div>
     <nav class="menu" id="menu" data-label="menu">
       <button type="button" id="go-today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/></svg><span data-t="todayTab"></span><i class="dot" id="dot-today" role="img" data-label="needsYou" hidden></i></button>
       <button type="button" id="go-child"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.500 14.500q3.500 3 7 0M9 10h.01M15 10h.01"/></svg><span data-t="myChild"></span></button>

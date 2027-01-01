@@ -8,7 +8,7 @@ import threading
 import time
 import uuid
 import wave
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from urllib.error import HTTPError
 from urllib.request import Request
 
@@ -42,6 +42,7 @@ SURE = -0.15  # a first answer below this is in doubt
 SAME = 0.2  # a doubtful answer in the language the child spoke before gets this much extra
 MOST_LIVES = 200  # children speaking in the same moment. More are heard the usual way
 MOST_SOUND = 2_000_000  # bytes of one child's words
+SHORT = 1.3  # seconds. Shorter sound is mostly one word, which two services must hear, so both are asked in the same moment
 KINDS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/wav": "wav", "audio/mpeg": "mp3"}
 
 
@@ -136,24 +137,34 @@ class Ears:
         talk.add(sound)
         if not end:
             return {}
-        heard = self._understood(talk.finish(), before, only)
         whole = io.BytesIO()
         with wave.open(whole, "wb") as file:
             file.setnchannels(1); file.setsampwidth(2); file.setframerate(rate)
             file.writeframes(talk.sound)
-        return self._certain(heard, whole.getvalue(), "audio/wav", only)
+        whole, second = whole.getvalue(), None
+        if self.key and 0 < len(talk.sound) / 2 / rate < SHORT:
+            second = Future()
+            threading.Thread(target=self._second, args=(second, whole, only), daemon=True).start()
+        return self._certain(self._understood(talk.finish(), before, only), whole, "audio/wav", only, second)
+
+    def _second(self, future, sound, only):
+        try:
+            future.set_result(self._whisper(sound, "audio/wav", only, 3))
+        except Exception as error:  # told where the answer is used
+            future.set_exception(error)
 
     # ---- Inworld
 
-    def _certain(self, heard, sound, kind, only):
+    def _certain(self, heard, sound, kind, only, asked=None):
         """Inworld takes a language only as a hint, so it sometimes writes English as French words. When its words are not in
         the language of the call, Whisper is asked, which can be told the language. Inworld also invents a word for noise, such as
-        "Yeah.", so one word alone only counts when Whisper hears a word there too, and for words in a loop Whisper is asked what was said."""
+        "Yeah.", so one word alone only counts when Whisper hears a word there too, and for words in a loop Whisper is asked what was said.
+        asked is the answer of Whisper that is already on its way."""
         other = bool(only and heard["text"]) and language_of(heard["text"], only) != only
         loop, sure = not other and bool(LOOP.search(heard["text"])), False
         if self.key and (other or loop or len(heard["text"].split()) == 1):
             try:
-                second = self._whisper(sound, kind, only, 20 if other else 3)
+                second = asked.result() if asked else self._whisper(sound, kind, only, 20 if other else 3)
                 if other:
                     heard = second
                 elif loop:

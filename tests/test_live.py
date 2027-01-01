@@ -90,6 +90,25 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(ears.live(ID, 0, b"\0\0", 16000, only="en", end="yes")["text"], "Hello")
         self.assertIn(b"RIFF", asked[0].data)
 
+    def test_short_words_are_checked_in_the_same_moment(self):
+        """One word alone needs a second pair of ears, and the child does not wait for one service after the other."""
+        for seconds, second, kept, asks in ((1, " Yes.", "Yes."  , 1), (1, " .", "", 1), (1, OSError("offline"), "Yes.", 1), (2, " Yes.", "Yes.", 1)):
+            with self.subTest(seconds=seconds, second=second), contextlib.redirect_stdout(io.StringIO()):
+                asked, both = [], threading.Event()
+                def send(request, timeout):
+                    asked.append(timeout); both.set()
+                    if isinstance(second, Exception):
+                        raise second
+                    return io.BytesIO(json.dumps({"text": second, "language": "english"}).encode())
+                ears = self.ears(Inworld("Yes."), key="groq", send=send)
+                finish = live.Live.finish
+                def slow(talk):  # Inworld answers only after the other service was asked
+                    self.assertEqual(both.wait(2 if seconds == 1 else 0), seconds == 1)
+                    return finish(talk)
+                with patch.object(live.Live, "finish", slow):
+                    self.assertEqual(ears.live(ID, 0, b"\0\0" * 16000 * seconds, 16000, only="en", end="yes")["text"], kept)
+                self.assertEqual(asked, [3] * asks)
+
     def test_problems_are_told_so_the_page_sends_the_whole_sound(self):
         for service in (Inworld(status=b"401 Unauthorized"), OSError("no internet")):
             with self.subTest(service), contextlib.redirect_stdout(io.StringIO()) as printed:

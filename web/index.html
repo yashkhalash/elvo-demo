@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Elvo">
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root{color-scheme:light;--ink:#352a5c;--soft:#62548c;--violet:#7d52bd;--lilac:#e6d8f8;--peach:#fdece2;--glow:#ffe9b0;--paper:#fffaf7}
 *{box-sizing:border-box;min-width:0}
@@ -23,6 +23,9 @@ button{cursor:pointer;border:0;min-height:44px}
 .actor canvas{position:relative;display:block;height:100%;max-width:120%;aspect-ratio:1536/1618;object-fit:contain}
 .actor::before{content:"";position:absolute;left:50%;bottom:0;width:min(46%,380px);height:7%;transform:translateX(-52%);background:radial-gradient(closest-side,#8b68c266,#8b68c200)}
 .state{position:absolute;left:0;top:0;margin:0;padding:6px 16px;border-radius:99px;background:#fffaf7e0;font-size:15px;font-weight:700;color:var(--soft)}
+/* The logo in the corner, with what Elvo does beside it. In a call its name is in the bar at the top. */
+.logo{position:absolute;left:0;top:0;width:auto;height:40px}[data-view=call] .logo{display:none}
+.stage:not([data-view=call]) .state{left:106px;top:3px}
 .talk{display:flex;flex-direction:column;gap:18px;justify-content:center;min-height:0}
 h1{margin:0;font-size:34px;line-height:1.05;font-weight:600;text-wrap:balance}
 [hidden]{display:none!important}
@@ -210,7 +213,8 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 @media(max-width:820px) and (orientation:portrait){
  .stage:not([data-view=call]){grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:0;padding:0}
  .stage:not([data-view=call]) .actor{padding:calc(136px + var(--top)) 16px 6px}
- .stage:not([data-view=call]) .state{left:16px;top:calc(12px + var(--top))}
+ .logo{left:16px;top:calc(12px + var(--top));height:34px}
+ .stage:not([data-view=call]) .state{left:106px;top:calc(12px + var(--top))}
  .invite{left:50%;top:calc(56px + var(--top));width:max-content;max-width:calc(100% - 32px);translate:-50% 0;padding:10px 18px;border-radius:22px;font-size:16px;text-align:center}
  .talk{gap:8px;padding:22px 22px calc(18px + var(--bottom));border-radius:36px 36px 0 0;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--edge),0 -14px 44px #7d52bd2e}
  .talk>*{width:100%;max-width:520px;margin-inline:auto}
@@ -246,6 +250,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 /* ---- A phone on its side: little height, so everything is lower and beside Elvo. */
 @media(orientation:landscape) and (max-height:520px){
  .stage:not([data-view=call]){grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(280px,44%);gap:0 16px;padding:calc(10px + var(--top)) calc(16px + var(--right)) calc(10px + var(--bottom)) calc(16px + var(--left))}
+ .logo{height:30px}.stage:not([data-view=call]) .state{left:0;top:38px}
  .talk{gap:8px}
  h1{font-size:24px}.lead{font-size:15px;line-height:1.35}
  #home{gap:12px;padding:16px 20px;border-radius:28px}
@@ -309,6 +314,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <canvas id="character" role="img" aria-label="Elvo, a lavender cartoon character with the letter e on each palm"></canvas>
     <canvas id="mascot" role="img" aria-label="Elvo in 3D, a lilac character with the letter e on each palm" hidden></canvas>
     <canvas id="elvo3d" role="img" aria-label="Elvo in 3D, a lilac character waving, with the letter e on each palm" hidden></canvas>
+    <img class="logo" src="logo.png" alt="Elvo" width="136" height="60" draggable="false">
     <p class="state" id="state" role="status">Waking up</p>
     <div class="waiting" id="waiting">
       <p>Elvo is coming<span>.</span><span>.</span><span>.</span></p>
@@ -337,7 +343,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
       <button type="button" class="toy my-plan" id="plan-home" hidden><span class="badge pic" id="plan-badge" data-pic="plan" aria-hidden="true"></span><span class="my-plan-words"><b id="plan-home-text">My workflow</b><small id="plan-home-next" dir="auto"></small></span><span class="count" id="plan-count"></span><span class="track" aria-hidden="true"><span id="plan-track"></span></span></button>
       <button type="button" class="link" id="install" hidden>Add Elvo to this device</button>
       <details class="small" hidden><summary id="about">About Elvo and your privacy</summary><p>Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save your recording or your words. When a family is signed in, it keeps Elvo's answers to general questions, such as why the sky is blue, for up to 30 days, so it does not ask the AI again. It also saves the mood, a short summary, the plans, any alert, and how long and how often your child talks or types, with short notes of what it asks, for the parent page. Elvo remembers the moods and plans of the last 7 days, so these short notes are also sent to the AI service during a call.</p></details>
-      <div class="foot"><button type="button" class="link" id="sign-out" hidden><span class="pic" data-pic="out"></span><span id="sign-out-text">Sign out</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
+      <div class="foot"><button type="button" class="link" id="hear"><span aria-hidden="true">🔊</span> <span id="hear-text">Can't hear Elvo?</span></button><button type="button" class="link" id="sign-out" hidden><span class="pic" data-pic="out"></span><span id="sign-out-text">Sign out</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
     </div>
 
     <div class="view" id="controls" hidden>

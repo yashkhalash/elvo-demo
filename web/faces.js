@@ -136,6 +136,49 @@
     [...faces.children].forEach(b => { b.onfocus = b.onpointerenter; }); // with the keyboard too
     return true;
   };
+  // Before the first call: may Elvo use the microphone? The child answers alone. `allow` opens the browser's own question and gives true, or what is wrong: one of words.problems.
+  // `permission` is what the browser says about the microphone, or nothing when it does not tell. When it is turned on there, Elvo goes on by itself. `done` runs when the window is closed.
+  root.askMic = (words, allow, done, permission) => {
+    if (goodbye?.open) return false;
+    const open = permission?.state === 'granted'; // the browser will not ask, so nothing about its Allow
+    const { box, title, text, problem, buttons, stay, go, elvo, closed } = elvoAsks(open ? { ...words, text: words.short } : words);
+    stay.onpointerenter = () => elvo?.move('cheer', 'excited'); go.onpointerenter = () => elvo?.move('nod', 'happy');
+    const help = kind => { stay.disabled = false; stay.textContent = words.again; text.hidden = true; problem.textContent = words.problems[kind]; elvo?.move('offer', 'happy'); };
+    stay.onclick = async () => {
+      if (stay.disabled) return;
+      stay.disabled = true; problem.textContent = ''; text.hidden = false; if (permission?.state !== 'granted') text.textContent = words.wait; elvo?.move('offer', 'happy');
+      const found = await allow();
+      if (!box.open) return;
+      if (found !== true) return help(found);
+      box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
+      elvo?.move('cheer', 'excited'); setTimeout(() => box.close(), 1500); // time to cheer
+    };
+    if (permission?.state === 'denied') help('blocked'); // the browser would not ask, so the help comes at once
+    const turned = () => { if (permission.state === 'granted' && box.open) stay.onclick(); };
+    permission?.addEventListener('change', turned);
+    closed(() => { permission?.removeEventListener('change', turned); done?.(); });
+    return true;
+  };
+  // Can the child hear Elvo? No browser asks for sound, and a page is not told that it is muted, so only the child knows. `play` says hello, `stop` ends it, and `done` gets true after a yes.
+  root.askSound = (words, play, stop, done) => {
+    if (goodbye?.open) return false;
+    const { box, title, text, problem, buttons, stay, go, elvo, closed } = elvoAsks(words);
+    let hears = false;
+    const later = () => box.close();
+    const hello = () => {
+      problem.textContent = ''; text.hidden = false; text.textContent = words.listen; stay.textContent = words.yes; go.textContent = words.no;
+      stay.onclick = () => {
+        if (hears) return;
+        hears = true; stop(); box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
+        elvo?.move('cheer', 'excited'); setTimeout(() => box.close(), 1500); // time to cheer
+      };
+      go.onclick = () => { stop(); text.hidden = true; problem.textContent = words.help; stay.textContent = words.again; go.textContent = words.leave; stay.onclick = hello; go.onclick = later; elvo?.move('offer', 'happy'); };
+      play();
+    };
+    stay.onclick = hello; go.onclick = later;
+    closed(() => { stop(); done?.(hears); });
+    return true;
+  };
   // Asks before signing out, with Elvo waving goodbye. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
   root.askLeave = (words, leave, next) => {
     if (goodbye?.open) return;
@@ -148,5 +191,9 @@
       elvo?.move('wave', 'happy'); setTimeout(next, elvo ? 1700 : 1100); // time to wave
     };
   };
+  // The address of a big file with its version, which the server wrote in the page. The browser keeps such a file and never asks for it twice.
+  const versions = JSON.parse(root.document?.querySelector?.('meta[name=files]')?.content || '{}');
+  root.fileUrl = name => versions[name] ? `${name}?v=${versions[name]}` : name;
+  root.namedFiles = () => Object.keys(versions);
   root.localNow = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }; // the time on this device's clock
 })(globalThis);

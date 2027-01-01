@@ -73,7 +73,7 @@ class ServerTest(unittest.TestCase):
     def test_page_names_the_files_of_its_character(self):
         for value, name in (("false", "blender"), ("true", "rive")):
             with self.subTest(name), patch.dict(os.environ, RIVA_ANIMATION=value), urlopen(self.address + "/") as reply:
-                files = re.findall(r"<([^>]+)>; rel=preload", reply.headers["Link"])
+                files = [file.partition("?")[0] for file in re.findall(r"<([^>]+)>; rel=preload", reply.headers["Link"])]
                 self.assertEqual(files, list(EARLY[name]))
                 for file in files:
                     self.assertTrue((WEB / file).is_file(), file)

@@ -379,6 +379,10 @@ class Voice:
         """True if this line is kept, so saying it costs nothing."""
         return self._kept(" ".join(text.split())) is not None
 
+    def recorded(self, text):
+        """The pieces of a fixed line that is kept, or None."""
+        return self._kept(text)
+
     @property
     def who(self):
         """The voice that speaks now. Each service has its own recordings."""

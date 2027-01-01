@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#fdece2">
 <link rel="icon" href="favicon.ico?v=2" sizes="16x16 32x32 48x48">
 <link rel="icon" href="icons/icon-192.png?v=2" sizes="192x192" type="image/png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@500;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="theme.css">
 <style>
 *{box-sizing:border-box;min-width:0}
@@ -114,13 +114,36 @@ $('eye').onclick = () => {
   showPassword(box.type === 'password'); box.focus(); box.setSelectionRange(selectionStart, selectionEnd);
 };
 
+// The hidden captcha: the browser solves a small puzzle while the page opens, see check.js. Each one counts once and for 10 minutes, so an old one is replaced.
+let proof = null;
+function prepare() {
+  const mine = proof = { at: Date.now(), answer: fetch('api/check').then(r => r.json()).then(given => given.puzzle ? new Promise((done, fail) => {
+    const worker = new Worker(fileUrl('check.js'));
+    worker.onmessage = ({ data }) => { worker.terminate(); done(data); }; worker.onerror = () => { worker.terminate(); fail(new Error('no check')); };
+    worker.postMessage(given);
+  }) : '').catch(() => '') };
+  return mine;
+}
+prepare();
+async function send(path, body) {
+  for (let again = false; ; again = true) {
+    const { answer } = !again && proof && Date.now() - proof.at < 8 * 60000 ? proof : prepare(); proof = null;
+    const check = await answer, reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(check && { 'X-Check': check }) }, body: JSON.stringify(body) });
+    if (!reply.ok) prepare(); // ready for the next try
+    if (reply.status !== 428 || again) return reply;
+  }
+}
+// Elvo is fetched while the child types the PIN, so it is there at once.
+let warm = false;
+function warmUp() { if (warm) return; warm = true; for (const file of namedFiles()) fetch(fileUrl(file), { priority: 'low' }).catch(() => {}); }
+
 let busy = false;
 async function enter(path, body, next) {
   if (busy) return;
   busy = true; $('problem').textContent = '';
   for (const b of document.querySelectorAll('.go,.pad button')) b.disabled = true;
   try {
-    const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const reply = await send(path, body);
     if (reply.ok) { if (body.password) memory.set((await reply.json()).device || body.name.trim().toLowerCase()); document.activeElement.blur(); $('peek').classList.remove('shy'); play('hooray'); party(innerWidth / 2, innerHeight * 0.35, 40); setTimeout(() => location.replace(next), 700); return; }
     const inFrench = { 401: path.includes('child') ? "Ce code n'est pas correct. Demande à tes parents." : "Ce nom d’utilisateur ou ce mot de passe n'est pas correct.", 409: 'Cet appareil ne connaît pas encore ta famille. Demande à tes parents de se connecter ici une fois.' };
     $('problem').textContent = french && inFrench[reply.status] || (await reply.json()).error;
@@ -148,6 +171,7 @@ fetch('api/me').then(r => r.json()).then(me => { if (!me.accounts || me.role) lo
 const [role, family] = location.hash.slice(1).split('='); // #child=name is the child link
 if (/^[a-z0-9_-]{2,30}$/.test(family || '')) memory.set(family);
 choose(role === 'child' ? 'child' : 'parent');
+$('is-child').addEventListener('click', warmUp); if (role === 'child') warmUp();
 </script>
 </body>
 </html>

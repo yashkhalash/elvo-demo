@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from agent import AWAY, AWAY_ALONE, CARE, DANGER, HONEST, NAME, TOPICS, Agent, about, check_plan, facts_told, fixed_steps, free_day, simple_plan, situation, time_left
 from brain import HELP, UNSURE
 from server import Handler, Public, make_server
+from test_safety import solve
 from store import ICONS, Store, Wrong, with_icons, check_profile, read_accounts, sample, scramble
 from voice import LINES, Voice, VoiceError
 
@@ -844,9 +845,9 @@ class FamilyTest(unittest.TestCase):
         quiet = patch.object(Handler, "log_message"); quiet.start(); self.addCleanup(quiet.stop)
         self.cookies = {}
 
-        def ask(path, data=None, host="localhost"):
+        def ask(path, data=None, host="localhost", **more):
             others = 'prefs={"a": 1, "b": [2]}; user[id]=5; flag; '  # from other apps on localhost
-            headers = {"Host": host, "Content-Type": "application/json", "Cookie": others + "; ".join(f"{k}={v}" for k, v in self.cookies.items())}
+            headers = {"Host": host, "Content-Type": "application/json", "Cookie": others + "; ".join(f"{k}={v}" for k, v in self.cookies.items())} | more
             try:
                 reply = urlopen(Request(f"http://127.0.0.1:{server.server_port}{path}", None if data is None else json.dumps(data).encode(), headers))
             except HTTPError as error:
@@ -1073,7 +1074,9 @@ class FamilyTest(unittest.TestCase):
         ask = self.serve(FakeBrain(), public)
         chat = {"messages": [{"role": "user", "text": "Hi"}]}
         for name, pin in (("demo", "1234"), ("other", "9876")):  # the minute is counted for each family
-            self.assertEqual(ask("/api/child/login", {"name": name, "pin": pin}, host="elvo.example")[0], 200)
+            self.assertEqual(ask("/api/child/login", {"name": name, "pin": pin}, host="elvo.example")[0], 428)  # without the hidden captcha
+            answer = solve(ask("/api/check")[1])
+            self.assertEqual(ask("/api/child/login", {"name": name, "pin": pin}, "elvo.example", **{"X-Check": answer})[0], 200)
             self.assertTrue(all("Secure" in line for line in self.headers))
             self.assertEqual([ask("/api/chat", chat, host="elvo.example")[0] for _ in range(2)], [200, 429])
 

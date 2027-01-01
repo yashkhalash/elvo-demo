@@ -283,13 +283,25 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 
 ## Put it online on your own server
 
-`./deploy.sh` starts or restarts Elvo on the dev server as the normal user. It installs nothing: Python 3.10 or newer is enough. Keep it to adult testers until the points under "Before children use it" are settled.
+`./deploy.sh` starts or restarts Elvo on the dev server as the normal user. It installs nothing: it needs Python 3.10 or newer and the package `cryptography` (`sudo apt install python3-cryptography`), and it says so when that is missing. Keep it to adult testers until the points under "Before children use it" are settled.
 
 - **Folder:** keep the project outside `public_html`, because the keys in `.env` must not be in a public folder.
 - **Address:** Elvo runs on `127.0.0.1:4081`. The web server of the host must send `https://elvo.nyusoft.in` there, with the original `Host` header. The domain and the port are at the top of `deploy.sh`, and they count instead of those in `.env`.
 - **Update:** `git pull && ./deploy.sh`. After a reboot run `./deploy.sh` again. The log is `~/elvo.log` and the saved data is in `~/elvo-data`.
+- **Key:** the first start makes `~/elvo-data.key`, and the saved data is encrypted with it. Keep a copy somewhere safe, but not beside a backup of the data. Without this key the data cannot be read, and Elvo does not start.
+- **Settings of the host:** turn on "Force HTTPS" for the domain, so `http://` is never answered. Let the web server add `X-Forwarded-For`, or the limits for each address do not work.
 
 `DAILY_LIMIT` is the most requests a day of each kind for all visitors together, 500 if not set. The counts start again after a restart, so set a spending limit at ElevenLabs, OpenAI and Groq too.
+
+## Security
+
+- **Sign-in:** passwords and PINs are saved only as scrypt fingerprints. After 10 wrong PINs or 20 wrong passwords a family waits 15 minutes, and after 40 or 100 in a day until the next day. A new PIN from the parent opens it at once. One address may try 60 times in 15 minutes.
+- **Hidden captcha:** while the sign-in page opens, the browser solves a small puzzle by itself (`web/check.js`, `Puzzle` in `server.py`). Nobody has to click, and no other company is asked. It makes guessing slow and expensive for robots. It does not prove that a visitor is a person.
+- **Saved data:** with `DATA_KEY`, the names, details, moods, notes, plans and saved speech are encrypted with AES-256-GCM (`Seal` in `store.py`). Days, counts, sign-in names and the times of alerts stay readable. This protects a stolen file or backup, not a server that somebody has taken over.
+- **Browser:** only our own scripts run on the pages (Content-Security-Policy), other websites cannot show the page or send requests to it, and the camera and location are off. An inline script in a page is allowed by itself, but an `onclick="..."` in the HTML or a file from another website is blocked.
+- **Speed:** the big files have their version in the address, so the browser keeps them and loads them only once. After a change the address changes by itself.
+- **Voice:** the sound goes to the page about 2.7 times smaller and in short pieces (`small.py`), recorded lines stay in the browser for 30 days (`/api/line`), the hello is fetched while it rings (`prepare` in `web/app.js`), and the voice of an answer begins while its words are still on the way (`Ahead` in `server.py`).
+- **Microphone:** the window of Elvo comes first, on the home page and before a call, also when the browser allows the microphone already. After one yes it does not come again on this device while the browser allows it (`inviteMic` and `micFirst` in `web/app.js`). The child answers alone. After "Later" a call begins with typing. Then a second window says hello and asks if the child hears it (`askHearing`), on each load until the first yes, and from the button "Can't hear Elvo?": browsers have no question for sound, and they do not tell a page that it is muted. Chrome and Edge remember the yes. Safari on iPhone may still ask by itself on a new visit.
 
 ## How the chat works
 
@@ -400,6 +412,7 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `voice.py` | Settings, language, ElevenLabs, mouth timing and demo mode |
 | `fixed_lines/` | Saved sound and mouth shapes of the lines that never change |
 | `speakers.py` | The list of voice services, and Inworld, Google and Amazon |
+| `small.py` | Makes the voice smaller for the way to the page |
 | `phrases.json` | Praise, short lessons and safety lines, recorded once and used inside replies |
 | `web/lines.json` | The greetings, invitations and waiting lines, recorded once |
 | `web/gift.js` | The gift for a finished plan |
@@ -411,6 +424,9 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `web/buttons.js` | The buttons of the child's page: a picture of the action on the buttons under a call, Elvo holding what each other button and each step of the plan is, and the words in English, French and Arabic |
 | `ears.py` | Turns speech into text and detects the language |
 | `live.py` | Sends what a child says to Inworld while it is spoken |
+| `web/check.js` | The hidden captcha of the sign-in page |
+| `web/tape.js` | Takes the sound from the microphone during a call |
+| `web/fonts/` | The fonts Fredoka and Nunito (SIL Open Font License), served from here instead of Google |
 | `.env.example` | Example settings, to copy to `.env` |
 | `web/character.riv` | The character as a Rive file: picture, bones, moves, moods and mouth shapes |
 | `web/character.js` | Loads the Rive file and sets its inputs |
@@ -424,6 +440,7 @@ The model is about 2.8 MB, plus three.js, loaded only when it is first chosen. I
 | `web/elvo/three/` | three.js, version 0.180.0 (MIT licence), used by both 3D characters |
 | `web/background.jpg` | The landscape behind the character |
 | `web/mascot.webp`, `web/peek/` | The picture of Elvo, and the pieces cut from it for the places where it waves or covers its eyes |
+| `web/logo.png` | The logo with the name, on the child's home page and in the menu of the parent page |
 | `web/favicon.ico`, `web/icons/` | The logo: the head for browser tabs, and Elvo waving for the app. In the tab icon, the eyes and the smile are a little bigger, so they can be seen |
 | `rive-source/` | The script that builds `character.riv`, and the picture layers it uses |
 
@@ -460,6 +477,8 @@ node tests/character.test.js
 node tests/family.test.js
 node tests/play.test.js
 node tests/parent.test.js
+node tests/call.test.js
+node tests/check.test.js
 ```
 
 Use `py` on Windows or `python3` on Mac and Linux. ElevenLabs and the AI services are faked in the tests, so they cost nothing.

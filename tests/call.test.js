@@ -22,7 +22,7 @@ async function visit(storage, { blocked = false, page = {}, now = Date.now } = {
   ids.stage.dataset.view = 'home';
   const $ = id => { assert(ids[id], `index.html has no ${id}`); return ids[id]; }, listen = (name, work) => { (listeners[name] ??= []).push(work); };
   const fire = (name, event = { target: { closest: () => null } }) => { for (const work of [...listeners[name] || []]) work(event); };
-  const node = () => ({ connect: other => other, disconnect() {}, start() {}, stop() {}, gain: { value: 1, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, getFloatTimeDomainData() {} });
+  const node = () => ({ connect: other => other, disconnect() {}, start() {}, stop() {}, gain: { value: 1, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, getFloatTimeDomainData(out) { page.wave?.(out); } });
   class AudioContext {
     constructor() { this.state = blocked ? 'suspended' : 'running'; this.currentTime = 0; this.sampleRate = 48000; this.audioWorklet = { addModule: async () => {} }; log.sound = this; }
     resume() { if (this.allowed) { this.state = 'running'; this.onstatechange?.(); } return Promise.resolve(); }
@@ -34,18 +34,19 @@ async function visit(storage, { blocked = false, page = {}, now = Date.now } = {
   const documents = { hidden: false, documentElement: new Element(), getElementById: $, createElement: () => new Element(), querySelector: () => new Element(), querySelectorAll: () => [], addEventListener: listen };
   const reply = body => ({ ok: true, status: 200, json: async () => structuredClone(body), body: new Response(`${JSON.stringify({ audio: 'AAAA', format: 'file', mouths: [] })}\n`).body });
   const world = {
-    console, structuredClone, URL: { createObjectURL: () => 'blob:' }, Blob: class {}, URLSearchParams, AbortController, TextDecoder, TextEncoder, TextDecoderStream, AudioContext, performance, atob, Uint8Array, Float32Array, setImmediate, innerWidth: 1000, innerHeight: 800,
-    AudioWorkletNode: class { constructor() { this.port = {}; } }, Date: class extends Date { static now() { return now(); } }, matchMedia: () => ({ matches: false }), location: { search: '' }, requestAnimationFrame: work => { work(0); return 0; }, party() {}, createCharacter: async () => character,
+    console, structuredClone, URL: { createObjectURL: () => 'blob:' }, Blob: class {}, URLSearchParams, AbortController, TextDecoder, TextEncoder, TextDecoderStream, AudioContext, performance: page.wave ? { now: () => page.time } : performance, atob, Uint8Array, Float32Array, setImmediate, innerWidth: 1000, innerHeight: 800,
+    crypto: globalThis.crypto, AudioWorkletNode: class { constructor() { this.port = {}; log.tape = this.port; } }, Date: class extends Date { static now() { return now(); } }, matchMedia: () => ({ matches: false }), location: { search: '' }, requestAnimationFrame: work => { work(0); return 0; }, party() {}, createCharacter: async () => character,
     setTimeout: (work, ms) => { if (ms >= 60000) return 0; const timer = setTimeout(work, ms > 1000 ? 20 : 0); timers.push(timer); return timer; }, clearTimeout, setInterval: (work, ms) => { log.every ??= {}; log.every[ms] = work; return ms; }, clearInterval() {},
-    navigator: { language: 'en-GB', mediaDevices: { getUserMedia: async () => { log.opened++; return { getTracks: () => [{ stop() { log.stopped++; }, enabled: true }] }; } } },
-    localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: key => storage[key] ?? null, setItem: (key, value) => { storage[key] = String(value); }, removeItem: key => { delete storage[key]; } },
+    navigator: { language: 'en-GB', permissions: { query: async () => ({ get state() { return page.mic || 'prompt'; }, addEventListener: (_, work) => { log.turned = work; } }) }, mediaDevices: { getUserMedia: async () => { log.opened++; if (page.refused) throw Object.assign(new Error('no'), { name: page.refused }); return { getTracks: () => [{ stop() { log.stopped++; }, enabled: true }] }; } } },
+    localStorage: { getItem: key => page.device?.[key] ?? null, setItem(key, value) { if (page.device) page.device[key] = value; } }, sessionStorage: { getItem: key => storage[key] ?? null, setItem: (key, value) => { storage[key] = String(value); }, removeItem: key => { delete storage[key]; } },
     document: documents, addEventListener: listen, removeEventListener: (name, work) => { listeners[name] = (listeners[name] || []).filter(one => one !== work); },
-    family: { ready: Promise.resolve({ accounts: true, role: 'child', languages: ['en', 'fr'] }), language() {}, now: () => '2027-01-04T16:00', hurry() {}, ended() {}, start() {}, active: (...all) => active.push(all), askFeeling(done) { done({ text: 'I feel good', mood: 'happy' }); return true; }, hello: async () => { log.hellos++; return { parts: [{ text: 'Hi Lina!', fixed: false }], mood: 'happy', feeling: 'happy' }; } },
+    family: { ready: Promise.resolve({ accounts: true, role: 'child', languages: ['en', 'fr'] }), language() {}, now: () => '2027-01-04T16:00', hurry() {}, ended() {}, start() {}, active: (...all) => active.push(all), askFeeling(done) { done({ text: 'I feel good', mood: 'happy' }); return true; }, ...(page.device && { askMic: (allow, done) => { log.windows = (log.windows || 0) + 1; log.allow = allow; log.done = done; return true; }, askSound: (play, stop, done) => { log.sounds = (log.sounds || 0) + 1; Object.assign(log, { play, stop, heard: done }); return true; } }), hello: async () => { log.hellos++; return { parts: [{ text: 'Hi Lina!', fixed: false }], mood: 'happy', feeling: 'happy' }; } },
     buttons: { draw() {}, picture: () => '', you: () => '', say() {}, language() {} }, play: { start() {} },
     fetch: async (url, options = {}) => {
       const body = options.body && typeof options.body === 'string' ? JSON.parse(options.body) : null;
       if (url.endsWith('.json')) return { json: async () => JSON.parse(read(url)) };
-      if (url === 'api/status') return reply({ riva_animation: true, languages: ['en', 'fr', 'ar'], voice: 'x' });
+      if (url === 'api/listen' && page.listen) return page.listen(options, reply);
+      if (url === 'api/status') return reply({ riva_animation: true, languages: ['en', 'fr', 'ar'], voice: 'x', live: Boolean(page.listen) });
       if (url === 'api/speak') { spoken.push(body.text); return reply({}); }
       if (url === 'api/chat') { asked.push(body); if (page.thinking) return new Promise(() => {}); return reply({ text: 'The Moon is far away.', mood: 'happy', board: '' }); }
       throw new Error(`asked for ${url}`);
@@ -59,7 +60,32 @@ async function visit(storage, { blocked = false, page = {}, now = Date.now } = {
     leave() { fire('pagehide'); for (const timer of timers) clearTimeout(timer); return storage; }, type(text) { $('question').value = text; $('ask').onsubmit({ preventDefault() {} }); return settle(); } };
 }
 
+// How long the child waits after its last word until Elvo thinks about it, in milliseconds. `parts` are [milliseconds, loudness] of a pretend voice, 0 is a gap.
+// The words come 330 ms after the end of live listening, and 1500 ms after the whole sound, as measured with the real service. `late` is the time between two looks at the microphone.
+async function waited(parts, { late = 50, others = 0 } = {}) {
+  const length = parts.reduce((sum, [ms]) => sum + ms, 0), end = 2500 + length, page = { time: 0 }, coming = [], reads = [];
+  const loud = ms => { let at = ms - 2500; for (const [long, level] of parts) { if (at >= 0 && at < long) return level; at -= long; } return 0; };
+  const sample = i => { const ms = i / 48, voice = pitch => ((i * pitch / 48000) % 1 - 0.5); return loud(ms) * voice(260) + (ms > 2500 ? others * voice(130) : 0) + (i * 7919 % 101 / 101 - 0.5) * 0.001; };
+  page.wave = out => { const from = Math.floor(page.time * 48) - out.length; for (let i = 0; i < out.length; i++) out[i] = sample(from + i); };
+  page.listen = ({ headers, signal }, reply) => {
+    const live = headers['X-Talk'], last = headers['X-End']; if (last === 'drop') return reply({}); if (!live || last) reads.push(live ? 'live' : 'whole');
+    return new Promise((done, fail) => { coming.push([page.time + (!live ? 1500 : last ? 330 : 60), () => done(reply(!live || last ? { text: 'I like dogs', language: 'English' } : {}))]); signal?.addEventListener('abort', () => fail(new Error('aborted'))); });
+  };
+  const visited = await visit({}, { page }); await visited.call(); let taped = 0;
+  while (!visited.asked.length && page.time < end + 8000) {
+    page.time += late; for (; (taped + 2048) / 48 <= page.time; taped += 2048) visited.log.tape.onmessage({ data: Float32Array.from({ length: 2048 }, (_, i) => sample(taped + i)) });
+    for (const one of coming.filter(([at]) => at <= page.time)) { coming.splice(coming.indexOf(one), 1); one[1](); } await settle(3); visited.log.every[50](); await settle(3);
+  }
+  visited.leave(); return [page.time - end, reads.at(-1)];
+}
+
 (async () => {
+  // Elvo hears the end of the words fast: one word, many short gaps, a busy computer where the page runs late, and a television behind the child
+  const gaps = Array.from({ length: 11 }, (_, i) => [300, i % 2 ? 0 : 0.5]);
+  for (const [parts, most, how] of [[[[400, 0.5]], 550], [gaps, 750], [gaps, 840, { late: 140 }], [[[900, 0.5]], 880, { others: 0.06 }]]) { // with another voice nothing is read before the pause is over
+    const [ms, way] = await waited(parts, how); assert(ms > 300 && ms <= most, `the child waits ${ms} ms, ${JSON.stringify(how)}`); assert.equal(way, 'live');
+  }
+
   // A call with a chat is refreshed: the same call goes on
   const first = await visit({}); assert(!first.inCall()); await first.call(); assert(first.inCall()); assert.deepEqual(first.chat(), ['I feel good', 'Hi Lina!']);
   assert.deepEqual(first.active, [[0, true]]); first.$('type').onclick(); await first.type('Tell me about the moon'); assert.equal(first.asked.length, 1);
@@ -97,6 +123,29 @@ async function visit(storage, { blocked = false, page = {}, now = Date.now } = {
   // After more than 5 minutes away the microphone does not open by surprise, and the pages inside screens.html keep out of it
   { const page = await visit({}); await page.call(); const kept = page.leave().call; const late = await visit({ call: kept }, { now: () => Date.now() + 6 * 60000 }); assert(!late.inCall()); assert.deepEqual([late.log.opened, late.storage.call], [0, undefined]); late.leave();
     const framed = await visit({ call: kept }, { page: { framed: true } }); assert(!framed.inCall()); framed.leave(); const broken = await visit({ call: '{' }); assert(!broken.inCall()); broken.leave(); }
+  // Elvo asks for the microphone once: not again after a yes, not when the browser already allows it, and after "Later" only on the next visit
+  { const device = { sound: 'yes' }, tab = {}, look = async (page, storage = tab) => { const one = await visit(storage, { page }); one.leave(); return one; };
+    const one = await look({ device }); assert.equal(one.log.windows, 1); assert.equal(one.log.opened, 0); assert.equal(await one.log.allow(), true); assert.deepEqual([one.log.opened, one.log.stopped, device.mic], [1, 1, 'yes']); // it is closed again until the call
+    for (const mic of ['prompt', 'granted']) assert.equal((await look({ device, mic }, {})).log.windows, undefined); assert.equal((await look({ device, mic: 'denied' }, {})).log.windows, 1);
+    const fresh = { sound: 'yes' }; assert.equal((await look({ device: fresh, mic: 'granted' }, {})).log.windows, 1); // also when the browser allows it already
+    const no = await look({ device: fresh, refused: 'NotAllowedError' }); assert.equal(await no.log.allow(), 'closed'); for (const [refused, mic, kind] of [['NotAllowedError', 'denied', 'blocked'], ['NotFoundError', 'prompt', 'missing'], ['NotReadableError', 'prompt', 'busy']]) assert.equal(await (await look({ device: {}, refused, mic }, {})).log.allow(), kind); assert.equal(fresh.mic, undefined);
+    no.log.done(); assert.equal((await look({ device: fresh })).log.windows, undefined); assert.equal((await look({ device: fresh }, {})).log.windows, 1);
+    // A call: the window comes first, and the browser is asked only after the yes. After "Later" the child types and the browser does not ask
+    { const device = { sound: 'yes' }, page = await visit({ 'mic-later': 'yes' }, { page: { device } }); await page.call(); assert.deepEqual([page.log.windows, page.log.opened, page.inCall()], [1, 0, false]); page.log.done(); await page.wait(80); await settle();
+      assert.deepEqual([page.inCall(), page.log.opened, page.$('typing').hidden], [true, 0, false]); page.$('end').onclick();
+      await page.call(); assert.equal(page.log.windows, 2); assert.equal(await page.log.allow(), true); page.log.done(); await page.wait(80); await settle(); assert.deepEqual([page.inCall(), page.log.opened, page.$('typing').hidden], [true, 2, true]);
+      page.$('end').onclick(); await page.call(); assert.deepEqual([page.log.windows, page.inCall()], [2, true]); page.leave(); // Safari may still say "prompt" after a yes: not asked twice in one visit
+
+      const again = await visit({}, { page: { device, mic: 'granted' } }); await again.call(); assert.deepEqual([again.log.windows, again.inCall()], [undefined, true]); again.leave(); } // never again
+    // The sound is asked after the microphone, until the first yes, and before a call too
+    { const device = {}, page = await visit({}, { page: { device } }); assert.equal(page.log.sounds, undefined); await page.log.allow(); page.log.done(); assert.equal(page.log.sounds, 1);
+      page.log.play(); await page.wait(60); await settle(); assert.deepEqual(page.spoken.slice(-1), [JSON.parse(read('lines.json')).hello.en[0]]); page.log.stop(); page.log.heard(false); assert.equal(device.sound, undefined);
+      page.$('start').onclick(); assert.deepEqual([page.log.windows, page.log.sounds, page.inCall()], [1, 2, false]); page.log.heard(true); await page.wait(80); await settle(); assert.deepEqual([device.sound, page.inCall()], ['yes', true]); page.leave();
+      const again = await visit({}, { page: { device, mic: 'granted' } }); assert.equal(again.log.sounds, undefined); again.$('hear').onclick(); assert.equal(again.log.sounds, 1); again.leave(); // the button asks again after a yes
+      const closed = await visit({ 'mic-later': 'yes' }, { page: { device: {} } }); assert.deepEqual([closed.log.windows, closed.log.sounds], [undefined, 1]); closed.leave(); } // a reload after "Later"
+    { const page = { refused: 'NotAllowedError', mic: 'denied' }, one = await visit({}, { page }); await one.call(); assert.equal(one.$('typing').hidden, false); assert.match(one.$('call-note').textContent, /cannot hear you/); // turned on during the call: Elvo hears at once
+      page.refused = ''; page.mic = 'granted'; await one.log.turned(); await settle(); assert.deepEqual([one.$('typing').hidden, one.$('call-note').textContent], [true, '']); one.leave(); }
+    const calling = await visit({}, { page: { device: { mic: 'yes', sound: 'yes' }, mic: 'granted' } }); await calling.call(); const back = await visit(calling.leave(), { page: { device: {} } }); assert(back.inCall()); assert.equal(back.log.windows, undefined); back.leave(); }
   assert.match(read('login.html'), /sessionStorage\.removeItem\('call'\)/); // the chat of one child is never shown to the next one
   console.log('A refresh does not end the call.'); process.exit(0);
 })().catch(error => { console.error(error); process.exit(1); });

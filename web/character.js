@@ -98,22 +98,23 @@
     return [...best.times, [best.at, Math.max(best.at + 0.1, end ? last : best.at + (letters - best.letter) * pace)]];
   }
 
-  const FILE = 'character.riv', MACHINE = 'Chat';
+  const FILE = 'character.riv', MACHINE = 'Chat', fileUrl = name => window.fileUrl?.(name) ?? name; // see faces.js
 
   // The Rive player is big, so it is fetched only when this character is used.
-  const getRive = () => new Promise((done, fail) => {
+  let coming = null;
+  const getRive = () => coming ??= new Promise((done, fail) => {
     const script = document.createElement('script');
-    script.src = 'rive/rive.js'; script.onload = () => done(window.rive); script.onerror = () => fail(new Error('rive.js did not load'));
+    script.src = fileUrl('rive/rive.js'); script.onload = () => done(window.rive); script.onerror = () => { coming = null; fail(new Error('rive.js did not load')); };
     document.head.append(script);
   });
 
   async function createCharacter(canvas) {
     const { Rive, RuntimeLoader, Layout, Fit, Alignment } = window.rive || await getRive();
     Rive.suppressDeprecationWarnings = ['state-machine-inputs'];
-    RuntimeLoader.setWasmUrl('rive/rive.wasm');
+    RuntimeLoader.setWasmUrl(fileUrl('rive/rive.wasm'));
     return new Promise((ready, fail) => {
       const player = new Rive({
-        src: FILE, canvas, stateMachine: MACHINE, autoplay: true,
+        src: fileUrl(FILE), canvas, stateMachine: MACHINE, autoplay: true,
         layout: new Layout({ fit: Fit.Contain, alignment: Alignment.Center }),
         onLoadError: fail,
         onLoad() {
@@ -193,6 +194,9 @@
       });
     });
   }
+
+  // Starts at once when the server says that this page shows Rive, and not only after the sign-in and the settings have answered.
+  if (window.namedFiles?.().includes('rive/rive.js')) getRive().then(({ RuntimeLoader }) => { RuntimeLoader.setWasmUrl(fileUrl('rive/rive.wasm')); RuntimeLoader.getInstance(() => {}); }).catch(() => {}); // createCharacter() tells the problem
 
   window.createCharacter = createCharacter;
   window.characterTiming = { planOf, timesOf }; // for the tests

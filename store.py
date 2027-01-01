@@ -1,6 +1,7 @@
 """What the app remembers for each family: its sign-in, profile, moods, plans and alerts. One SQLite file, no packages.
 What the child says is never saved here, only the mood, a short summary, and the topics of a talk with short notes of what the child asked. Answers of Elvo to general questions are kept, so the same question costs nothing the next time."""
 
+import base64
 import contextlib
 import hashlib
 import hmac
@@ -29,6 +30,7 @@ THIS_TALK = 600  # seconds after its last sign of life in which a topic still be
 SAME_ALERT = 600  # seconds in which more signs of distress belong to the same alert
 NAME = re.compile(r"[a-z0-9_-]{2,30}")  # what an account can be called
 TRIES, TRIES_TIME = {"password": 20, "pin": 10}, 900  # wrong ones for one family, and the seconds until they are forgotten
+TRIES_DAY = {"password": 100, "pin": 40}  # the same for a whole day: a PIN has only 10,000 possibilities, so a patient guesser would find it. A new PIN from the parent counts from zero
 KINDS = ("snack", "rest", "homework", "revision", "sport", "play", "family")
 LANGUAGES = ("en", "fr", "ar")
 # The picture of a step, drawn in web/buttons.js: by the words of its title, in English, French and Arabic. The first that fits counts. Without one, its kind has a picture.
@@ -81,7 +83,55 @@ create table if not exists gifts (family integer not null, plan integer not null
 create table if not exists noticed (family integer not null, name text not null, at real not null, primary key (family, name));
 create table if not exists told (id integer primary key, family integer not null, at real not null, kind text not null, title text not null, more text not null, status text not null, decided real);
 create table if not exists reminders (family integer primary key, at real not null);
+create table if not exists settings (name text primary key, value text not null);
 """
+
+
+# What is encrypted when there is a DATA_KEY: everything about a person in words. Ids, days and counts stay readable, because the database looks for them.
+SEALED = {"families": ("profile", "parent"), "moods": ("mood", "summary"), "plans": ("title", "reason", "steps"), "talks": ("topics", "notes"),
+          "answers": ("answer",), "told": ("title", "more"), "sounds": ("sound",)}
+
+
+class Seal:
+    """Encrypts what is written in the database with AES-256-GCM, so a stolen copy of the file or of a backup says nothing. Without a key it changes nothing.
+    It cannot help when somebody takes over the server itself, because the app needs the key there."""
+    SIGN = "enc1:"
+
+    def __init__(self, key=""):
+        self.box = None
+        if not key:
+            return
+        try:
+            raw = bytes.fromhex(key)
+        except ValueError:
+            raw = b""
+        if len(raw) != 32:
+            raise ValueError("DATA_KEY must be 64 letters from 0-9 and a-f. Make one with: python3 -c 'import secrets; print(secrets.token_hex(32))'")
+        try:
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        except ImportError:
+            raise ValueError("DATA_KEY needs the package cryptography. Install it with: sudo apt install python3-cryptography") from None
+        self.box = AESGCM(raw)
+
+    def close(self, value):
+        """The value encrypted. A text stays a text, and bytes stay bytes."""
+        if not self.box or value is None:
+            return value
+        nonce, text = secrets.token_bytes(12), isinstance(value, str)
+        secret = nonce + self.box.encrypt(nonce, value.encode() if text else value, None)
+        return self.SIGN + base64.b64encode(secret).decode() if text else self.SIGN.encode() + secret
+
+    def open(self, value):
+        """What was encrypted. Anything else comes back as it is."""
+        if not self.box:
+            return value
+        if isinstance(value, str) and value.startswith(self.SIGN):
+            secret = base64.b64decode(value[len(self.SIGN):])
+            return self.box.decrypt(secret[:12], secret[12:], None).decode()
+        if isinstance(value, bytes) and value.startswith(self.SIGN.encode()):
+            secret = value[len(self.SIGN):]
+            return self.box.decrypt(secret[:12], secret[12:], None)
+        return value
 
 
 def mark(text):
@@ -274,6 +324,9 @@ def matches(secret, saved):
     return hmac.compare_digest(scramble(secret, saved.partition(":")[0]), saved)
 
 
+NOBODY = scramble(secrets.token_hex(16))  # checked when there is no such family, so the time of the answer does not say which names exist
+
+
 def read_accounts(text, public):
     """TEST_ACCOUNTS: "name:password", with commas between accounts. "name:password:1234" also gives the child a first PIN."""
     accounts = []
@@ -288,13 +341,18 @@ def read_accounts(text, public):
 
 
 class Store:
-    def __init__(self, path, accounts, clock=time.time, public=False):
+    def __init__(self, path, accounts, clock=time.time, public=False, key=""):
+        self.seal = Seal(key)
         self.path, self.clock, self.shortest = str(path), clock, SHORTEST[public]
         self.lock, self.wrong = threading.Lock(), {}
         self.db = sqlite3.connect(self.path, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db.row_factory = lambda cursor, row: sqlite3.Row(cursor, tuple(self.seal.open(value) for value in row))  # everything that is read is opened here
+        self.db.execute("pragma secure_delete = on")  # what is deleted is also wiped from the file
+        with contextlib.suppress(OSError):
+            os.chmod(self.path, 0o600)
         with self.open() as db:
             db.executescript(TABLES)
+            self._check_key(db)
             if any(column["name"] == "pin" and column["notnull"] for column in db.execute("pragma table_info(families)")):  # made before children had a PIN of their own
                 db.executescript("alter table families drop column pin; alter table families add column pin text; delete from sessions;")
             if not any(column["name"] == "language" for column in db.execute("pragma table_info(families)")):
@@ -316,6 +374,7 @@ class Store:
                 db.execute("drop table gifts")
                 db.executescript(TABLES)
                 db.executemany("insert or ignore into gifts values (?, ?, ?, ?)", [tuple(row) for row in old])
+            found = self._encrypt_old(db)
             for table in ("moods", "plans", "alerts", "activity", "talks", "told", "noticed"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from answers where at < ?", (clock() - KEEP_ANSWERS,))
@@ -333,6 +392,35 @@ class Store:
             # an account that was taken out of the settings can no longer be used
             db.execute(f"delete from sessions where family not in (select id from families where name in ({','.join('?' * len(names))}))", names)
         self.names = set(names)
+        if found:
+            self.db.execute("vacuum")  # a new file, so nothing readable is left between the rows of the old one
+
+    def _check_key(self, db):
+        """Stops a start with the wrong key or without one, before anything is mixed up."""
+        db.row_factory, rows = sqlite3.Row, db.row_factory
+        saved = db.execute("select value from settings where name = 'key'").fetchone()
+        db.row_factory = rows
+        if saved:
+            try:
+                good = self.seal.open(saved["value"]) == "elvo"
+            except Exception:  # cryptography raises its own kind, which is only known when it is installed
+                good = False
+            if not good:
+                raise ValueError("The saved data is encrypted with another DATA_KEY. Start with the key that was used before.")
+        elif self.seal.box:
+            db.execute("insert into settings values ('key', ?)", (self.seal.close("elvo"),))
+
+    def _encrypt_old(self, db):
+        """Encrypts what was saved before there was a key, all of it or nothing. Gives how many rows that were."""
+        count = 0
+        for table, columns in SEALED.items() if self.seal.box else ():
+            for column in columns:
+                plain = f"{column} is not null and {column} not in ('', '[]') and cast(substr({column}, 1, {len(Seal.SIGN)}) as text) != ?"
+                for number, in db.execute(f"select rowid from {table} where {plain}", (Seal.SIGN,)).fetchall():
+                    value = db.execute(f"select {column} from {table} where rowid = ?", (number,)).fetchone()[0]
+                    db.execute(f"update {table} set {column} = ? where rowid = ?", (self.seal.close(value), number))
+                    count += 1
+        return count
 
     @classmethod
     def from_env(cls, public, path=ROOT / ".env"):
@@ -343,8 +431,8 @@ class Store:
         if not accounts and public:
             return None
         folder = Path(get("DATA_DIR") or ROOT / "data")
-        folder.mkdir(parents=True, exist_ok=True)
-        return cls(folder / "elvo.db", accounts or [("demo", "elvo-demo", "")], public=public)
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        return cls(folder / "elvo.db", accounts or [("demo", "elvo-demo", "")], public=public, key=get("DATA_KEY").strip())
 
     @contextmanager
     def open(self):
@@ -357,9 +445,11 @@ class Store:
     def _try(self, key, secret, saved):
         now = self.clock()
         with self.lock:  # counted before the slow check, so many tries at once do not help
-            recent = [at for at in self.wrong.get(key, []) if now - at < TRIES_TIME]
-            if len(recent) >= TRIES[key[0]]:
+            recent = [at for at in self.wrong.get(key, []) if now - at < DAY]
+            if sum(now - at < TRIES_TIME for at in recent) >= TRIES[key[0]]:
                 raise Wrong("Too many tries. Wait 15 minutes, then try again.", 429)
+            if len(recent) >= TRIES_DAY[key[0]]:
+                raise Wrong("Too many tries today. Your parents can choose a new PIN on their page." if key[0] == "pin" else "Too many tries today. Please come back tomorrow.", 429)
             self.wrong[key] = recent + [now]
         good = matches(secret, saved)
         if good:
@@ -382,6 +472,8 @@ class Store:
     def sign_in(self, name, password):
         """The parent."""
         row = self._find(name.strip().lower())
+        if not row:
+            matches(password, NOBODY)
         if not row or not self._try(("password", row["name"]), password, row["password"]):
             raise Wrong("That username or password is not right.", 401)
         return self._start(row["id"], "parent")
@@ -396,6 +488,8 @@ class Store:
         if not name:
             raise Wrong("This device does not know your family yet. Ask your parents to sign in here once.", 409)
         row = self._find(name, "name") or self._find(name)
+        if not row or not row["pin"]:
+            matches(pin, NOBODY)
         if not row or not row["pin"] or not self._try(("pin", row["name"]), pin, row["pin"]):
             raise Wrong("That PIN is not right. Ask your parents for help.", 401)
         return self._start(row["id"], "child")
@@ -407,6 +501,9 @@ class Store:
         with self.open() as db:
             db.execute("update families set pin = ? where id = ?", (scramble(pin), family))
             db.execute("delete from sessions where family = ? and kind = 'child'", (family,))
+            name = db.execute("select name from families where id = ?", (family,)).fetchone()["name"]
+        with self.lock:
+            self.wrong.pop(("pin", name), None)
 
     def account(self, family):
         """The name for signing in, and True if the child has a PIN."""
@@ -453,7 +550,7 @@ class Store:
                 if db.execute("select 1 from families where id != ? and ? in (name, login)", (family, name)).fetchone():
                     raise Wrong("This username is already used. Choose another one.", 409)
                 db.execute("update families set login = nullif(?, name) where id = ?", (name, family))  # empty: the one from TEST_ACCOUNTS
-            db.execute("update families set parent = ? where id = ?", (json.dumps(details, ensure_ascii=False), family))
+            db.execute("update families set parent = ? where id = ?", (self.seal.close(json.dumps(details, ensure_ascii=False)), family))
 
     def who(self, token, kind):
         """The family of this sign-in, or None."""
@@ -498,7 +595,7 @@ class Store:
             before = db.execute("select profile, language from families where id = ?", (family,)).fetchone()
             if before["profile"] and json.loads(before["profile"]) == profile and before["language"] == profile["language"]:
                 return  # nothing changed, so what was saved is still right
-            db.execute("update families set profile = ?, language = ? where id = ?", (json.dumps(profile, ensure_ascii=False), profile["language"], family))
+            db.execute("update families set profile = ?, language = ? where id = ?", (self.seal.close(json.dumps(profile, ensure_ascii=False)), profile["language"], family))
             for table in ("answers", "sounds"):  # they may have the old name, or a topic that the parent does not want now
                 db.execute(f"delete from {table} where family = ?", (family,))
 
@@ -518,7 +615,7 @@ class Store:
 
     def keep_answer(self, family, question, answer):
         with self.open() as db:
-            db.execute("insert or replace into answers values (?, ?, ?, ?)", (family, mark(question), self.clock(), json.dumps(answer, ensure_ascii=False)))
+            db.execute("insert or replace into answers values (?, ?, ?, ?)", (family, mark(question), self.clock(), self.seal.close(json.dumps(answer, ensure_ascii=False))))
             db.execute("delete from answers where family = ? and question not in (select question from answers where family = ? order by at desc limit ?)", (family, family, MOST_ANSWERS))
 
     def allow_sound(self, family, text):
@@ -539,7 +636,7 @@ class Store:
         with self.open() as db:
             last = db.execute("select * from moods where family = ? order by id desc limit 1", (family,)).fetchone()
             if not last or last["mood"] != mood or now - last["at"] > SAME_MOOD:
-                db.execute("insert into moods (family, at, mood, summary) values (?, ?, ?, ?)", (family, now, mood, summary))
+                db.execute("insert into moods (family, at, mood, summary) values (?, ?, ?, ?)", (family, now, self.seal.close(mood), self.seal.close(summary)))
 
     def moods(self, family, most=30):
         with self.open() as db:
@@ -552,7 +649,7 @@ class Store:
         with self.open() as db:
             db.execute("update plans set status = 'replaced' where family = ? and status = 'proposed'", (family,))
             return db.execute("insert into plans (family, at, day, status, title, reason, steps) values (?, ?, ?, 'proposed', ?, ?, ?)",
-                              (family, self.clock(), day, title, reason, json.dumps(steps, ensure_ascii=False))).lastrowid
+                              (family, self.clock(), day, *map(self.seal.close, (title, reason, json.dumps(steps, ensure_ascii=False))))).lastrowid
 
     def plan(self, family, today=""):
         """The newest plan, unless its day is over. opened: when the child opened the gift for it. Then it is complete, and only the parent still sees it."""
@@ -643,7 +740,7 @@ class Store:
             topics, notes = json.loads(row["topics"]), json.loads(row["notes"])
             topics += [topic] if topic and topic not in topics else []
             notes += [{"at": self.clock(), "how": how, "text": text}] if text else []
-            db.execute("update talks set topics = ?, notes = ? where id = ?", (json.dumps(topics), json.dumps(notes[-MOST_NOTES:], ensure_ascii=False), row["id"]))
+            db.execute("update talks set topics = ?, notes = ? where id = ?", (self.seal.close(json.dumps(topics)), self.seal.close(json.dumps(notes[-MOST_NOTES:], ensure_ascii=False)), row["id"]))
 
     def history(self, family, now, days=7):
         """Each talk of the last days and each feeling, oldest first, for the day that the parent opens. now: the time where the child is."""
@@ -717,7 +814,7 @@ class Store:
             for row in db.execute("select title, more, status from told where family = ? and kind = ? and status != 'added'", (family, kind)).fetchall():
                 if same_thing(title, row["title"]) and (kind in ("like", "activity") or json.loads(row["more"]) == more or row["status"] == "waiting"):
                     return False
-            db.execute("insert into told (family, at, kind, title, more, status) values (?, ?, ?, ?, ?, 'waiting')", (family, self.clock(), kind, title, json.dumps(more)))
+            db.execute("insert into told (family, at, kind, title, more, status) values (?, ?, ?, ?, ?, 'waiting')", (family, self.clock(), kind, self.seal.close(title), self.seal.close(json.dumps(more))))
         return True
 
     def told(self, family):
@@ -756,7 +853,7 @@ class Store:
             if row["status"] != "proposed":
                 raise Wrong("You already answered this workflow, so it cannot be changed any more.", 409)
             steps = check_steps(rows, json.loads(row["steps"]))
-            db.execute("update plans set title = ?, steps = ? where id = ?", (title, json.dumps(steps, ensure_ascii=False), plan))
+            db.execute("update plans set title = ?, steps = ? where id = ?", (self.seal.close(title), self.seal.close(json.dumps(steps, ensure_ascii=False)), plan))
 
     def delete_plan(self, family, plan):
         """The parent deletes a plan that has an answer. Its words are gone, and an empty row stays, so an older plan does not come back in its place. The child keeps the gifts."""
@@ -772,7 +869,7 @@ class Store:
             if not 0 <= step < len(steps):
                 raise Wrong("Your parents need to say yes to this plan first.", 409)
             steps[step]["done"] = done
-            db.execute("update plans set steps = ? where id = ?", (json.dumps(steps, ensure_ascii=False), plan))
+            db.execute("update plans set steps = ? where id = ?", (self.seal.close(json.dumps(steps, ensure_ascii=False)), plan))
 
     def gifts(self, family, plan):
         """The gifts of the child, oldest first: one for each finished plan, counted from 0. It stays when a step is opened again. web/gift.js draws them.
@@ -835,6 +932,6 @@ class Shelf:
     def put(self, voice, pieces):
         sound = zlib.compress(json.dumps(pieces).encode(), 1)
         with self.store.open() as db:  # only an update: if the parent started again in the meantime, nothing is saved
-            db.execute("update sounds set voice = ?, size = ?, sound = ?, used = ? where family = ? and words = ?", (voice, len(sound), sound, self.store.clock(), self.family, self.words))
+            db.execute("update sounds set voice = ?, size = ?, sound = ?, used = ? where family = ? and words = ?", (voice, len(sound), self.store.seal.close(sound), self.store.clock(), self.family, self.words))
             while (db.execute("select sum(size) from sounds").fetchone()[0] or 0) > MOST_SOUND:
                 db.execute("delete from sounds where rowid = (select rowid from sounds where size > 0 order by used limit 1)")

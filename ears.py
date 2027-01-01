@@ -97,17 +97,28 @@ class Ears:
             raise VoiceError("The recording could not be read. Type instead.", 400)
         if not (self.key or self.scribe_key or self.inworld_key):
             raise VoiceError("I cannot hear yet. Add your ElevenLabs, Inworld or Groq key, or type instead.", 400)
-        if (self.inworld_key or self.scribe_key) and (not self.key or self.clock() >= self.resting):
+        first = self._inworld_or_scribe if self.inworld_key or self.scribe_key else None
+        if first and (not self.key or self.clock() >= self.resting):
             try:
-                if self.inworld_key:
-                    return self._certain(self._inworld(sound, kind, before, only), sound, kind, only)
-                return self._scribe(sound, kind, before, only)
+                return first(sound, kind, before, only)
             except VoiceError as error:
                 if not self.key:
                     raise
                 self.resting = self.clock() + 60
                 print(f"{'Inworld' if self.inworld_key else 'ElevenLabs'} could not listen, so Groq does: {error}")
-        return self._whisper(sound, kind, only)
+                first = None
+        try:
+            return self._whisper(sound, kind, only)
+        except VoiceError as error:
+            if not first:
+                raise
+            print(f"Groq could not listen, so the first service is tried again: {error}")
+            return first(sound, kind, before, only)  # it rests, but it may be well again
+
+    def _inworld_or_scribe(self, sound, kind, before, only):
+        if self.inworld_key:
+            return self._certain(self._inworld(sound, kind, before, only), sound, kind, only)
+        return self._scribe(sound, kind, before, only)
 
     # ---- while the child still speaks
 

@@ -138,6 +138,18 @@ class EarsTest(unittest.TestCase):
             return io.BytesIO(json.dumps({"transcription": {"transcript": answer}}).encode())
         return Ears(key, send, "scribe-key", inworld_key="secret-inworld", **more)
 
+    def test_the_first_service_is_tried_again_when_the_backup_is_busy(self):
+        """After one failure Groq listens for a minute. When Groq has reached its limit then, the child must still be heard."""
+        ears = self.inworld(URLError("offline"), "I like cats", key="groq")
+        send = ears.send
+        def busy(request, timeout):
+            if "groq" in request.full_url and len(self.requests) == 1 and self.backup:
+                raise HTTPError("", 429, "", {}, io.BytesIO())
+            return send(request, timeout)
+        ears.send = busy
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual([ears.hear(b"x", "audio/webm")["text"] for _ in range(2)], ["from groq", "I like cats"])
+
     def test_inworld(self):
         for text, before, language in (("How are you?", "", "English"), ("J'aime les chats", "", "French"), ("مرحبا", "French", "Arabic"), ("Chat", "French", "French"),
                                        ("Chat", "", "English"), ("Thank you", "French", "English"), ("Le petit lapin mange trois pommes rouges.", "", "French"),

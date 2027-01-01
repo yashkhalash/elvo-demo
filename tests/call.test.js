@@ -30,7 +30,7 @@ async function visit(storage, { blocked = false, page = {}, now = Date.now } = {
     createBufferSource() { return Object.assign(node(), { start() { if (!page.talking) setImmediate(() => this.onended?.()); } }); } // page.talking: the voice goes on until it is stopped
     async decodeAudioData() { return { duration: 1 }; }
   }
-  const character = new Proxy({ gestures: ['wave'], gesture: name => log.gestures.push(name) }, { get: (all, name) => all[name] ?? (name === 'then' ? undefined : () => {}) });
+  const character = new Proxy({ gestures: ['wave'], gesture: name => log.gestures.push(name), followMouth: shape => { log.mouth = shape; } }, { get: (all, name) => all[name] ?? (name === 'then' ? undefined : () => {}) });
   const documents = { hidden: false, documentElement: new Element(), getElementById: $, createElement: () => new Element(), querySelector: () => new Element(), querySelectorAll: () => [], addEventListener: listen };
   const reply = body => ({ ok: true, status: 200, json: async () => structuredClone(body), body: new Response(`${JSON.stringify({ audio: 'AAAA', format: 'file', mouths: [] })}\n`).body });
   const world = {
@@ -48,7 +48,7 @@ async function visit(storage, { blocked = false, page = {}, now = Date.now } = {
       if (url === 'api/listen' && page.listen) return page.listen(options, reply);
       if (url === 'api/status') return reply({ riva_animation: true, languages: ['en', 'fr', 'ar'], voice: 'x', live: Boolean(page.listen) });
       if (url === 'api/speak') { spoken.push(body.text); return reply({}); }
-      if (url === 'api/chat') { asked.push(body); if (page.thinking) return new Promise(() => {}); return reply({ text: 'The Moon is far away.', mood: 'happy', board: '' }); }
+      if (url === 'api/chat') { asked.push(body); if (page.busy-- > 0) return { ok: false, status: 429, json: async () => ({ error: 'I need a little rest.' }) }; if (page.thinking) return new Promise(() => {}); return reply({ text: 'The Moon is far away.', mood: 'happy', board: '' }); }
       throw new Error(`asked for ${url}`);
     },
   };
@@ -85,6 +85,17 @@ async function waited(parts, { late = 50, others = 0 } = {}) {
   for (const [parts, most, how] of [[[[400, 0.5]], 550], [gaps, 750], [gaps, 840, { late: 140 }], [[[900, 0.5]], 880, { others: 0.06 }]]) { // with another voice nothing is read before the pause is over
     const [ms, way] = await waited(parts, how); assert(ms > 300 && ms <= most, `the child waits ${ms} ms, ${JSON.stringify(how)}`); assert.equal(way, 'live');
   }
+
+  // Everything that Elvo says in a call can be read: the line in a long silence, and when the AI is busy, which Elvo says in a friendly way instead of showing the problem
+  { const lines = JSON.parse(read('lines.json')), page = {}, one = await visit({}, { page }); await one.call(); const begun = one.chat().length;
+    for (let i = 0; i < 950; i++) one.log.every[50](); await settle(); assert.deepEqual(one.chat().slice(begun), [lines.waiting.en[0]]); assert.equal(one.$('answer').textContent, lines.waiting.en[0]);
+    page.busy = 1; const warn = console.warn; console.warn = () => {}; await one.type('Why is it dark?'); await one.wait(30); await settle(); console.warn = warn;
+    assert.deepEqual([one.chat().slice(-2), one.spoken.at(-1), one.$('call-note').textContent], [['Why is it dark?', lines.sorry.en[0]], lines.sorry.en[0], '']);
+    page.busy = 1; await one.type('Why?'); await settle(); assert.match(one.$('call-note').textContent, /little rest/); // the second time the problem is shown
+    await one.type('Why is it dark?'); await settle(); assert.deepEqual(one.chat().slice(-1), ['The Moon is far away.']); one.leave(); }
+  // A voice without mouth shapes still moves the mouth, by its loudness, and a quiet moment closes it
+  { const page = { talking: true, level: 0.2, wave: out => out.fill(page.level), time: 0 }, one = await visit({}, { page }); await one.call(); await settle();
+    assert.equal(typeof one.log.mouth, 'function'); assert.notEqual(one.log.mouth(), 'closed'); page.level = 0; assert.equal(one.log.mouth(), 'closed'); one.leave(); }
 
   // A call with a chat is refreshed: the same call goes on
   const first = await visit({}); assert(!first.inCall()); await first.call(); assert(first.inCall()); assert.deepEqual(first.chat(), ['I feel good', 'Hi Lina!']);

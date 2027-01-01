@@ -96,6 +96,12 @@
     return shape;
   }
 
+  // The same while the voice is heard. Without shapes for this moment the loudness moves the mouth, so Elvo never talks with a still face.
+  function mouthOf(mouths, seconds) {
+    if (mouths.length && seconds <= mouths.at(-1)[0] + 0.3) return mouthAt(mouths, seconds);
+    return loudness(voiceMeter) > 0.015 ? pretendTalk() : 'closed';
+  }
+
   // Reads one JSON object per line, as they arrive.
   async function* lines(body) {
     const reader = body.pipeThrough(new TextDecoderStream()).getReader();
@@ -183,7 +189,7 @@
     }
   }
   async function say(text, done, kept, mood) {
-    stopTour(); stopSpeech(); setMode(call ? 'thinking' : 'idle');
+    stopTour(); stopSpeech(); subtitle(text); setMode(call ? 'thinking' : 'idle');
     const mine = speech = { request: new AbortController(), sources: [], done, text, fixed: Boolean(kept) };
     $('speak').disabled = true; $('stop').disabled = false;
     note(); if (!call) $('state').textContent = 'Getting ready';
@@ -206,7 +212,7 @@
         mine.sources.push(source);
         if (mine.sources.length === 1) {
           const time = () => sound.currentTime - begin; // the second of the speech that is heard now
-          setMode('talking', (ahead = 0) => mouthAt(mouths, time() + ahead)); character.perform(text, { time, end: () => complete ? length : 0, mouths: () => mouths });
+          setMode('talking', (ahead = 0) => mouthOf(mouths, time() + ahead)); character.perform(text, { time, end: () => complete ? length : 0, mouths: () => mouths });
         }
       }
       if (kept && !kept.length) kept.push(...parts); // only a whole line is kept
@@ -266,6 +272,12 @@
     dots.remove(); $('log').append(line); newest(); chat.push([who, text]);
     $(who === 'child' ? 'said' : 'answer').textContent = text;
     if (who === 'child') $('answer').textContent = '';
+  }
+
+  // In a call everything that Elvo says can be read too, also the waiting lines and the praise in a lesson. Not twice, when it is there already.
+  function subtitle(text) {
+    const [who, last] = chat.at(-1) || [], there = who === 'friend' && last.includes(text) || !$('board').hidden && $('board-caption').textContent === text;
+    if (call?.connected && !there) bubble('friend', text);
   }
 
   // The board shows what is easier to see than to hear, such as a sum. It stays until the next one or the end of the call.
@@ -344,7 +356,7 @@
     const reply = await fetch(path, { method: 'POST', headers: { 'Content-Type': type, ...headers }, body, signal })
       .catch(error => { throw signal.aborted ? error : new Error('Something went wrong'); });
     const answer = await reply.json();
-    if (!reply.ok) throw new Error(answer.error);
+    if (!reply.ok) throw Object.assign(new Error(answer.error), { status: reply.status });
     return answer;
   }
 
@@ -357,9 +369,13 @@
       if (turn === mine) { turn = null; return result; }
     } catch (error) {
       if (turn !== mine) return; // stopped on purpose
-      turn = null; setMode('idle'); note(error.message); setTimeout(listen, 1500);
+      turn = null; setMode('idle');
+      const words = (LINES.sorry?.[language()] || LINES.sorry?.en)?.[0], passing = !error.status || error.status === 429 || error.status >= 500;
+      if (words && passing && call?.connected && !missed++) { console.warn(error.message); await sayFixed(words); listen(); return; }
+      note(error.message); setTimeout(listen, 1500);
     }
   }
+  let missed = 0; // the failed steps since the last answer. After the first one Elvo only asks the child to say it again, then the problem is shown too
 
   let asking = null; // the question that Elvo is thinking about
   // `language` is known when the child spoke, not when the text was typed.
@@ -383,7 +399,7 @@
     asking = again ? null : { language };
     const reply = await thinking;
     if (!reply) return;
-    asking = null;
+    asking = null; missed = 0;
     if (call && reply.feeling) call.feeling = reply.feeling; // the lessons follow it
     if (reply.planning) family.hurry(); // the agent is making a plan
     history = [...history, { role: 'assistant', text: reply.text }];
@@ -1060,7 +1076,7 @@
   lessons = createLessons({
     lines: LINES, words: WORDS, show: drawBoard, listen, feeling: () => call?.feeling,
     say: text => { dropEarly(ear); ear = null; return sayFixed(text); },
-    gesture: name => { setMode('idle'); $('state').textContent = 'Teaching'; character.gesture(name); },
+    gesture: name => { stopSpeech(); setMode('idle'); $('state').textContent = 'Teaching'; character.gesture(name); }, // a new step: what was read aloud before is over
   });
   canStream = Boolean(status.live); recordings = status.recordings || '';
   if (status.languages?.length) spoken = status.languages.filter(code => OWN[code]);

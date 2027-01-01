@@ -25,6 +25,7 @@ class Service:
     request: dict  # the model and options for "write" and for "check"
 
 
+SOON = 5  # seconds that a child waits for a service that is only busy for a moment
 SERVICES = [  # tried in this order
     # "store": False keeps the chats out of the OpenAI account's own logs.
     Service("OpenAI", "OPENAI_API_KEY", "https://api.openai.com/v1/chat/completions", {
@@ -192,7 +193,7 @@ class Brain:
         self.moderation_key = (keys or {}).get("OPENAI_API_KEY", "")
         self.services = [(service, keys[service.setting]) for service in SERVICES if (keys or {}).get(service.setting)]
         self.send, self.clock = send, clock
-        self.resting = {}  # service name: when to try it again after a failure
+        self.resting, self.sleep = {}, time.sleep  # service name, or name and model when only its limit is reached: when to try it again after a failure
 
     @classmethod
     def from_env(cls, path=ROOT / ".env"):
@@ -297,21 +298,31 @@ class Brain:
 
     def ask(self, job, messages):
         """job is "write", "check", or for the agent "notice", "plan" and "likes", which are written like a reply but as JSON. The first service that answers wins."""
-        now = self.clock()
-        awake = [s for s in self.services if self.resting.get(s[0].name, 0) <= now]
         first_error = None
-        for service, key in awake or self.services:
-            try:
-                return self._ask_one(service, key, job, messages)
-            except VoiceError as error:
-                first_error = first_error or error
-                self.resting[service.name] = self.clock() + getattr(error, "rest", 30)  # do not wait for it on every message
-                print(f"{service.name} did not answer: {error}")
-        raise first_error
+        for again in (False, True):
+            rest = lambda s: max(self.resting.get(s[0].name, 0), self.resting.get((s[0].name, self._options(s[0], job)["model"]), 0))
+            now, soonest = self.clock(), None
+            # The ones that rest come last, but they are tried too: one of them may be well again, and the child waits for an answer.
+            for service, key in sorted(self.services, key=lambda s: max(rest(s) - now, 0)):
+                try:
+                    return self._ask_one(service, key, job, messages)
+                except VoiceError as error:
+                    first_error, seconds = first_error or error, getattr(error, "rest", 30)
+                    limited = error.status == 429  # the services count each model on its own
+                    self.resting[(service.name, self._options(service, job)["model"]) if limited else service.name] = self.clock() + seconds  # do not wait for it on every message
+                    if limited:
+                        soonest = min(seconds, soonest or seconds)
+                    print(f"{service.name} did not answer: {error}")
+            if again or not soonest or soonest > SOON:
+                raise first_error
+            self.sleep(soonest)  # every service is busy, but one of them only for a moment
+
+    @staticmethod
+    def _options(service, job):
+        return {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY} if job in ("notice", "plan", "likes") else service.request[job]
 
     def _ask_one(self, service, key, job, messages):
-        options = {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY} if job in ("notice", "plan", "likes") else service.request[job]
-        body = {"messages": messages, **options}
+        body = {"messages": messages, **self._options(service, job)}
         try:
             request = Request(service.url, json.dumps(body).encode(), {
                 "Content-Type": "application/json", "Authorization": f"Bearer {key}",

@@ -116,7 +116,9 @@ class BrainTest(unittest.TestCase):
     def brain(self, *answers, key=KEY, **more):
         self.fake = FakeAI(*answers)
         self.now = 0
-        return TextBrain({"GROQ_API_KEY": key, **more}, self.fake, lambda: self.now)
+        brain = TextBrain({"GROQ_API_KEY": key, **more}, self.fake, lambda: self.now)
+        brain.sleep = lambda seconds: None
+        return brain
 
     def test_reply_is_checked_before_it_is_used(self):
         chat = [{"role": "assistant", "text": "Hello!"}, *said("Why is the sky blue?")]
@@ -211,7 +213,7 @@ class BrainTest(unittest.TestCase):
         self.assertEqual(self.hosts(), ["groq", "groq"])
 
     def test_next_service_answers_when_one_fails(self):
-        for failure in ((401, {}), (402, {}), (429, {}), (400, {}), (500, {}), URLError("offline"), TimeoutError()):
+        for failure in ((401, {}), (402, {}), (400, {}), (500, {}), URLError("offline"), TimeoutError()):
             with self.subTest(failure):
                 self.assertEqual(self.all_three(failure, failure, "Hello!", SAFE).text(said("Hi")), "Hello!")
                 self.assertEqual(self.hosts(), ["groq", "googleapis", "openrouter", "openrouter"])
@@ -223,10 +225,32 @@ class BrainTest(unittest.TestCase):
         self.assertEqual(self.hosts(), ["groq", "groq", "googleapis"])
 
     def test_failed_service_rests_then_is_first_again(self):
+        brain = self.all_three((500, {}), "One", SAFE, "Two", SAFE, "Three", SAFE)
+        for self.now, answer in ((0, "One"), (29, "Two"), (31, "Three")):
+            self.assertEqual(brain.text(said("Hi")), answer)
+        self.assertEqual(self.hosts(), ["groq", *["googleapis"] * 4, "groq", "groq"])
+
+    def test_a_limit_counts_for_one_model(self):
         brain = self.all_three((429, {"retry-after": "60"}), "One", SAFE, "Two", SAFE, "Three", SAFE)
         for self.now, answer in ((0, "One"), (59, "Two"), (61, "Three")):
             self.assertEqual(brain.text(said("Hi")), answer)
-        self.assertEqual(self.hosts(), ["groq", *["googleapis"] * 4, "groq", "groq"])
+        self.assertEqual(self.hosts(), ["groq", "googleapis", "groq", "googleapis", "groq", "groq", "groq"])  # Groq still checks the answers
+
+    def test_a_resting_service_is_tried_before_giving_up(self):
+        """The child heard "I need a little rest" while the service that rested was well again."""
+        brain = self.brain((500, {}), "One", SAFE, (429, {"retry-after": "60"}), "Two", SAFE, GEMINI_API_KEY="gemini-key")
+        self.now = 0; self.assertEqual(brain.text(said("Hi")), "One")
+        self.now = 10; self.assertEqual(brain.text(said("Hi")), "Two")
+        self.assertEqual(self.hosts(), ["groq", "googleapis", "googleapis", "googleapis", "groq", "groq"])
+
+    def test_short_limits_are_waited_for_once(self):
+        brain = self.brain((429, {"retry-after": "3"}), "Hello!", SAFE); brain.sleep = (waits := []).append
+        self.assertEqual((brain.text(said("Hi")), waits), ("Hello!", [5]))
+        for wait, times in (("3", 2), ("60", 1)):  # not for ever, and not for a long one
+            brain = self.brain(*[(429, {"retry-after": wait})] * times); brain.sleep = (waits := []).append
+            with self.subTest(wait), self.assertRaises(VoiceError):
+                brain.text(said("Hi"))
+            self.assertEqual((len(waits), len(self.hosts())), (times - 1, times))
 
     def test_luna_is_first_and_groq_is_its_backup(self):
         brain = self.brain("Hello!", SAFE, (429, {}), "From Groq", SAFE, OPENAI_API_KEY="openai-key")

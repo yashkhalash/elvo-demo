@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-export APP_DOMAIN=elvo.nyusoft.in
-export PORT=4081
+export APP_DOMAIN=api-elvo.nyusoft.in
+export PORT=4182
 export LISTEN_ON=127.0.0.1
 export DATA_DIR="$HOME/elvo-data"
 export PYTHONUNBUFFERED=1

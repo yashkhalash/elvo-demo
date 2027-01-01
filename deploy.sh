@@ -1,168 +1,73 @@
 #!/usr/bin/env bash
-# Puts Elvo online on an Ubuntu or Debian server, with Python, Nginx and HTTPS. No Docker.
+# Starts or restarts Elvo on the dev server, as the normal user. Nothing is installed.
 #
-#   Run it as root.
-#   First time:  bash deploy.sh      (asks for the domain, accounts and keys, unless .env is already here)
-#   Update:      git pull && bash deploy.sh
+#   ./deploy.sh                   start or restart
+#   git pull && ./deploy.sh       update
 #
-# Safe to run again: the settings (.env), the saved data and the certificate are kept.
-# If port 8000 is taken on this server:  HOST_PORT=8010 bash deploy.sh
+# The code runs in ~/elvo, the saved data is in ~/elvo-data and the log is ~/elvo.log.
+# The first run moves the project there if it is in public_html, where the keys in .env could be read from the internet.
 
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-HOST_PORT="${HOST_PORT:-8000}"
-SITE=/etc/nginx/sites-available/elvo
-APP=/opt/elvo-app        # the copy of the code that runs
-DATA=/var/lib/elvo       # the database, and a copy of it from before each update
-UNIT=/etc/systemd/system/elvo.service
+DOMAIN=elvo.nyusoft.in
+PORT=4081
+APP="$HOME/elvo"
+DATA="$HOME/elvo-data"
+LOG="$HOME/elvo.log"
+PID="$HOME/elvo.pid"
 
-say()  { printf '\n==> %s\n' "$*"; }
-stop() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
-setting() { sed -n "s/^[[:space:]]*$1[[:space:]]*=//p" .env | tail -1 | sed -E "s/^[[:space:]\"']+//; s/[[:space:]\"']+\$//"; }
-ask() {  # name, question, "secret" to hide the typing
-    local value=""
-    while [ -z "$value" ]; do
-        if [ "${3:-}" = secret ]; then read -rsp "$2: " value; echo; else read -rp "$2: " value; fi
-    done
-    printf -v "$1" '%s' "$value"
-}
+stop() { printf 'STOPPED: %s\n' "$*" >&2; exit 1; }
+# Only a number that still belongs to Elvo: after a reboot another program may have it.
+running() { [ -s "$PID" ] && tr '\0' ' ' 2>/dev/null < "/proc/$(cat "$PID")/cmdline" | grep -q 'python3 server.py'; }
 
-[ "$(id -u)" = 0 ] || stop "Log in as root, then run:  bash deploy.sh"
-command -v apt-get >/dev/null || stop "This script is for Ubuntu or Debian."
-[ -f server.py ] && [ -d web ] || stop "Keep deploy.sh in the project folder, next to server.py."
-[ "$PWD" != "$APP" ] || stop "Put the project in another folder than $APP."
-[[ "$HOST_PORT" =~ ^[0-9]+$ ]] || stop "HOST_PORT must be a number."
+[ "$(id -u)" != 0 ] || stop "Run it as the normal user, not as root."
+[ -d "$HOME/domains" ] || stop "This script is for the dev server. On your own computer run:  python3 server.py"
+[ -f .env ] || [ -f "$APP/.env" ] || stop "There is no .env in $PWD."
 
-# ---- 1. settings
-if [ ! -f .env ]; then
-    say "Settings (Yash gives you these values; the keys are not shown while you paste them)"
-    ask domain   "Domain, without https:// (for example elvo.example.com)"
-    ask accounts "Accounts, as name:password,name2:password2 (passwords of 12 or more characters)" secret
-    ask inworld  "INWORLD_API_KEY" secret
-    read -rp "INWORLD_VOICE (Enter for the standard voice): " voice
-    ask groq     "GROQ_API_KEY" secret
-    read -rsp "OPENROUTER_API_KEY (Enter to skip): " openrouter; echo
-    (umask 077; cat > .env <<EOF
-APP_DOMAIN=$domain
-TEST_ACCOUNTS=$accounts
-DAILY_LIMIT=500
-RIVA_ANIMATION=true
-APP_LANGUAGES=en,fr,ar
-ELEVEN_VOICE=false
-ELEVEN_LISTENING=false
-INWORLD_MODEL=flash
-INWORLD_VOICE=$voice
-INWORLD_API_KEY=$inworld
-GROQ_API_KEY=$groq
-OPENROUTER_API_KEY=$openrouter
-EOF
-    )
+# ---- 1. out of the public folder
+if [[ "$PWD/" == */public_html/* ]]; then
+    if [ ! -e "$APP" ]; then
+        [ -d .git ] && [ -f .env ] || stop "$PWD needs both .git and .env. Nothing was moved."
+        for file in .env .git/config; do  # 200 means that anyone could read it
+            code="$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' "https://$(basename "$(dirname "$PWD")")/$file" || true)"
+            echo "Public check $file: $code"
+        done
+        mkdir -m 700 "$APP"
+        mv .git .env "$APP/"
+        git -C "$APP" checkout -q -f
+        echo "Moved to $APP"
+    else
+        stop "Elvo is already in $APP. Run:  cd $APP && ./deploy.sh"
+    fi
+fi
+[ "$PWD" = "$APP" ] || cd "$APP" || stop "$APP is missing."
+[ -f server.py ] && [ -f .env ] || stop "$APP needs both server.py and .env."
+
+# ---- 2. settings
+if grep -q '^APP_DOMAIN=' .env; then
+    sed -i "s/^APP_DOMAIN=.*/APP_DOMAIN=$DOMAIN/" .env
+else
+    printf '\nAPP_DOMAIN=%s\n' "$DOMAIN" >> .env
 fi
 chmod 600 .env
-DOMAIN="$(setting APP_DOMAIN)"
-[[ "$DOMAIN" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ ]] || stop "APP_DOMAIN in .env must be a domain such as elvo.example.com, without https:// or a path."
-[ -n "$(setting TEST_ACCOUNTS)" ] || stop "TEST_ACCOUNTS in .env is empty. Add name:password, with a password of 12 or more characters."
+mkdir -p -m 700 "$DATA"
 
-# ---- 2. programs
-say "Installing what is missing"
-export DEBIAN_FRONTEND=noninteractive
-packages=(python3 curl ca-certificates nginx certbot python3-certbot-nginx)
-apt-get update -q
-apt-get install -y -q "${packages[@]}"
-systemctl enable --now nginx || stop "Nginx did not start. Another program may be using port 80: ss -ltnp | grep ':80 '"
-
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' || stop "Elvo needs Python 3.10 or newer: Ubuntu 22.04, Debian 12 or later."
-
-# ---- 3. the app. It runs as its own user, who can change nothing but the saved data
-say "Installing Elvo"
-id elvo >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin elvo
-rm -rf "$APP.new"
-install -d -m 755 "$APP.new"
-cp -r ./*.py phrases.json web fixed_lines "$APP.new/"
-chmod -R u=rwX,go=rX "$APP.new"
-install -m 640 -g elvo .env "$APP.new/.env"
-
-systemctl stop elvo 2>/dev/null || true
-if command -v ss >/dev/null && [ -n "$(ss -Hltn "sport = :$HOST_PORT")" ]; then
-    systemctl start elvo 2>/dev/null || true
-    stop "Another program uses port $HOST_PORT. Choose another one:  HOST_PORT=8010 bash deploy.sh"
+# ---- 3. restart
+if running; then
+    kill "$(cat "$PID")"
+    for _ in $(seq 10); do running || break; sleep 1; done
+    ! running || stop "The old Elvo does not stop. Its process number is $(cat "$PID")."
 fi
-install -d -m 700 -o elvo -g elvo "$DATA"
-[ ! -f "$DATA/elvo.db" ] || install -m 600 "$DATA/elvo.db" "$DATA/elvo-before-update.db"
-rm -rf "$APP"
-mv "$APP.new" "$APP"
+PORT=$PORT LISTEN_ON=127.0.0.1 DATA_DIR="$DATA" PYTHONUNBUFFERED=1 nohup python3 server.py > "$LOG" 2>&1 < /dev/null &
+echo $! > "$PID"
 
-say "Starting Elvo"
-cat > "$UNIT" <<EOF
-[Unit]
-Description=Elvo
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-User=elvo
-WorkingDirectory=$APP
-ExecStart=/usr/bin/python3 server.py
-Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PORT=$HOST_PORT DATA_DIR=$DATA LISTEN_ON=127.0.0.1
-Restart=always
-RestartSec=3
-KillSignal=SIGINT
-TimeoutStopSec=10
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectHome=true
-ProtectSystem=strict
-ReadWritePaths=$DATA
-
-[Install]
-WantedBy=multi-user.target
-EOF
-systemctl daemon-reload
-systemctl enable -q elvo
-systemctl start elvo
 healthy=""
 for _ in $(seq 20); do
-    if curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$HOST_PORT/health"; then healthy=yes; break; fi
     sleep 1
+    running || break
+    if curl -fs -o /dev/null --max-time 2 "http://127.0.0.1:$PORT/health"; then healthy=yes; break; fi
 done
-journalctl -u elvo -n 12 --no-pager -o cat || true
-[ "$healthy" ] || stop "Elvo does not answer. The reason is in the lines above. Correct .env, then run this script again."
-
-# ---- 4. Nginx. A site that is already right is left alone, because certbot adds the HTTPS lines to it
-if ! grep -qsF "server_name $DOMAIN;" "$SITE" || ! grep -qsF "127.0.0.1:$HOST_PORT;" "$SITE"; then
-    say "Setting up Nginx for $DOMAIN"
-    ipv6=""
-    grep -qs . /proc/net/if_inet6 && ipv6="listen [::]:80;"  # without this line, visitors on IPv6 get the standard page of Nginx
-    cat > "$SITE" <<EOF
-server {
-    listen 80;
-    $ipv6
-    server_name $DOMAIN;
-    client_max_body_size 5m;
-
-    location / {
-        proxy_pass http://127.0.0.1:$HOST_PORT;
-        proxy_http_version 1.1;
-        proxy_set_header Host \$host;
-        proxy_buffering off;
-        proxy_read_timeout 120s;
-    }
-}
-EOF
-fi
-ln -sfn "$SITE" /etc/nginx/sites-enabled/elvo
-nginx -t
-systemctl reload nginx
-
-# ---- 5. HTTPS. Without it, browsers do not allow the microphone
-if ! grep -q "ssl_certificate " "$SITE"; then
-    say "Getting the HTTPS certificate (certbot may ask for an email address and to accept its terms)"
-    certbot --nginx --redirect --keep-until-expiring -d "$DOMAIN" \
-        || stop "Elvo runs, but there is no HTTPS yet. Check that $DOMAIN points to this server and that ports 80 and 443 are open, then run this script again."
-fi
-
-say "Done. Open https://$DOMAIN"
-echo "Logs:     journalctl -u elvo -f"
-echo "Restart:  systemctl restart elvo   (after a change in .env, run this script again instead)"
-echo "The saved data is in $DATA. Do not delete it."
+cat "$LOG"
+[ "$healthy" ] || stop "Elvo did not start. The reason is in the lines above."
+echo "Elvo runs on http://127.0.0.1:$PORT for https://$DOMAIN"

@@ -11,7 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ears import MODEL, Ears
+from ears import MODEL, OTHER_MODEL, Ears
 from server import MAX_SOUND, make_server
 from voice import VoiceError
 
@@ -24,6 +24,8 @@ class EarsTest(unittest.TestCase):
 
         def send(request, timeout):
             self.requests.append(request)
+            if isinstance(answer, HTTPError):  # a new one each time, because it can be read only once
+                raise HTTPError("", answer.code, "", {}, io.BytesIO(KEY.encode()))
             if isinstance(answer, Exception):
                 raise answer
             return io.BytesIO(json.dumps(answer).encode())
@@ -69,6 +71,20 @@ class EarsTest(unittest.TestCase):
         for sound, kind, key in ((b"", "audio/webm", KEY), (b"x", "text/html", KEY), (b"x", "audio/webm", "")):
             with self.subTest(kind), self.assertRaises(VoiceError):
                 self.ears({}, key).hear(sound, kind)
+
+    def test_second_model_at_the_limit(self):
+        asked, now = [], [0]
+
+        def send(request, timeout):
+            asked.append(OTHER_MODEL if OTHER_MODEL.encode() + b"\r" in request.data else MODEL)
+            if asked[-1] == MODEL and now[0] < 100:
+                raise HTTPError("", 429, "", {"retry-after": "100"}, io.BytesIO())
+            return io.BytesIO(json.dumps({"text": "Hi", "language": "english"}).encode())
+        ears = Ears(KEY, send, clock=lambda: now[0])
+        for time, models in ((0, [MODEL, OTHER_MODEL]), (1, [OTHER_MODEL]), (101, [MODEL])):  # a full one is not asked again until its limit is over
+            asked.clear(); now[0] = time
+            self.assertEqual(ears.hear(b"x", "audio/wav")["text"], "Hi")
+            self.assertEqual(asked, models)
 
     def scribe(self, answers, key="", now=0):
         """answers: for each language code (None is the first question) what Scribe says, or an exception."""

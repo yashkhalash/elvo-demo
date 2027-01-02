@@ -16,7 +16,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agent import AWAY, AWAY_ALONE, CARE, DANGER, HONEST, NAME, TOPICS, Agent, about, check_plan, facts_told, fixed_steps, free_day, simple_plan, situation, time_left
+import did
+import knows
+from agent import AWAY, AWAY_ALONE, CARE, DANGER, HONEST, NAME, TOPICS, Agent, about, check_plan, facts_told, fixed_steps, free_day, in_time, simple_plan, situation, time_left
 from brain import HELP, UNSURE
 from server import Handler, Public, make_server
 from test_safety import solve
@@ -39,7 +41,8 @@ class FakeBrain:
         self.board = board
         self.notice, self.plans, self.safe, self.answer, self.asked = notice, list(plans), safe, reply, []
 
-    def reply(self, messages, heard="", about="", age="", avoid="", likes="", away=False):
+    def reply(self, messages, heard="", about="", age="", avoid="", likes="", away=False, early=None, time_now="", doing=""):
+        self.time, self.doing = time_now, doing
         self.about, self.messages, self.only = (about, age, avoid), messages, likes
         if isinstance(self.answer, Exception):
             raise self.answer
@@ -88,6 +91,25 @@ class FamilyTest(unittest.TestCase):
         for text in ("a1:short:1234", "a1", "a1:long-password-1:12", "a1:long-password-1:1234:5", "A 1:long-password-1:1234", "a1:long-password-1:1234,a1:long-password-1:1234"):
             with self.subTest(text), self.assertRaises(ValueError):
                 read_accounts(text, True)
+
+    def test_without_an_ai_answer(self):
+        """A question from before gets its old answer, and a child who does not feel well gets kind words, once."""
+        busy, sky = VoiceError("busy", 429), "Why is the sky blue?"
+        agent = Agent(FakeBrain(CALM | {"general": True}, reply="Light is scattered."), self.store)
+        say = lambda *texts: agent.talk(self.demo, [{"role": "assistant" if i % 2 else "user", "text": text} for i, text in enumerate(texts)], "", "en", MONDAY)
+        self.assertEqual(say(sky)["text"], "Light is scattered.")
+        agent.brain.answer = "Blue light jumps around most."
+        self.assertEqual(say(sky, "Light is scattered.", sky)["text"], "Blue light jumps around most.")  # asked again in one call: a new answer
+        agent.brain.answer = busy
+        reply = say(sky, "Light is scattered.", sky)
+        self.assertEqual((reply["text"], {"topic", "asked"} & set(reply)), ("Light is scattered.", set()))
+        with self.assertRaises(VoiceError):
+            say("Why do cats purr?")
+        agent.brain.notice = CALM | {"mood": "sad"}
+        kind = say("I lost my toy")
+        self.assertEqual((kind["text"], kind["mood"]), (LINES["feel_sad"]["en"][0], "caring"))
+        with self.assertRaises(VoiceError):
+            say("I lost my toy", kind["text"], "I want it back")
 
     def test_wrong_passwords_are_limited(self):
         for name, password in (("demo", "wrong"), ("nobody", "secret-word")):
@@ -444,18 +466,94 @@ class FamilyTest(unittest.TestCase):
         profile = sample(MONDAY) | {"name": "Lina", "age": 7, "likes": "horses", "bed": "20:15"}
         self.store.save_profile(self.demo, profile)
         brain = FakeBrain(reply="Hi CHILDNAME! Ready, Childname?", board="CHILDNAME ⭐")
-        chat = [{"role": "assistant", "text": "Hello Lina! Linas are nice."}, {"role": "user", "text": "What is my name?"}]
+        chat = [{"role": "assistant", "text": "Hello Lina! Linas are nice."}, {"role": "user", "text": "Shall we play?"}]
         reply = Agent(brain, self.store).talk(self.demo, chat, "", "en", MONDAY)
         self.assertEqual((reply["text"], reply["board"]), ("Hi Lina! Ready, Lina?", "Lina ⭐"))
-        self.assertEqual([m["text"] for m in brain.messages], [f"Hello {NAME}! Linas are nice.", "What is my name?"])
+        self.assertEqual([m["text"] for m in brain.messages], [f"Hello {NAME}! Linas are nice.", "Shall we play?"])
         self.assertNotIn("Lina", brain.about[0] + json.dumps(brain.asked).replace("Linas", ""))  # the AI services do not get the name
-        for known in ('"age": 7', "horses", '"time_now": "16:10"', '"bedtime": "20:15"', '"home_from_school_at": "16:00"', "Football", "Thursday", "Maths exercises", "There is no plan yet"):
+        for known in ('"age": 7', "horses", '"bedtime": "20:15"', '"home_from_school_at": "16:00"', "Football", "Thursday", "Maths exercises", "There is no plan yet"):
             with self.subTest(known):
                 self.assertIn(known, brain.about[0])
+        self.assertEqual(brain.time, "16:10"); self.assertNotIn("16:10", brain.about[0])  # apart, so that the long part stays the same during a call
         self.assertNotIn(NAME, about(profile | {"name": "🦁"}, None, MONDAY))
         self.assertIn("never promise to keep a secret", brain.about[0])  # the parent sees the mood and the alerts
         for language, honest in HONEST.items():
             self.assertIn(honest, about(profile | {"language": language}, None, MONDAY))
+
+    def test_elvo_knows_it_by_heart(self):
+        """Questions of the child about itself never need the AI, so they work also when its limit is reached."""
+        self.now = MONDAY.timestamp()
+        self.store.save_profile(self.demo, sample(MONDAY) | {"name": "Lina", "birthday": "2019-05-01", "likes": "horses, drawing", "languages": ["en", "fr", "ar"]})
+        brain = FakeBrain(reply=VoiceError("busy", 429)); agent = Agent(brain, self.store)
+        def say(*texts):
+            brain.asked.clear()
+            return agent.talk(self.demo, [{"role": "user", "text": text} for text in texts], "", "en", MONDAY)["text"]
+        for question, words in (
+            ("Let me know what is my name.", "Your name is Lina! I like that name."), ("Elvo, do you remember my name?", "Your name is Lina! I like that name."), ("Who am I?", "Your name is Lina! I like that name."),
+            ("How old am I?", "You are 7 years old!"), ("When is my birthday?", "Your birthday is on 1 May!"), ("What's my homework?", "Your homework: Maths exercises, tomorrow. Read a story, in 3 days. I can help you with it!"),
+            ("Do I have an exam?", "Your exams: Maths, in 3 days. We can practise together!"), ("What time do I go to bed?", "Your bedtime is at 20:30."), ("What activities do I have today?", "Today you have Football from 17:30 to 18:30. Have fun!"),
+            ("Hello Elvo, let me know what is your uh my workflow today.", "There is no plan for today yet. What do you need to do today?"),
+            ("Comment je m'appelle ?", "Tu t'appelles Lina ! J'aime beaucoup ce prénom."), ("Quel âge j'ai ?", "Tu as 7 ans !"), ("Tu sais c'est quand mon anniversaire ?", "Ton anniversaire est le 1er mai !"),
+            ("ما اسمي؟", "اسمك Lina! أحب هذا الاسم."), ("كم عمري يا إلفو؟", "عمرك 7 سنوات!"),
+        ):
+            with self.subTest(question):
+                self.assertEqual((say(question), brain.asked), (words, []))
+        self.assertEqual(say("What is my name?", "What is my name?"), "You are Lina, and we are friends!")
+        for question in ("What do I like?", "What do you know about me?"):  # the AI may write the likes once in nicer words, else they are as the parent typed them
+            with self.subTest(question):
+                self.assertIn("You love horses and drawing!", say(question))
+        for other in ("My name is Sam", "What is my name in Chinese?", "What is your name?", "What is my dog's name?", "I don't know my name", "Tell me about homework", "What do I like about school?", "My birthday", "How old are you?"):
+            with self.subTest(other), self.assertRaises(VoiceError):  # those go to the AI
+                say(other)
+        plan = {"day": "2027-01-04", "status": "approved", "opened": None, "steps": [{"title": "Snack", "start": "16:15", "done": True}, {"title": "Read", "start": "16:35"}, {"title": "Draw", "start": "17:00"}]}
+        ask = lambda plan, **more: knows.answer("plan", "en", sample(MONDAY), {}, plan, "", None, "2027-01-04", **more)
+        self.assertEqual(ask(plan), "Your next step is Read, at 16:35. After that comes Draw, at 17:00.")
+        self.assertEqual([ask(plan | {"status": "proposed"}), ask(plan | {"opened": 1}), ask(plan | {"day": "2027-01-05"})], [LINES["open_waiting"]["en"][0], LINES["open_done"]["en"][0], "Your plan starts tomorrow. First comes Read, at 16:35."])
+
+    def test_which_words_finish_a_step(self):
+        steps = [{"title": title, "start": start, "kind": kind} for title, start, kind in (("Snack and a little rest", "16:05", "snack"), ("Maths exercises", "16:25", "homework"), ("Short revision: Maths", "16:55", "revision"), ("Play time", "17:30", "play"))]
+        later = [steps[0] | {"done": True}, *steps[1:]]
+        for todo, found, texts in (
+            (steps, (0, True), ("did it", "I did it!", "Yes, I did it", "I've done it", "I'm done", "Finished!", "all done", "Done", "mark it as done", "Step completed", "I did eat snack and a little rest.", "I ate my snack", "My snack is done",
+                                "C'est fait !", "J'ai fini", "J'ai fini mon goûter", "Je l'ai fait", "انتهيت", "نعم فعلتها", "أنهيت الخطوة")),
+            (later, (1, True), ("I did it", "I finished my maths exercises", "I did my maths", "I did my homework", "Maths is done", "J'ai fait mes devoirs")),
+            (later, (2, True), ("I finished the short revision", "I did my maths revision")), (later, (3, True), ("I did play time",)),
+            (later, (1, False), ("I finished my maths exercises and they were so hard", "I did my maths exercises with my brother")),  # the AI answers the rest
+            (later, None, ("I did not do it", "I didn't do it", "not done yet", "I want to do it", "Did I do it?", "I will do it", "when I'm done", "I did it yesterday", "My friend did it", "I did it wrong", "I played football", "I played", "I finished my math test", "almost done",
+                           "I made a drawing", "I had a bad day", "I did well at school", "I did", "yes", "My homework is not finished", "I have a maths exam", "Je n'ai pas fini", "je veux finir", "لم أنته بعد", "هل انتهيت", "")),
+        ):
+            for text in texts:
+                with self.subTest(text):
+                    heard = did.finished(text, todo)
+                    self.assertEqual(heard and heard[1:], found)
+        self.assertEqual(did.finished("I did", later, "Did you do your maths exercises?"), ("en", 1, True))
+        self.assertIsNone(did.finished("I did", later, "Did you see the moon?")); self.assertIsNone(did.finished("I did it", [steps[0] | {"done": True}]))
+        self.assertEqual([did.taken_back(text) for text in ("No, not yet", "I did not do it", "pas encore", "ليس بعد", "no")], ["en", "en", "fr", "ar", None])
+
+    def test_the_child_says_that_a_step_is_done(self):
+        """Without the button and without the AI. Only in the plan of today that the parent approved."""
+        steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack"}, {"start": "16:35", "minutes": 20, "kind": "homework", "title": "Maths exercises"}]
+        brain = FakeBrain(reply="Tell me more."); agent, self.now = Agent(brain, self.store), MONDAY.timestamp()
+        def say(text, **more):
+            brain.asked.clear()
+            return agent.talk(self.demo, [{"role": "user", "text": text}], "", "en", MONDAY, **more)
+        done = lambda: [bool(step.get("done")) for step in self.store.plan(self.demo)["steps"]]
+        self.assertNotIn("step", say("I did it"))  # no plan
+        plan = self.store.add_plan(self.demo, "2027-01-04", "Calm", "Why", steps)
+        self.assertNotIn("step", say("I did it")); self.assertEqual(done(), [False, False])  # the parent has not said yes
+        self.store.decide(self.demo, plan, True)
+        self.assertNotIn("step", say("I did it", lesson=True)); self.assertEqual(done(), [False, False])  # about the exercise
+        reply = say("I did it!")
+        self.assertEqual((reply["text"], reply["step"], reply["gifts"], brain.asked), ("Well done! Snack is finished. Next comes Maths exercises, at 16:35.", {"plan": plan, "step": 0, "done": True}, [], []))
+        self.now += 5; self.assertEqual(say("I did it!"), reply); self.assertEqual(done(), [True, False])  # the page asked again, which is not one more step
+        self.now += 5; self.assertEqual((say("No, not yet")["text"], done()), ("Okay! Snack is not finished yet. Tell me when you have done it.", [False, False]))
+        self.now += 60; say("I ate my snack"); self.assertEqual(done(), [True, False])
+        self.now += 600; self.assertNotIn("step", say("not yet")); self.assertEqual(done(), [True, False])  # too late to mean the step
+        reply = say("I finished my maths exercises and they were so hard")  # the AI answers, and knows that it is done
+        self.assertEqual((reply["text"], reply["step"]["step"], [gift["plan"] for gift in reply["gifts"]], done()), ("Tell me more.", 1, [plan], [True, True]))
+        self.assertIn('"title": "Maths exercises", "done": true', brain.about[0])
+        self.store.tick(self.demo, plan, 1, False); brain.answer = VoiceError("busy", 429); self.now += 60
+        self.assertEqual(say("I finished my maths exercises and they were so hard")["text"], "Well done! Maths exercises is finished, and that was the last step. You did it all!")
 
     def test_elvo_knows_the_plan(self):
         steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack", "done": True}, {"start": "16:35", "minutes": 20, "kind": "homework", "title": "Read a story"}]
@@ -820,6 +918,15 @@ class FamilyTest(unittest.TestCase):
             self.assertEqual(plan["title"], "A good afternoon")
             self.store.reset(self.demo)
 
+    def test_the_title_fits_the_time(self):
+        """A plan of a quarter past five is not for a good afternoon."""
+        child = sample(MONDAY) | {"sports": [], "homework": [], "exams": []}; day = MONDAY.replace(hour=0, minute=0)
+        for first, titles in ((10 * 60, ("A good morning", "Une belle matinée", "صباح جميل")), (16 * 60 + 55, ("A good afternoon", "Un bel après-midi", "يوم جميل")), (17 * 60 + 15, ("A good evening", "Une belle soirée", "مساء جميل"))):
+            self.assertEqual(tuple(simple_plan(child, day, first, 20 * 60, language)[0] for language in ("en", "fr", "ar")), titles)
+        late, early = [{"start": "17:15"}], [{"start": "16:00"}]
+        for title, steps, right in (("A calm afternoon", late, "A calm evening"), ("A calm afternoon", early, "A calm afternoon"), ("Un après-midi calme", late, "Une belle soirée"), ("Ready for the evening match", early, "Ready for the evening match"), ("Science exam tomorrow morning", late, "Science exam tomorrow morning"), ("Cricket training", late, "Cricket training")):
+            self.assertEqual(in_time(title, steps), right)
+
     def test_plans_fit_every_day(self):
         for language in ("en", "fr", "ar"):
             for day in range(1, 8):
@@ -907,6 +1014,9 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual((ask("/api/me")[1]["languages"], ask("/api/news")[1]["languages"]), (["fr", "en"], ["fr", "en"])); self.assertEqual(ask("/api/news")[1]["gender"], "")
         self.assertEqual(ask("/api/news")[1]["plan"]["status"], "approved")
         self.assertEqual(ask("/api/news")[1]["gifts"], [])
+        self.assertIsNone(ask("/api/news")[1]["running"]); begin = {"plan": plan["id"], "step": 0, "more": False, "now": f"{plan['day']}T16:00"}
+        status, reply = ask("/api/run", begin); self.assertEqual((status, reply["running"]["left"]), (200, plan["steps"][0]["minutes"] * 60)); self.assertEqual(ask("/api/news")[1]["running"]["step"], 0)
+        self.assertEqual((ask("/api/run", begin | {"more": True})[1]["running"]["left"], ask("/api/run", begin | {"more": 1})[0], ask("/api/run", begin | {"step": 99})[0]), (plan["steps"][0]["minutes"] * 60 + 300, 400, 409))
         self.assertEqual(ask("/api/step", {"plan": plan["id"], "step": 0, "done": True}), (200, {"ok": True, "gifts": []}))
         self.assertEqual(ask("/api/gift", {"plan": plan["id"]})[0], 409)  # not finished yet
         self.cookies = parent
@@ -956,6 +1066,156 @@ class FamilyTest(unittest.TestCase):
         had = 2; third = finish("2027-01-05"); self.assertEqual(look("2027-01-05")[2], {"plan": third, "kind": 2})
         self.assertEqual(store.gifts(self.demo, None), look("2027-01-05")); self.assertEqual(store.gifts(self.demo + 999, None), [])
         store.reset(self.demo); self.assertEqual(store.gifts(self.demo, None), [])
+
+    def test_a_step_has_its_minutes(self):
+        """The child begins a step, and Elvo knows how much time is left. The step can be finished before that, or get more time."""
+        steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack"}, {"start": "16:35", "minutes": 20, "kind": "homework", "title": "Maths exercises"}]
+        brain = FakeBrain(reply="What is the first sum?"); store, self.now = self.store, MONDAY.timestamp(); agent = Agent(brain, store); lines = lambda group: LINES[group]["en"][0]
+        def say(text, last="", **more):
+            brain.asked.clear(); brain.doing = None
+            return agent.talk(self.demo, [*([{"role": "user", "text": "Hello"}, {"role": "assistant", "text": last}] if last else []), {"role": "user", "text": text}], "", "en", MONDAY, **more)
+        running = lambda: store.running(store.plan(self.demo)); day = "2027-01-04"
+        plan = store.add_plan(self.demo, day, "Calm", "Why", steps)
+        self.assertNotIn("running", say("Let's start the first step")); self.assertRaises(Wrong, store.run, self.demo, plan, 0, day)  # the parent has not said yes
+        store.decide(self.demo, plan, True); self.assertIsNone(running())
+        for wrong in ((self.other, plan, 0, day), (self.demo, plan, 2, day), (self.demo, plan, -1, day), (self.demo, plan, 0, "2027-01-03"), (self.demo, plan, 0, day, True)):
+            self.assertRaises(Wrong, store.run, *wrong)
+        self.assertNotIn("running", say("Let's start the first step", lesson=True)); self.assertNotIn("running", say("Let's go!", "Shall we play a game?"))
+        reply = say("Let's go!", "Your next step is: Snack.")
+        self.assertEqual((reply["text"], reply["running"], brain.asked), (lines("go_snack"), {"plan": plan, "step": 0, "left": 900, "total": 900}, []))
+        self.now += 300; store.run(self.demo, plan, 0, day); self.assertEqual(running()["left"], 600)  # begun twice, it goes on
+        self.assertEqual(say("How much time is left?")["text"], "You have 10 minutes left for Snack. You are doing so well!")
+        self.assertEqual(say("Why are apples red?")["text"], "What is the first sum?"); self.assertIn('the step "Snack" of its plan now, and has about 10 of 15 minutes left', brain.doing)
+        self.assertEqual([agent.hello(self.demo, "", "en", MONDAY, told=True)["parts"][i]["text"] for i in (1, 2)], [lines("open_step"), "Your next step is: Snack."])
+        self.now += 700; self.assertEqual(running()["left"], 0); self.assertEqual(agent.hello(self.demo, "", "en", MONDAY, told=True)["parts"][1]["text"], lines("step_over")); say("Why are apples red?"); self.assertIn("its time is over", brain.doing)
+        reply = say("No", lines("step_over")); self.assertEqual((reply["text"], reply["running"]["left"]), (lines("step_more"), 300))
+        self.now += 2; self.assertEqual(say("No", lines("step_over"))["running"]["left"], 300); self.assertEqual(running()["left"], 298)  # the page asked again, which is not five more minutes
+        self.now += 60; self.assertEqual(say("I need more time")["running"]["left"], 538)
+        self.now += 60; self.assertEqual(say("Yes", "Do you like apples?")["text"], "What is the first sum?")
+        reply = say("Yes!", lines("step_over")); self.assertEqual((reply["text"], reply["step"]["step"]), ("Well done! Snack is finished. Next comes Maths exercises, at 16:35.", 0)); self.assertIsNone(running())
+        self.assertRaises(Wrong, store.run, self.demo, plan, 0, day)  # done already
+        reply = say("Yes, let's go", reply["text"]); self.assertEqual((reply["text"], reply["running"]["step"]), (lines("go_homework"), 1))
+        self.now += 5; self.assertEqual(say("I did it!")["step"], {"plan": plan, "step": 1, "done": True}); self.assertIsNone(running())  # long before the time is over
+        self.assertTrue(all("ends" not in step for step in store.plan(self.demo)["steps"])); self.assertEqual(say("Why are apples red?")["text"], "What is the first sum?"); self.assertEqual(brain.doing, "")
+
+    def test_it_is_the_running_step_that_is_done(self):
+        """The child may begin another step than the first one. Then "I did it" is about that one."""
+        steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack"}, {"start": "16:35", "minutes": 20, "kind": "sport", "title": "Football"}]
+        agent = Agent(FakeBrain(), self.store); plan = self.store.add_plan(self.demo, "2027-01-04", "Calm", "Why", steps); self.store.decide(self.demo, plan, True)
+        say = lambda text: agent.talk(self.demo, [{"role": "user", "text": text}], "", "en", MONDAY)
+        self.assertEqual(say("Let's start with football")["running"]["step"], 1); self.assertEqual(say("I did it!")["step"]["step"], 1)
+        for words, language in (("on commence la prochaine étape", "fr"), ("لنبدأ الخطوة التالية", "ar")):
+            self.assertEqual(say(words)["text"], LINES["go_snack"][language][0]); self.store.tick(self.demo, plan, 0, False)
+
+    def test_one_plan_at_a_time(self):
+        """Until the plan that the parent approved is complete, no other one is made, also when the child asks for it."""
+        store = self.store; steps = [{"start": "16:15", "minutes": 15, "kind": "snack", "title": "Snack"}]; wants = {**CALM, "plan": True}
+        plan = store.add_plan(self.demo, "2027-01-04", "Calm", "Why", steps); store.decide(self.demo, plan, True)
+        first = LINES["plan_first"]["en"][0]; early = []
+        for says, right in (("Sure, I will make a new plan for you!", first), ("We finish this one first. Snack is next!", "We finish this one first. Snack is next!")):
+            brain = FakeBrain(wants, [PLAN], reply=says); reply = self.talk(brain, "Make a new plan for me")
+            self.assertEqual((reply["text"], reply.get("planning"), [job for job, _ in brain.asked], store.plan(self.demo)["id"]), (right, None, ["notice"], plan))
+        self.assertIn("there is one plan at a time", brain.about[0]); self.assertNotIn("say you will think of a plan", brain.about[0])
+        # The parent approves a plan while Elvo makes another: that one is thrown away
+        self.assertIsNone(store.add_plan(self.demo, "2027-01-04", "Second", "Why", steps, "2027-01-04")); self.assertEqual(store.plan(self.demo)["id"], plan)
+        store.tick(self.demo, plan, 0, True); self.assertIsNone(store.add_plan(self.demo, "2027-01-04", "Second", "Why", steps, "2027-01-04"))  # its gift waits
+        store.complete(self.demo, plan); brain = FakeBrain(wants, [PLAN]); self.assertTrue(self.talk(brain, "Make a new plan for me")["planning"]); self.assertNotEqual(store.plan(self.demo)["id"], plan)
+        store.decide(self.demo, store.plan(self.demo)["id"], True); self.assertTrue(store.add_plan(self.demo, "2027-01-05", "Next day", "Why", steps, "2027-01-05"))  # the day of the old one is over
+
+    def turn(self, agent, notice, text="Hm", before=(), plans=(), says="Okay!", at=MONDAY):
+        """One message in a call that goes on. Waits until the agent has finished its work."""
+        agent.brain = FakeBrain({**CALM, **notice}, plans, reply=says); self.now += 61
+        reply = agent.talk(self.demo, [*({"role": role, "text": words} for role, words in before), {"role": "user", "text": text}], "", "en", at)
+        while agent.busy(self.demo):
+            time.sleep(0.01)
+        return reply
+
+    def test_a_hard_concept_is_checked(self):
+        """Elvo writes down what is hard, explains it in another way each time, and only a right answer to a question counts as understood."""
+        store = self.store; agent = Agent(FakeBrain(), store); show = LINES["show_me"]["en"][0]; names = lambda: [(row["name"], row["state"], row["times"], row["way"]) for row in store.concepts(self.demo)]
+        hard, says, right = ({"concept": "Fractions", "grasp": grasp} for grasp in ("hard", "says", "understood"))
+        self.assertEqual(self.turn(agent, {"concept": "Fractions", "grasp": "none"}, "What is a fraction?")["text"], "Okay!"); self.assertEqual(names(), [])  # a first question is not a problem
+        self.assertEqual(self.turn(agent, right, "A half", [("assistant", "What is this?")])["text"], "Okay!"); self.assertEqual(names(), [])  # and it never was hard
+        self.assertEqual(self.turn(agent, hard, "I don't get fractions")["text"], f"Okay! {show}"); self.assertEqual(names(), [("Fractions", "hard", 1, "")])  # the small question always comes
+        asked = [("assistant", "How many halves make a pizza?")]
+        self.assertEqual(self.turn(agent, hard, "Seven", asked, says="Look at a pizza. How many parts?")["text"], "Look at a pizza. How many parts?")  # it has one already
+        self.assertIn("Fractions", agent.brain.doing); self.assertIn("slices of a pizza", agent.brain.doing); self.assertEqual(json.loads(agent.brain.asked[0][1][-1]["content"])["concepts"], ["Fractions"])
+        self.turn(agent, hard, "Five", asked); self.assertIn("tiny story", agent.brain.doing); self.assertEqual(names()[0][2], 3)  # another way
+        self.assertEqual(self.turn(agent, says, "Ok I get it", asked)["text"], f"Okay! {show}"); self.assertEqual(names()[0][1], "hard")
+        self.turn(agent, right, "Two halves", [("assistant", "Well done.")]); self.assertEqual(names()[0][1], "hard")  # Elvo had not asked anything
+        self.assertEqual(self.turn(agent, right, "Two!", asked)["text"], "Okay!"); self.assertEqual(names()[0][:3], ("Fractions", "understood", 3)); self.assertIn(names()[0][3], ("story", "steps"))
+        self.turn(agent, {}, "Tell me about lions"); self.assertEqual(agent.brain.doing, ""); self.assertNotIn("this was hard", agent.brain.about[0])
+        # Another thing, and the child goes on with something else
+        self.turn(agent, hard | {"concept": "Spelling"}, "Spelling is too hard"); self.turn(agent, {}, "I saw a lion"); self.assertIn("Spelling", agent.brain.doing); self.assertIn('["Spelling"]', agent.brain.about[0])
+        self.turn(agent, {}, "It was big"); self.turn(agent, {}, "And yellow"); self.assertEqual(agent.brain.doing, "")
+        # Nothing of a private message, and no question for a child who is sad or tired
+        for more in ({"private": True}, {"distress": True}, {"home": True}):
+            self.turn(agent, hard | {"concept": "Music"} | more, "Hm")
+        self.assertEqual({row["name"] for row in store.concepts(self.demo)}, {"Fractions", "Spelling"}); self.assertEqual(store.concepts(self.other), [])
+        self.assertEqual(self.turn(agent, hard | {"mood": "tired"}, "Too hard, I am tired")["text"], "Okay!")
+        store.clear_history(self.demo, MONDAY.strftime("%Y-%m-%d"), MONDAY); self.assertEqual(store.concepts(self.demo), [])
+
+    def test_the_same_question_twice_is_hard(self):
+        agent, ask = Agent(FakeBrain(), self.store), "What is a fraction please?"
+        self.turn(agent, {"concept": "Fractions"}, ask); self.turn(agent, {"concept": "Fractions"}, ask, [("user", ask), ("assistant", "A part.")]); self.assertEqual(self.store.concepts(self.demo)[0]["state"], "hard")
+        self.now -= 60; self.turn(agent, {"concept": "Fractions"}, ask, [("user", ask), ("assistant", "A part.")]); self.assertEqual(self.store.concepts(self.demo)[0]["times"], 1)  # asked again by the page
+
+    def going(self):
+        """A plan of today that the parent approved: the snack is done, and the child does the maths now."""
+        self.now = MONDAY.timestamp(); self.store.save_profile(self.demo, sample(MONDAY) | {"exams": [], "homework": [], "sports": [{"title": "Football", "days": [0], "start": "17:30", "end": "18:30"}]})
+        steps = [{"start": "16:00", "minutes": 10, "kind": "snack", "title": "Snack"}, {"start": "16:10", "minutes": 20, "kind": "homework", "title": "Maths"}, {"start": "16:40", "minutes": 20, "kind": "play", "title": "Lego"},
+                 {"start": "17:30", "minutes": 60, "kind": "sport", "title": "Football", "fixed": True}]
+        plan = self.store.add_plan(self.demo, "2027-01-04", "Calm", "Why", steps); self.store.decide(self.demo, plan, True); self.store.tick(self.demo, plan, 0, True); self.store.run(self.demo, plan, 1, "2027-01-04")
+        return plan
+
+    def test_a_plan_is_changed(self):
+        """Something new makes the plan of now unfit: the parent is asked, the plan goes on until the yes, and what is done stays done."""
+        store, plan = self.store, self.going(); agent = Agent(FakeBrain(), store); exam = {"told": [{"kind": "exam", "title": "Science", "when": "tomorrow"}], "problem": "Science exam tomorrow"}
+        new = {"title": "Ready for science", "reason": "Science first.", "steps": [{"start": "16:40", "minutes": 20, "kind": "revision", "title": "Read science"}, {"start": "18:45", "minutes": 20, "kind": "play", "title": "Lego"}]}
+        reply = self.turn(agent, exam, "I have a science exam tomorrow", plans=[new], says="I will make a new plan!")
+        self.assertEqual((reply["text"], reply.get("planning")), (LINES["plan_changing"]["en"][0], None))
+        facts = json.loads(agent.brain.asked[-1][1][-1]["content"]); self.assertEqual(([step["title"] for step in facts["plan_now"]], facts["finished_today"], facts["problem"]), (["Lego"], ["Snack", "Maths"], "Science exam tomorrow")); self.assertGreaterEqual(facts["from"], "16:30")  # after the step of now
+        change = store.change(self.demo, "2027-01-04"); self.assertEqual((change["why"], change["keeps"], change["drops"], [step["title"] for step in change["steps"]]), ("Science exam tomorrow", ["Snack", "Maths"], [], ["Read science", "Football", "Lego"]))
+        self.assertEqual((store.plan(self.demo)["id"], len(store.plans(self.demo, "2027-01-04"))), (plan, 1))  # nothing is changed yet
+        self.turn(agent, {}, "What now?"); self.assertIn("You asked the parents if this plan may change", agent.brain.about[0])
+        store.tick(self.demo, plan, 1, True); store.tick(self.demo, plan, 2, True)  # the child goes on while the parent thinks
+        self.assertRaises(Wrong, store.decide, self.other, change["id"], True); store.decide(self.demo, change["id"], True); now = store.plan(self.demo)
+        self.assertEqual((now["id"], now["status"], now["title"]), (change["id"], "approved", "Ready for science")); self.assertEqual([(step["title"], bool(step.get("done"))) for step in now["steps"]], [("Snack", True), ("Maths", True), ("Lego", True), ("Read science", False), ("Football", False)])
+        self.assertRaises(Wrong, store.tick, self.demo, plan, 3, True); self.assertEqual((store.told(self.demo), store.profile(self.demo, MONDAY)[0]["exams"]), ([], [{"title": "Science", "date": "2027-01-05"}]))  # an old page cannot finish the wrong step
+        self.assertEqual((store.progress(self.demo, "2027-01-04")[-1]["done"], store.progress(self.demo, "2027-01-04")[-1]["total"]), (3, 5)); self.assertEqual([row["status"] for row in store.plans(self.demo, "2027-01-04")], ["approved", "changed"])
+        # Football is cancelled. The parent says no, and the plan stays
+        off = {"change": "Football is cancelled", "off": ["Football", "Something else"]}; self.turn(agent, off, "No football today", plans=[VoiceError("busy")])
+        change = store.change(self.demo); self.assertEqual((change["drops"], [step["title"] for step in change["steps"]]), (["Football"], ["Read science"])); store.decide(self.demo, change["id"], False)
+        self.assertEqual((store.plan(self.demo)["id"], store.change(self.demo)), (now["id"], None)); self.turn(agent, {"change": "Too tired for it"}, "I can't any more"); self.assertIsNone(store.change(self.demo))  # a rest after the no
+        store.delete_plan(self.demo, change["id"]); self.assertEqual(store.plan(self.demo)["id"], now["id"])  # the old change, not the plan
+        self.turn(agent, {"change": "No football today", "off": ["Football"]}, "No football today", plans=[VoiceError("busy")]); self.assertEqual(store.change(self.demo)["why"], "Not today: Football")  # not the words of the child
+        store.delete_plan(self.demo, now["id"]); self.assertEqual((store.plan(self.demo)["status"], store.change(self.demo)), ("proposed", None))  # without its plan it is a plan of its own
+
+    def test_when_a_plan_is_not_changed(self):
+        store, plan = self.store, self.going(); agent = Agent(FakeBrain(), store); poem = {"told": [{"kind": "homework", "title": "Poem", "when": "Friday"}], "problem": "Poem for Friday"}
+        for notice in ({"plan": True}, poem, {"change": "Visitors", "private": True}, {"change": "Visitors", "home": True}, poem | {"change": "Poem for Friday"}):  # only another plan, something with more time, and what stays private
+            self.turn(agent, notice, "Hm"); self.assertEqual([job for job, _ in agent.brain.asked], ["notice"]); self.assertIsNone(store.change(self.demo), notice)
+        self.turn(agent, {"change": "Visitors come"}, "Hm", at=MONDAY.replace(hour=20, minute=10)); self.assertIsNone(store.change(self.demo))  # the day is over
+        for i in range(1, 4):
+            store.tick(self.demo, plan, i, True)
+        self.turn(agent, {"change": "Visitors come"}, "Hm"); self.assertIsNone(store.change(self.demo)); self.assertEqual(store.plan(self.demo)["id"], plan)  # its gift waits
+
+    def test_a_tired_child_gets_a_shorter_plan(self):
+        """Without the AI, and with a concept that stays hard. Two reasons before the answer of the parent are one change."""
+        store, plan = self.store, self.going(); agent = Agent(FakeBrain(), store); store.tick(self.demo, plan, 1, False); self.now += 1
+        self.turn(agent, {"mood": "tired", "change": "Too tired for the maths now"}, "I can't", plans=[VoiceError("busy")]); first = store.change(self.demo)
+        self.assertEqual([(step["title"], step["minutes"]) for step in first["steps"]], [("Snack and a little rest", 15), ("Maths", 10), ("Lego", 20), ("Football", 60)] if first["steps"][2]["title"] == "Lego" else [("Snack and a little rest", 15), ("Maths", 10), ("Football", 60), ("Lego", 20)])
+        self.turn(agent, {"told": [{"kind": "exam", "title": "Science", "when": "tomorrow"}]}, "And an exam", plans=[VoiceError("busy")]); second = store.change(self.demo)
+        self.assertEqual(second["why"], "Too tired for the maths now, Science"); self.assertIn("Science", [step["title"] for step in second["steps"]]); self.assertNotEqual(first["id"], second["id"])
+        store.decide(self.demo, second["id"], True)
+        for _ in range(3):
+            self.turn(agent, {"concept": "Fractions", "grasp": "hard"}, "I don't get it", plans=[VoiceError("busy")])
+        third = store.change(self.demo); self.assertEqual(third["why"], "Fractions is still hard"); self.assertIn("Fractions", [step["title"] for step in third["steps"]])
+        # Every step is done before the parent answers: the plan is complete, and the change comes after it
+        plan = store.plan(self.demo)
+        for i in range(len(plan["steps"])):
+            store.tick(self.demo, plan["id"], i, True)
+        store.decide(self.demo, third["id"], True); self.assertEqual([one["id"] for one in store.completed(self.demo, "2027-01-04")], [plan["id"]]); self.assertEqual(store.plan(self.demo)["id"], third["id"]); self.assertFalse(any(step.get("done") for step in store.plan(self.demo)["steps"]))
 
     def test_after_a_complete_plan(self):
         """Elvo does not plan the same things again, and makes another plan only when the child asks."""

@@ -6,8 +6,8 @@ const { words, lessons } = JSON.parse(fs.readFileSync(path.join(web, 'lessons.js
 const lesson = id => lessons.find(l => l.id === id), settle = async () => { for (let i = 0; i < 60; i++) await null; };
 
 function start(manual = false, feeling = '') {
-  const log = { said: [], shown: [], listens: 0, timers: [] };
-  const it = createLessons({ lines, words, show: b => log.shown.push(b), say: async t => { log.said.push(t); return true; }, gesture() {}, listen: () => { log.listens++; }, feeling: () => feeling,
+  const log = { learned: [], said: [], shown: [], listens: 0, timers: [] };
+  const it = createLessons({ lines, words, show: b => log.shown.push(b), say: async t => { log.said.push(t); return true; }, gesture() {}, listen: () => { log.listens++; }, feeling: () => feeling, learned: (...all) => log.learned.push(all),
     setTimer: (f, ms) => { if (manual && ms >= 4000) log.timers.push(f); else queueMicrotask(f); } });
   return { it, log };
 }
@@ -27,6 +27,13 @@ function start(manual = false, feeling = '') {
     if (l.exercises) { assert(!it.working()); assert.equal(log.said.at(-1), lines.finished[lang][0]); }
     else assert(!it.hears('a ball')); // open questions go to the AI
     assert(log.listens > 0);
+  }
+  { // the parent hears how it went: hard from the second mistake on, and understood when the last exercise went well
+    for (const [wrongs, last, right] of [[0, 0, [['add', 'fr', true]]], [2, 0, [['add', 'fr', false], ['add', 'fr', true]]], [1, 1, [['add', 'fr', false]]]]) {
+      const { it, log } = start(), l = lesson('add'); await it.teach(l, 'fr');
+      for (const [i, e] of l.exercises.entries()) { const bad = e.choices.find(c => c !== e.right); for (let n = i === 0 ? wrongs : i === l.exercises.length - 1 ? last : 0; n; n--) { it.choose(bad); await settle(); } it.choose(e.right); await settle(); }
+      assert(!it.working()); assert.deepEqual(log.learned, right);
+    }
   }
   { // a child who has a hard time gets the hint at once and a shorter lesson, and many mistakes bring a break
     for (const [feeling, solved] of [['tired', 1], ['frustrated', 2], ['discouraged', 2], ['happy', 3]]) {

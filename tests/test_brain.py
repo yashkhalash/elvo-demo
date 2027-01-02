@@ -124,7 +124,7 @@ class BrainTest(unittest.TestCase):
         chat = [{"role": "assistant", "text": "Hello!"}, *said("Why is the sky blue?")]
         self.assertEqual(self.brain("Blue light bounces around!", SAFE).text(chat), "Blue light bounces around!")
         ask, check = self.fake.body(0), self.fake.body(1)
-        self.assertEqual((ask["model"], check["model"]), ("openai/gpt-oss-120b", "openai/gpt-oss-20b"))
+        self.assertEqual((ask["model"], check["model"]), ("openai/gpt-oss-120b", "openai/gpt-oss-safeguard-20b"))
         self.assertEqual([m["role"] for m in ask["messages"]], ["system", "assistant", "user"])
         self.assertIn("Blue light bounces around!", check["messages"][1]["content"])
         self.assertEqual(self.fake.requests[0].get_header("Authorization"), f"Bearer {KEY}")
@@ -213,7 +213,7 @@ class BrainTest(unittest.TestCase):
         self.assertEqual(self.hosts(), ["groq", "groq"])
 
     def test_next_service_answers_when_one_fails(self):
-        for failure in ((401, {}), (402, {}), (400, {}), (500, {}), URLError("offline"), TimeoutError()):
+        for failure in ((401, {}), (402, {}), (500, {}), URLError("offline"), TimeoutError()):
             with self.subTest(failure):
                 self.assertEqual(self.all_three(failure, failure, "Hello!", SAFE).text(said("Hi")), "Hello!")
                 self.assertEqual(self.hosts(), ["groq", "googleapis", "openrouter", "openrouter"])
@@ -244,13 +244,55 @@ class BrainTest(unittest.TestCase):
         self.assertEqual(self.hosts(), ["groq", "googleapis", "googleapis", "googleapis", "groq", "groq"])
 
     def test_short_limits_are_waited_for_once(self):
-        brain = self.brain((429, {"retry-after": "3"}), "Hello!", SAFE); brain.sleep = (waits := []).append
+        brain = self.brain(*[(429, {"retry-after": "3"})] * 3, "Hello!", SAFE); brain.sleep = (waits := []).append
         self.assertEqual((brain.text(said("Hi")), waits), ("Hello!", [5]))
         for wait, times in (("3", 2), ("60", 1)):  # not for ever, and not for a long one
-            brain = self.brain(*[(429, {"retry-after": wait})] * times); brain.sleep = (waits := []).append
+            brain = self.brain(*[(429, {"retry-after": wait})] * times * 3); brain.sleep = (waits := []).append
             with self.subTest(wait), self.assertRaises(VoiceError):
                 brain.text(said("Hi"))
-            self.assertEqual((len(waits), len(self.hosts())), (times - 1, times))
+            self.assertEqual((len(waits), len(self.hosts())), (times - 1, times * 3))
+
+    def test_the_groq_models_are_the_backup_of_each_other(self):
+        """Groq counts the limit of each model on its own."""
+        big, small, qwen, guard = "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "openai/gpt-oss-safeguard-20b"
+        models = lambda: [json.loads(request.data)["model"] for request in self.fake.requests]
+        for limit in ((429, {"retry-after": "60"}), (404, {}), (400, {})):  # also when a model is not there any more
+            for answers, used in ((["Hello!", SAFE], [big, guard]), ([limit, "Hello!", SAFE], [big, qwen, guard]), (["Hello!", limit, SAFE], [big, guard, small]),
+                                  (["Hello!", limit, limit, SAFE], [big, guard, small, qwen]), ([limit, limit, "Hello!", limit, SAFE], [big, qwen, small, guard, small])):
+                with self.subTest(limit=limit, used=used):
+                    self.assertEqual(self.brain(*answers).text(said("Hi")), "Hello!")
+                    self.assertEqual(models(), used)
+        limit = (429, {"retry-after": "60"})
+        brain = self.brain("{}", limit, "{}", limit, "{}"); brain.sleep = self.fail
+        self.assertEqual([brain.ask("notice", []) for _ in range(3)], ["{}"] * 3)
+        self.assertEqual(models(), [small, small, qwen, qwen, big])
+        brain = self.brain(*[(429, {"retry-after": "3"})] * 3); brain.sleep = self.fail  # the child waits for the answer, never for the notes
+        with self.assertRaises(VoiceError):
+            brain.ask("notice", [])
+
+    def test_the_long_part_stays_the_same_during_a_call(self):
+        long = []
+        for time_now, chat in (("16:10", said("Hi")), ("16:11", [*said("Hi"), {"role": "assistant", "text": "Hello!"}, *said("Why?")])):
+            self.brain("Hello!", SAFE).reply(chat, "English", about="Likes cats.", time_now=time_now)
+            messages = self.fake.body(0)["messages"]; long.append(messages[:2] if len(chat) > 1 else [messages[0], messages[-1]])
+            self.assertIn(time_now, messages[-3]["content"]); self.assertIn("spoken in English", messages[-2]["content"])
+        self.assertEqual(*long)
+
+    def test_what_the_child_does_now_stands_beside_the_time(self):
+        self.brain("Hello!", SAFE).reply(said("Hi"), about="Likes cats.", time_now="16:10", doing="The child is doing maths.")
+        first, now, _ = self.fake.body(0)["messages"]; self.assertEqual(now["content"], "For the child it is 16:10 now. The child is doing maths."); self.assertNotIn("maths", first["content"])
+
+    def test_the_error_tells_how_long_to_wait(self):
+        brain = self.brain((429, {"retry-after": "800"}), (429, {"retry-after": "14"}), (429, {"retry-after": "90"})); brain.sleep = self.fail
+        with self.assertRaises(VoiceError) as caught:
+            brain.text(said("Hi"))
+        self.assertEqual(caught.exception.wait, 14)  # the model that is ready first
+
+    def test_the_voice_may_begin_before_the_check(self):
+        for verdict, text in ((SAFE, "Hello!"), (UNSAFE, UNSURE["en"])):
+            told = []
+            reply = self.brain("[excited] Hello!", verdict).reply(said("Hi"), early=lambda *words: told.append((words, len(self.fake.requests))))
+            self.assertEqual((told, reply["text"]), ([(("Hello!", "excited"), 1)], text))  # told after one request, and what is not safe is not given
 
     def test_luna_is_first_and_groq_is_its_backup(self):
         brain = self.brain("Hello!", SAFE, (429, {}), "From Groq", SAFE, OPENAI_API_KEY="openai-key")

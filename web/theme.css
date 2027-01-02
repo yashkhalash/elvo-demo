@@ -6,12 +6,18 @@
 /* ---- The sky. Only transform and opacity move, so it stays smooth on a phone. */
 .sky{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .sky i{position:absolute;display:block}
-.cloud{left:-30%;width:220px;height:64px;border-radius:99px;background:#fff;opacity:.75;animation:sail 70s linear infinite}
-.cloud::before,.cloud::after{content:"";position:absolute;border-radius:50%;background:#fff}
-.cloud::before{left:34px;bottom:18px;width:88px;height:88px}.cloud::after{right:34px;bottom:14px;width:64px;height:64px}
+/* The clouds have a face, drawn by faces.js. They blink, and now and then they wiggle, so a child wants to tap them. The drawing stands out above the box of its cloud, and play.js counts that part as the cloud too. */
+.cloud{left:-30%;width:220px;height:64px;animation:sail 70s linear infinite}
+.cloud svg{position:absolute;left:0;bottom:-14px;width:220px;height:auto;overflow:visible;transform-origin:50% 90%;animation:hello 9s var(--late,0s) ease-in-out infinite}
+.cloud-edge{fill:#cfe3fb;stroke:#4a7fc9;stroke-width:5;stroke-linejoin:round}.cloud-top{fill:#fff}
+.cloud-eye{transform-box:fill-box;transform-origin:50% 55%;animation:blink 4.6s var(--late,0s) infinite}
+.cloud-lid{opacity:0;animation:lid 4.6s var(--late,0s) infinite}.cloud-oh{opacity:0}
 .cloud:nth-child(1){top:12%}
-.cloud:nth-child(2){top:30%;scale:.6;opacity:.6;animation-duration:95s;animation-delay:-40s}
-.cloud:nth-child(3){top:5%;scale:.8;opacity:.55;animation-duration:82s;animation-delay:-62s}
+.cloud:nth-child(2){--late:-1.7s;top:30%;scale:.6;animation-duration:95s;animation-delay:-40s}
+.cloud:nth-child(3){--late:-3.1s;top:5%;scale:.8;animation-duration:82s;animation-delay:-62s}
+@keyframes blink{0%,55%,61%,65%,71%,100%{transform:none;opacity:1}57%,59%,67%,69%{transform:scaleY(.1);opacity:0}}
+@keyframes lid{0%,56%,60%,66%,70%,100%{opacity:0}57%,59%,67%,69%{opacity:1}}
+@keyframes hello{0%,80%,100%{transform:none}84%{transform:scale(1.06,.93)}88%{transform:scale(.97,1.06) rotate(-3deg)}92%{transform:scale(1.02,.99) rotate(3deg)}96%{transform:rotate(-1deg)}}
 @keyframes sail{to{transform:translateX(190vw)}}
 .orb{bottom:-8%;width:18px;height:18px;border-radius:50%;background:#fff6cf;box-shadow:0 0 18px 8px #ffe9a8b3;animation:rise 15s ease-in infinite}
 .orb:nth-of-type(4){left:12%}.orb:nth-of-type(5){left:31%;scale:.6;animation-delay:-5s;animation-duration:19s}

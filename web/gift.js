@@ -41,7 +41,26 @@
       names: ['صاروخ', 'تاج', 'كوكب', 'حوت', 'كعكة صغيرة', 'دبدوب', 'قارب', 'ماسة', 'طائرة ورقية', 'حلزون', 'فراشة', 'نجمة الحظ'] },
   };
   root.giftWords = lang => TEXT[lang] || TEXT.en;
+  // Does the child ask for its gift, such as "open the gift" or "tap the box"? No AI is asked. shown: the box is on the page, so "open it" and "yes" are enough.
+  const any = words => new RegExp(`(?<![\\p{L}'])(?:${words})(?![\\p{L}'])`, 'u');
+  const THING = any("gifts?|presents?|box|surprise|prize|(?:le |la |l'|mon |ma )?(?:cadeaux?|bo[iî]te|paquet)|(?:ال|ب|بال)?(?:هديه|هديتي|علبه|صندوق|مفاجاه)");
+  const WANTS = any("open|opening|unwrap|tap|touch|press|click|show|see|give|get|want|have|where|where's|ouvr\\p{L}+|l'ouvr\\p{L}+|touche[rsz]?|appu\\p{L}+|tape[rsz]?|clique[rsz]?|déballe[rsz]?|montre|donne|veux|voir|où|[انت]?فتح\\p{L}*|المس\\p{L}*|اضغط\\p{L}*|اريد|اعط\\p{L}*|ارني|اين|وين");
+  const OPENS = any("open|unwrap|tap|touch|press|click|do it|ouvr\\p{L}+|l'ouvr\\p{L}+|touche|appuie|tape|clique|fais le|[انت]?فتح\\p{L}*|المس\\p{L}*|اضغط\\p{L}*");
+  const YES = /^(?:(?:yes|yeah|yep|sure|ok|okay|please|elvo|go|oui|ouais|d'accord|vas y|allez|s'il te plaît|نعم|اجل|هيا|يلا|حسنا|من فضلك)(?: |$))+$/u;
+  const STUCK = /(?<!\p{L})(?:can't|cannot|can not|(?:je )?(?:n'|j')?arrive pas|(?:ne )?peux pas|لا استطيع|لا اقدر|ما اقدر)(?!\p{L})/gu; // then it needs help, which is not a no
+  const LATER = any("not|no|never|\\p{L}+n't|later|tomorrow|wait|after|before|did|how|why|who|what|what's|when|non|ne|pas|n'\\p{L}+|jamais|plus tard|demain|après|avant|attends|comment|pourquoi|qui|quoi|quand|qu'\\p{L}+|لا|ليس|لم|لن|بعد|غدا|لاحقا|انتظر\\p{L}*|كيف|لماذا|ماذا|متي");
+  const OTHERS = any("mum|mom|mummy|mommy|dad|daddy|friends?|brother|sister|teacher|grandma|grandpa|him|her|them|birthday|maman|papa|amie?s?|frère|sœur|maîtresse|mamie|papi|anniversaire|امي|ابي|ماما|بابا|صديق\\p{L}*|اخي|اختي|عيد"); // a gift for somebody else
+  root.wantsGift = (text, shown = false) => {
+    const plain = text.toLowerCase().replace(/’/g, "'").replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/ +/g, ' ').trim();
+    const rest = plain.replace(STUCK, ' '), count = plain ? plain.split(' ').length : 0;
+    if (!count || count > 12 || LATER.test(rest) || OTHERS.test(rest)) return false;
+    return THING.test(plain) && (WANTS.test(plain) || count <= 3) || shown && count <= 7 && (OPENS.test(plain) || YES.test(plain));
+  };
+
   const TAPS = 3; // until the box opens
+  let help = null; // opens the box that is on the page now, as long as it is closed
+  // Elvo opens the box itself, because the child asked for it: it jumps on it, once for each tap. False when no closed box is there.
+  root.helpGift = () => Boolean(help?.());
   const make = (tag, name, text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; e.dir = 'auto'; return e; };
   function windowOf(name, words) {
     const box = make('dialog', `gift ${name}`), close = make('button', 'toy violet gift-close', words.thanks);
@@ -61,16 +80,16 @@
     stars.innerHTML = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i};--y:${10 + i * 37 % 78}%">${'★♥♪'[i % 3]}</i>`).join('');
     for (const e of [elvo, lights, stars]) e.ariaHidden = 'true';
     present.type = 'button'; present.setAttribute('aria-label', words.box); present.innerHTML = `${back}<span class="gift-thing">${root.giftPicture(at)}</span>${front}${lid}`;
-    let taps = 0, playing = null;
-    close.hidden = true; box.onclose = () => { clearInterval(playing); alive?.back(); box.remove(); closed(); };
-    const react = name => { elvo.classList.remove('peeks', 'jumps'); void elvo.offsetWidth; elvo.classList.add(name); };
+    let taps = 0, playing = null, helping = false;
+    close.hidden = true; box.onclose = () => { help = null; clearInterval(playing); alive?.back(); box.remove(); closed(); };
+    const react = name => { elvo.classList.remove('peeks', 'jumps', 'lands'); void elvo.offsetWidth; elvo.classList.add(name); };
     const middle = () => { const { left, top, width, height } = present.getBoundingClientRect(); return [left + width / 2, top + height * 0.4]; };
     present.onclick = () => {
       if (taps >= TAPS) return;
       taps++; present.classList.remove('shake'); void present.offsetWidth; present.style.setProperty('--taps', taps);
-      if (taps < TAPS) { present.classList.add('shake'); react(taps === 1 ? 'peeks' : 'jumps'); move(taps === 1 ? 'look' : 'giggle'); // first it is curious, then it cannot wait
+      if (taps < TAPS) { present.classList.add('shake'); if (!helping) { react(taps === 1 ? 'peeks' : 'jumps'); move(taps === 1 ? 'look' : 'giggle'); } // first it is curious, then it cannot wait
         root.party(...middle(), 14, box); sing(440 + taps * 130, 660 + taps * 130, 0.18); return; }
-      box.classList.add('opened'); box.classList.add(at % 2 ? 'to-right' : 'to-left'); present.disabled = true;
+      help = null; box.classList.add('opened'); box.classList.add(at % 2 ? 'to-right' : 'to-left'); present.disabled = true;
       let turn = 0; playing = setInterval(() => move(MOVES[NAMES[at]][turn++ % 3]), 3200); // it waits by itself while Elvo talks
       [0, 260, 620].forEach((wait, i) => setTimeout(() => { if (box.open) root.party(innerWidth * [0.5, 0.25, 0.75][i], innerHeight * [0.45, 0.35, 0.35][i], [90, 45, 45][i], box); }, wait));
       [523, 659, 784, 1047, 1319].forEach((tone, i) => sing(tone, tone, 0.4, 'sine', i * 0.1));
@@ -78,6 +97,12 @@
       close.hidden = false; close.focus({ preventScroll: true });
       opened();
     };
+    const jump = () => {
+      if (!box.open || taps >= TAPS) return; // closed, or the child was faster
+      react('lands'); move('cheer');
+      setTimeout(() => { if (box.open && taps < TAPS) { present.onclick(); setTimeout(jump, 550); } }, 450); // when it lands, see gift-land in kids.css
+    };
+    help = () => { if (!helping) { helping = true; setTimeout(jump, 900); } return true; }; // the box has to land first
     scene.append(elvo, present); box.append(lights, stars, title, text, scene, close); box.showModal(); present.focus({ preventScroll: true });
     root.party(innerWidth / 2, innerHeight * 0.3, 40, box);
     return true;

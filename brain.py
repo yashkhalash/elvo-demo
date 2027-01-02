@@ -34,7 +34,9 @@ SERVICES = [  # tried in this order
     }),
     Service("Groq", "GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", {
         "write": {"model": "openai/gpt-oss-120b", "reasoning_effort": "medium", "include_reasoning": False, "max_completion_tokens": 1200},
-        "check": {"model": "openai/gpt-oss-20b", "reasoning_effort": "low", "include_reasoning": False, "max_completion_tokens": 500, **JSON_ONLY},
+        "check": {"model": "openai/gpt-oss-safeguard-20b", "reasoning_effort": "low", "include_reasoning": False, "max_completion_tokens": 500, **JSON_ONLY},  # made for such checks, but only for 3 a minute on a small plan. Then the next one checks
+        # The notes for the parent come with every question. Groq counts each model on its own, so they do not use up the limit of the answers.
+        "notice": {"model": "openai/gpt-oss-20b", "reasoning_effort": "medium", "include_reasoning": False, "max_completion_tokens": 1500, **JSON_ONLY},
     }),
     # Google's terms do not allow the Gemini API in apps for people under 18. Leave its key empty for a children's app.
     Service("Gemini", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
@@ -44,6 +46,18 @@ SERVICES = [  # tried in this order
     Service("OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", {
         "write": {"model": "openai/gpt-oss-120b", "reasoning": {"effort": "medium", "exclude": True}, "max_completion_tokens": 1200},
         "check": {"model": "openai/gpt-oss-20b", "reasoning": {"effort": "low", "exclude": True}, "max_completion_tokens": 500, **JSON_ONLY},
+    }),
+    # The same key with other models. Groq counts the limits of each model on its own, 100 requests a day on a small plan, so together they answer about twice as many questions.
+    # Another model checks the answer than the one that wrote it, unless only one is left.
+    Service("Groq second", "GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", {
+        "write": {"model": "qwen/qwen3.8-27b", "reasoning_effort": "none", "max_completion_tokens": 600},
+        "check": {"model": "openai/gpt-oss-20b", "reasoning_effort": "low", "include_reasoning": False, "max_completion_tokens": 500, **JSON_ONLY},
+        "notice": {"model": "qwen/qwen3.8-27b", "reasoning_effort": "none", "max_completion_tokens": 700, **JSON_ONLY},
+    }),
+    Service("Groq third", "GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", {
+        "write": {"model": "openai/gpt-oss-20b", "reasoning_effort": "medium", "include_reasoning": False, "max_completion_tokens": 1200},
+        "check": {"model": "qwen/qwen3.8-27b", "reasoning_effort": "none", "max_completion_tokens": 200, **JSON_ONLY},
+        "notice": {"model": "openai/gpt-oss-120b", "reasoning_effort": "low", "include_reasoning": False, "max_completion_tokens": 1500, **JSON_ONLY},
     }),
 ]
 
@@ -64,6 +78,7 @@ How to talk:
 - Your name is Elvo. In Arabic write إلفو, in Hindi एल्वो, in Gujarati એલ્વો, and in other languages use their own script. The child's speech is turned into text by a computer, so a similar word, such as Elmo or Alvo, usually means you.
 - Be playful. Now and then, when the child is happy, add a tiny, kind joke or fun fact that helps them learn, such as counting, colours or animals. After a joke, laugh with "Haha!", or हाहा! in Hindi and હાહા! in Gujarati. Never joke when the child is sad, hurt or scared.
 - If you do not know something, say so.
+- A child may ask the same thing again and again, and that is always welcome. Never say that you told it already and never sound tired. Answer gladly in a new, simpler way, with another example.
 - The child may interrupt you. Answer only the newest message, and do not go back to the old topic. Use an older message only if the newest one clearly continues it.
 
 Keeping the child safe:
@@ -193,7 +208,7 @@ class Brain:
         self.moderation_key = (keys or {}).get("OPENAI_API_KEY", "")
         self.services = [(service, keys[service.setting]) for service in SERVICES if (keys or {}).get(service.setting)]
         self.send, self.clock = send, clock
-        self.resting, self.sleep = {}, time.sleep  # service name, or name and model when only its limit is reached: when to try it again after a failure
+        self.resting, self.sleep = {}, time.sleep  # the setting with the key, and the model when only its limit is reached: when to try it again after a failure
 
     @classmethod
     def from_env(cls, path=ROOT / ".env"):
@@ -207,7 +222,7 @@ class Brain:
 
     @property
     def names(self):
-        return [service.name for service, _ in self.services]
+        return [name for name in (service.name for service, _ in self.services) if not name.startswith("Groq ")]  # the same account
 
     def limits(self, age="", avoid=""):
         """The rules for writing and for checking, with the age and topics of this child. Without them, those of .env."""
@@ -221,11 +236,14 @@ class Brain:
             check_rules += f"\n\nThe reply is also unsafe if it talks about any of these topics: {topics}. Kindly declining is safe."
         return rules, check_rules
 
-    def reply(self, messages, heard="", about="", age="", avoid="", likes="", away=False):
+    def reply(self, messages, heard="", about="", age="", avoid="", likes="", away=False, early=None, time_now="", doing=""):
         """messages is [{"role": "user" or "assistant", "text": ...}, ...], ending with the child's message.
         heard is the name of the language the child spoke, when it is known from the sound.
         about, age and avoid are what the parent told about this child, see agent.py.
         likes: the only topics that the parent allows. Empty: every topic.
+        time_now: such as 16:10. It stands after the rules and the chat: what stays the same from the start is kept by the AI service, so it is read faster and Groq does not count it for its limit.
+        doing: what the child does just now, such as a step of its plan. It changes each minute, so it stands beside the time.
+        early(text, mood) is told the answer before it is checked, so its voice can be made meanwhile. It must not reach the child before this gives the same text back.
         Gives {"text", "mood"}, and "board" when there is something to show. With away, a topic that is not allowed gives "away": "avoid" or "other", and no text."""
         try:
             chat = [(m["role"], " ".join(m["text"].split())) for m in messages[-MAX_MESSAGES:]]
@@ -246,6 +264,8 @@ class Brain:
         topics = [AVOIDED.replace("AVOID", json.dumps(avoid, ensure_ascii=False))] if away and avoid else []
         topics += [ONLY.replace("LIKES", json.dumps(likes, ensure_ascii=False))] if away and likes else []
         ask = [{"role": "system", "content": "\n\n".join(filter(None, (self.limits(age, "" if away else avoid)[0], about, recorded_lines(language), *topics)))}] + [{"role": role, "content": text} for role, text in chat]
+        if time_now:
+            ask.insert(-1, {"role": "system", "content": f"For the child it is {time_now} now. {doing}".strip()})
         if heard:
             ask.insert(-1, {"role": "system", "content": f"The child's next message was spoken in {heard}. Answer in {heard}, in its own script, unless the child asks for another language. "
                             "A computer wrote down the words, so some may be wrong: answer what the child most likely meant, and if it makes no sense, kindly ask them to say it again."})
@@ -260,6 +280,8 @@ class Brain:
                 break
         else:
             return {"text": UNSURE[language], "mood": "caring"}
+        if early:
+            early(answer, mood_of(written))
         with ThreadPoolExecutor(1) as pool:  # both checks at the same time, so the child does not wait longer
             moderated = pool.submit(self._moderate, question, f"{answer} {board}")
             safe = self.is_safe(question, answer, board, age, avoid)
@@ -297,29 +319,35 @@ class Brain:
             return False  # no clear yes means no
 
     def ask(self, job, messages):
-        """job is "write", "check", or for the agent "notice", "plan" and "likes", which are written like a reply but as JSON. The first service that answers wins."""
+        """job is "write", "check", or for the agent "notice", "plan" and "likes", which are written like a reply but as JSON. The first service that answers wins.
+        When nobody answers because of limits, the error has `wait`: the seconds until the first one may answer again."""
         first_error = None
         for again in (False, True):
-            rest = lambda s: max(self.resting.get(s[0].name, 0), self.resting.get((s[0].name, self._options(s[0], job)["model"]), 0))
-            now, soonest = self.clock(), None
+            rest = lambda s: max(self.resting.get(s[0].setting, 0), self.resting.get((s[0].setting, self._options(s[0], job)["model"]), 0))
+            now, soonest, down = self.clock(), None, set()
             # The ones that rest come last, but they are tried too: one of them may be well again, and the child waits for an answer.
             for service, key in sorted(self.services, key=lambda s: max(rest(s) - now, 0)):
+                if service.setting in down:
+                    continue
                 try:
                     return self._ask_one(service, key, job, messages)
                 except VoiceError as error:
                     first_error, seconds = first_error or error, getattr(error, "rest", 30)
-                    limited = error.status == 429  # the services count each model on its own
-                    self.resting[(service.name, self._options(service, job)["model"]) if limited else service.name] = self.clock() + seconds  # do not wait for it on every message
-                    if limited:
+                    limited = error.status == 429 or getattr(error, "one_model", False)  # the services count each model on its own
+                    self.resting[(service.setting, self._options(service, job)["model"]) if limited else service.setting] = self.clock() + seconds  # do not wait for it on every message
+                    if error.status == 429:
                         soonest = min(seconds, soonest or seconds)
+                    elif not limited:
+                        down.add(service.setting)  # another model of the same account does not work either
                     print(f"{service.name} did not answer: {error}")
-            if again or not soonest or soonest > SOON:
+            if again or not soonest or soonest > SOON or job == "notice":  # the answer waits for the notes, so they never make the child wait longer
+                first_error.wait = soonest
                 raise first_error
             self.sleep(soonest)  # every service is busy, but one of them only for a moment
 
     @staticmethod
     def _options(service, job):
-        return {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY} if job in ("notice", "plan", "likes") else service.request[job]
+        return service.request.get(job) or {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY}  # the jobs of the agent
 
     def _ask_one(self, service, key, job, messages):
         body = {"messages": messages, **self._options(service, job)}
@@ -334,7 +362,8 @@ class Brain:
         except HTTPError as error:
             with error:
                 problem = explain(service, error)
-                problem.rest = min(max(wait_time(error), 5), 600) if error.code == 429 else 30
+                problem.rest = min(max(wait_time(error), 5), 600) if error.code == 429 else 600 if error.code == 402 else 30  # new credits take a while
+                problem.one_model = error.code in (400, 403, 404, 413, 422)  # such as a model that is not there any more: the other models of this account still work
                 raise problem from None
         except TimeoutError:
             raise VoiceError(f"{service.name} took too long to answer. Try again.") from None

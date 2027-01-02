@@ -86,6 +86,31 @@
    "عذرًا، شردت قليلًا! هل تقول ذلك مرة أخرى؟"
   ]
  },
+ "thinking": {
+  "en": [
+   "Hmm, let me think a little more!"
+  ],
+  "fr": [
+   "Hmm, je réfléchis encore un petit peu !"
+  ],
+  "ar": [
+   "همم، دعني أفكر قليلًا بعد!"
+  ]
+ },
+ "tired": {
+  "en": [
+   "My head needs a little rest, but I am right here with you!",
+   "My head is still resting. You did nothing wrong! Ask me again in a little while."
+  ],
+  "fr": [
+   "Ma tête a besoin d'un petit repos, mais je suis là avec toi !",
+   "Ma tête se repose encore. Tu n'as rien fait de mal ! Redemande-moi dans un petit moment."
+  ],
+  "ar": [
+   "رأسي يحتاج إلى راحة قصيرة، لكنني هنا معك!",
+   "رأسي ما زال يرتاح. أنت لم تخطئ أبدًا! اسألني مرة أخرى بعد قليل."
+  ]
+ },
  "waiting": {
   "en": [
    "Take your time. I am right here when you are ready!",
@@ -212,6 +237,16 @@
    "أحسنت! أنهيت خطوة أخرى!"
   ]
  },
+  "feel_ask": {
+    "en": ["How do you feel today? Happy, excited, calm, tired, worried, sad, or angry? Tell me, or tap a face!"],
+    "fr": ["Comment te sens-tu aujourd'hui ? Joie, énergie, calme, fatigue, souci, tristesse, ou colère ? Dis-le-moi, ou touche un visage !"],
+    "ar": ["كيف تشعر اليوم؟ سعادة، حماس، هدوء، تعب، قلق، حزن، أم غضب؟ أخبرني، أو اضغط على وجه!"]
+  },
+  "feel_again": {
+    "en": ["Oh, I did not hear that well! Say it again, or tap a face!"],
+    "fr": ["Oh, je n'ai pas bien entendu ! Dis-le encore, ou touche un visage !"],
+    "ar": ["أوه، لم أسمع جيدًا! قلها مرة أخرى، أو اضغط على وجه!"]
+  },
   "feel_happy": {
     "en": ["You feel happy, and that makes me happy too! What made you smile today?"],
     "fr": ["Tu es de bonne humeur, et moi aussi maintenant ! Qu'est-ce qui t'a fait sourire aujourd'hui ?"],
@@ -286,5 +321,95 @@
     "en": ["I am so happy to see you again! What shall we talk about?"],
     "fr": ["Je suis tellement contente de te revoir ! On parle de quoi ?"],
     "ar": ["أنا سعيدة جدًا برؤيتك من جديد! عمّ نتحدث؟"]
+  },
+  "go_snack": {
+    "en": ["Yummy time! Eat slowly, and drink some water too. Tell me when you are done!"],
+    "fr": ["C'est l'heure de se régaler ! Mange doucement, et bois un peu d'eau. Dis-moi quand tu as fini !"],
+    "ar": ["وقت الأكل اللذيذ! كل ببطء واشرب بعض الماء. أخبرني عندما تنتهي!"]
+  },
+  "go_rest": {
+    "en": ["Let's rest together. Breathe in slowly, and breathe out. I stay right here with you!"],
+    "fr": ["On se repose ensemble. Inspire doucement, puis souffle. Je reste là, avec toi !"],
+    "ar": ["لنسترح معًا. خذ نفسًا ببطء، ثم أخرجه. أنا باقية هنا معك!"]
+  },
+  "go_homework": {
+    "en": ["Let's do it together! Begin with the easiest one. If something is hard, ask me, and I will help you!"],
+    "fr": ["On le fait ensemble ! Commence par le plus facile. Si c'est difficile, demande-moi, et je t'aide !"],
+    "ar": ["لنفعلها معًا! ابدأ بالأسهل. إذا كان شيء صعبًا فاسألني، وسأساعدك!"]
+  },
+  "go_revision": {
+    "en": ["Let's learn together! Read a little, then tell me what you remember. I want to learn it too!"],
+    "fr": ["On apprend ensemble ! Lis un peu, puis raconte-moi ce que tu as retenu. Moi aussi, je veux apprendre !"],
+    "ar": ["لنتعلم معًا! اقرأ قليلًا، ثم أخبرني بما تتذكره. أنا أيضًا أريد أن أتعلم!"]
+  },
+  "go_sport": {
+    "en": ["Let's move! Warm up first, then give your best. I am cheering for you!"],
+    "fr": ["On bouge ! Échauffe-toi d'abord, puis donne tout. Je t'encourage !"],
+    "ar": ["هيا نتحرك! قم بالإحماء أولًا، ثم ابذل جهدك. أنا أشجعك!"]
+  },
+  "go_play": {
+    "en": ["Here we go! Have lots of fun, and tell me all about it when you are done!"],
+    "fr": ["C'est parti ! Amuse-toi bien, et raconte-moi tout quand tu as fini !"],
+    "ar": ["هيا بنا! استمتع كثيرًا، واحكِ لي كل شيء عندما تنتهي!"]
+  },
+  "go_family": {
+    "en": ["Time with your family, how lovely! Enjoy it, and tell me about it when you are done!"],
+    "fr": ["Un moment en famille, comme c'est chouette ! Profites-en, et raconte-moi après !"],
+    "ar": ["وقت مع عائلتك، ما أجمله! استمتع به، واحكِ لي عنه عندما تنتهي!"]
+  },
+  "step_half": {
+    "en": ["You are halfway there! You are doing so well!"],
+    "fr": ["Tu es déjà à la moitié ! Tu te débrouilles très bien !"],
+    "ar": ["وصلت إلى النصف! أنت تقوم بعمل رائع!"]
+  },
+  "step_over": {
+    "en": ["The time is over! Did you finish it? If not, that is okay, you can have a little more time."],
+    "fr": ["Le temps est fini ! Tu as terminé ? Sinon, ce n'est pas grave, tu peux avoir encore un peu de temps."],
+    "ar": ["انتهى الوقت! هل أنهيتها؟ إن لم تنتهِ فلا بأس، يمكنك أخذ وقت إضافي."]
+  },
+  "step_more": {
+    "en": ["Okay, five more minutes! No hurry. I am right here with you!"],
+    "fr": ["D'accord, encore cinq minutes ! Prends ton temps. Je suis là, avec toi !"],
+    "ar": ["حسنًا، خمس دقائق أخرى! لا تستعجل. أنا هنا معك!"]
+  },
+  "step_time": {
+    "en": ["It is time for the next step of our plan!"],
+    "fr": ["C'est l'heure de la prochaine étape de notre plan !"],
+    "ar": ["حان وقت الخطوة التالية من خطتنا!"]
+  },
+  "open_step": {
+    "en": ["We are in the middle of our plan, and I am right here to help you!"],
+    "fr": ["On est au milieu de notre plan, et je suis là pour t'aider !"],
+    "ar": ["نحن في منتصف خطتنا، وأنا هنا لأساعدك!"]
+  },
+  "plan_changing": {
+    "en": ["Good that you told me! I will ask your parents if we can change our plan."],
+    "fr": ["Merci de me l'avoir dit ! Je vais demander à tes parents si on peut changer notre plan."],
+    "ar": ["جيد أنك أخبرتني! سأسأل والديك إن كان يمكننا أن نغيّر خطتنا."]
+  },
+  "plan_change": {
+    "en": ["I have an idea to change our plan, and I am asking your parents. Until they answer, we go on like before!"],
+    "fr": ["J'ai une idée pour changer notre plan, et je demande à tes parents. En attendant, on continue comme avant !"],
+    "ar": ["عندي فكرة لتغيير خطتنا، وأنا أسأل والديك. حتى يجيبا، نكمل كما كنا!"]
+  },
+  "plan_changed": {
+    "en": ["Your parents said yes! Our plan is changed now. Look, here it goes on!"],
+    "fr": ["Tes parents ont dit oui ! Notre plan a changé. Regarde, ça continue ici !"],
+    "ar": ["وافق والداك! تغيّرت خطتنا الآن. انظر، نكمل من هنا!"]
+  },
+  "plan_kept": {
+    "en": ["Your parents want to keep our plan as it is, and that is okay. Let's go on together!"],
+    "fr": ["Tes parents veulent garder notre plan comme il est, et c'est très bien. On continue ensemble !"],
+    "ar": ["يريد والداك أن تبقى خطتنا كما هي، وهذا جيد. لنكمل معًا!"]
+  },
+  "show_me": {
+    "en": ["Now you! Can you show me how you would do it?"],
+    "fr": ["À toi ! Tu me montres comment tu ferais ?"],
+    "ar": ["دورك الآن! كيف ستفعلها أنت؟"]
+  },
+  "plan_first": {
+    "en": ["We have a plan already! Let's finish it first. After that, we can make a new one together!"],
+    "fr": ["On a déjà un plan ! Finissons-le d'abord. Après, on pourra en faire un nouveau ensemble !"],
+    "ar": ["لدينا خطة بالفعل! لننهها أولًا. بعد ذلك يمكننا أن نضع خطة جديدة معًا!"]
   }
 }

@@ -18,7 +18,7 @@ const fired = [], shapes = [];
 class Rive {
   constructor(options) { queueMicrotask(options.onLoad); }
   stateMachineInputs() {
-    const names = ['wave', 'nod', 'shake', 'open', 'offer', 'offer left', 'shrug', 'lean', 'cheer', 'idea', 'beat left', 'beat right', 'giggle', 'wink', 'look', 'umbrella'];
+    const names = ['wave', 'nod', 'shake', 'open', 'offer', 'offer left', 'shrug', 'lean', 'cheer', 'idea', 'beat left', 'beat right', 'giggle', 'wink', 'look', 'umbrella', 'step left', 'step right'];
     return [{ name: 'mode' }, { name: 'mood' }, { name: 'mouth', set value(v) { shapes.push([clock, v]); } }, ...names.map(name => ({ name, fire: () => fired.push([name, clock / 1000]) }))];
   }
   resizeDrawingSurfaceToCanvas() {}
@@ -53,6 +53,10 @@ require(path.join(__dirname, '../web/character.js'));
   // The rain does not wait: the umbrella comes in the middle of another move, and nothing else moves the arms until it is closed.
   run(3000); fired.length = 0; elvo.setMode('still'); elvo.gesture('cheer'); run(300); elvo.gesture('umbrella'); run(3000); elvo.gesture('nod'); assert.deepEqual(fired.map(([name]) => name), ['cheer', 'umbrella']);
   run(4000); elvo.gesture('nod'); assert.equal(fired.at(-1)[0], 'nod'); run(3000); elvo.setMode('talking');
+
+  // It can walk while it talks with its hands, but not while it jumps or under the umbrella
+  for (const [name, can] of [['open', true], ['cheer', false], ['umbrella', false]]) { run(7000); elvo.setMode('still'); elvo.gesture(name); fired.length = 0; assert.equal(elvo.step('step left'), can, name); assert.equal(fired.length, Number(can)); }
+  run(7000); elvo.setMode('talking');
 
   // Nothing goes on after the talk was stopped.
   fired.length = 0; begin = clock / 1000;

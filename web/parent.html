@@ -87,6 +87,8 @@ main{display:grid;gap:20px;width:100%;max-width:1720px;margin:0 auto;padding:22p
 .told b{display:block;font:600 19px/1.25 Fredoka,Nunito,sans-serif;overflow-wrap:anywhere}.told small{display:block;font-size:15px;color:var(--soft)}
 .told .told-kind{display:inline-block;margin-bottom:3px;padding:2px 11px;border-radius:99px;background:var(--lilac);color:var(--ink);font-weight:700;font-size:13px}
 .told-buttons{display:flex;gap:10px}.told-buttons .toy{min-height:48px;padding:0 20px;font-size:17px}
+.change-line{margin:0 0 14px;overflow-wrap:anywhere}.change-line[hidden]{display:none}.change-line b{display:block;font:600 14px/1.4 Fredoka,Nunito,sans-serif;color:var(--violet)}.change-line.gone{margin-top:14px;color:var(--soft)}.change-line.gone span{text-decoration:line-through}.change h3{margin:0 0 8px}.change{grid-column:1/-1;box-shadow:0 0 0 3px var(--glow-deep),0 10px 26px #7d52bd1f}.change[hidden]{display:none}
+.notices .status{justify-self:end;padding:4px 12px;border-radius:99px;background:#d9f0dc;color:#24573a;font:600 14px/1.3 Fredoka,Nunito,sans-serif}.notices .hard{background:#fff8e6}.notices .hard .status{background:#ffe3b0;color:#6b4300}
 .adds{margin:18px 0 0;padding:11px 16px;border-radius:18px;background:#fff3d6;font-weight:700;font-size:15px}.adds[hidden]{display:none}
 /* Plan */
 .plan .status{display:inline-block;margin-bottom:10px;padding:5px 14px;border-radius:99px;background:#fff3d6;font:600 15px/1.3 Fredoka,Nunito,sans-serif}
@@ -372,6 +374,14 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
         <button type="button" class="tile" id="tile-exam" style="--tint:#fce9f3"><i aria-hidden="true">🧠</i><b id="count-exam"></b><span data-t="tileExam"></span></button>
       </div>
       <section class="card told" id="told" aria-labelledby="told-title" hidden><h2 id="told-title" dir="auto"></h2><p class="muted" data-t="toldText"></p><ul id="told-list"></ul></section>
+      <section class="card plan change" id="change" aria-labelledby="change-title" hidden><h2 id="change-title" data-t="change"></h2><p class="muted" id="change-text" dir="auto"></p>
+        <div class="why"><b data-t="changeWhy"></b><span id="change-why" dir="auto"></span></div>
+        <div class="why"><b data-t="why"></b><span id="change-reason" dir="auto"></span></div>
+        <p class="change-line" id="change-keeps"><b data-t="changeStays"></b> <span id="change-keeps-list" dir="auto"></span></p>
+        <h3><span data-t="changeNew"></span>: <span id="change-name" dir="auto"></span></h3><ol class="steps" id="change-steps"></ol>
+        <p class="change-line gone" id="change-drops"><b data-t="changeGone"></b> <span id="change-drops-list" dir="auto"></span></p>
+        <p class="adds" id="change-adds" dir="auto" hidden></p>
+        <div class="answer"><button type="button" class="toy yes" id="change-yes" data-t="yes"></button><button type="button" class="toy no" id="change-no" data-t="no"></button><button type="button" class="toy" id="change-edit" data-t="editPlan"></button></div></section>
       <section class="card plan" id="plan">
         <div class="thinking" id="thinking" role="status" hidden><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-t="thinking"></span></div>
         <div id="plan-none"><h2 id="none-title"></h2><p class="muted" id="none-text" dir="auto"></p></div>
@@ -410,6 +420,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
         <div id="quiet" hidden><h3 data-t="quietTitle"></h3><p class="muted" id="quiet-none" data-t="quietNone"></p><ul id="quiet-days"></ul></div>
         <div class="activity-foot"><p class="muted"><span id="activity-sum"></span><small id="activity-said"></small><small data-t="tapDay"></small><small id="remind-text" role="status"></small></p><button type="button" class="toy glow" id="remind"></button></div></section>
       <section class="card" aria-labelledby="week-title"><h2 id="week-title"></h2><p class="muted" id="week-from" dir="auto"></p><ol class="week" id="week"></ol><p class="week-note" id="week-note" dir="auto" hidden><b id="week-day"></b> <span id="week-text"></span></p></section>
+      <section class="card wide" aria-labelledby="learning-title"><h2 id="learning-title" data-t="learning"></h2><p class="muted" data-t="learningText"></p><p class="muted" id="learning-none" data-t="learningNone"></p><ul class="notices learning" id="learning"></ul></section>
       <section class="card wide"><h2 data-t="completedPlans"></h2><p class="muted" id="completed-none" data-t="completedNone"></p><ol class="completed" id="completed" hidden></ol></section>
     </div>
 
@@ -570,6 +581,7 @@ select{appearance:none;-webkit-appearance:none;padding-right:38px;background:#ff
   <div class="answer"><button type="button" class="toy yes" id="sure-no" data-t="sureNo" autofocus></button><button type="button" class="toy" id="sure-yes" data-t="sureYes"></button></div>
 </dialog>
 <div class="toasts" id="toasts" role="status"></div>
+<script src="seal.js"></script>
 <script src="faces.js"></script>
 <script src="buttons.js"></script>
 <script src="parent.js"></script>

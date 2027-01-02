@@ -12,7 +12,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from brain import SERVICES, explain, scripts
+from brain import SERVICES, explain, scripts, wait_time
 from live import Live
 from speakers import problem
 from voice import MAX_LETTERS, VoiceError, language_of, open_url
@@ -20,7 +20,7 @@ from voice import explain as explain_elevenlabs
 
 GROQ = next(service for service in SERVICES if service.name == "Groq")
 API = "https://api.groq.com/openai/v1/audio/transcriptions"
-MODEL = "whisper-large-v3-turbo"  # only the backup: in our test it often took short Hindi and Gujarati for other languages
+MODEL, OTHER_MODEL = "whisper-large-v3-turbo", "whisper-large-v3"  # Groq counts each on its own (100 requests a day without a paid plan), so the second one goes on when the first has reached its limit. Only the backup: in our test it often took short Hindi and Gujarati for other languages
 SCRIBE_API = "https://api.elevenlabs.io/v1/speech-to-text"
 SCRIBE = "scribe_v2"
 INWORLD_API = "https://api.inworld.ai/stt/v1/transcribe"
@@ -87,6 +87,7 @@ class Ears:
         self.key, self.send, self.scribe_key, self.clock = key, send, scribe_key, clock
         self.inworld_key = inworld_key  # with it, Inworld listens instead of ElevenLabs
         self.lives, self.lock = {}, threading.Lock()  # what children are saying right now: {id: [Live, last used]}
+        self.full = {}  # a model of Whisper that has reached its limit: when to try it again
         self.resting = 0  # when to try the first service again after a failure
 
     def hear(self, sound, kind, before="", only=None):
@@ -277,7 +278,18 @@ class Ears:
     # ---- Whisper on Groq
 
     def _whisper(self, sound, kind, only=None, wait=20):
-        body, content_type = form({"model": MODEL, "response_format": "verbose_json", "temperature": "0"} | ({"language": only} if only else {}), f"speech.{KINDS[kind]}", sound, kind)
+        now = self.clock()
+        for model in sorted((MODEL, OTHER_MODEL), key=lambda model: max(self.full.get(model, 0) - now, 0)):  # the one that may answer first
+            try:
+                return self._ask_whisper(model, sound, kind, only, wait)
+            except VoiceError as error:
+                if error.status != 429:
+                    raise
+                self.full[model], problem = now + getattr(error, "rest", 30), error
+        raise problem
+
+    def _ask_whisper(self, model, sound, kind, only, wait):
+        body, content_type = form({"model": model, "response_format": "verbose_json", "temperature": "0"} | ({"language": only} if only else {}), f"speech.{KINDS[kind]}", sound, kind)
         try:
             request = Request(API, body, {
                 "Content-Type": content_type, "Authorization": f"Bearer {self.key}", "User-Agent": "cartoon-chat/1.0",
@@ -295,7 +307,9 @@ class Ears:
             with error:
                 if error.code == 400:
                     return {"text": "", "language": ""}  # too short or not a sound
-                raise explain(GROQ, error) from None
+                problem = explain(GROQ, error)
+                problem.rest = min(max(wait_time(error), 5), 600)
+                raise problem from None
         except TimeoutError:
             raise VoiceError("Groq took too long to listen. Try again.") from None
         except OSError:

@@ -1,5 +1,6 @@
 """The character's voice: speech with mouth shapes from the service in VOICE_SERVICE, or a silent demo when there is no key."""
 
+import array
 import base64
 import hashlib
 import io
@@ -7,6 +8,7 @@ import json
 import os
 import queue
 import re
+import sys
 import threading
 import unicodedata
 import wave
@@ -26,6 +28,7 @@ DEFAULT_VOICE = "g7LVvkPWALzPxOQbF6OE"  # "Jade - Upbeat and Natural", an Eleven
 MAX_LETTERS = 300
 FIXED = ROOT / "fixed_lines"  # the sound of the lines that never change
 MAX_KEPT = 400  # fixed lines kept, about 0.3 MB each
+QUIET = 250  # a sample of raw sound below this is silence, of 32767
 SOUND = "pcm_24000"  # raw sound, so each piece can be played as soon as it arrives
 
 
@@ -312,6 +315,31 @@ def seconds(pieces):
     return sum(len(base64.b64decode(part["audio"])) / 2 / rate_of(part) for part in pieces)
 
 
+def tight(speech):
+    """These pieces without the silence at their end, because the next words follow. Recorded lines end with about a third of a second of it, and a child hears a break."""
+    held = []  # what is silent so far
+    for part in speech:
+        if not part["format"].startswith("pcm_"):
+            yield part
+            continue
+        data = base64.b64decode(part["audio"])
+        sound = array.array("h", data[:len(data) // 2 * 2])
+        if sys.byteorder == "big":
+            sound.byteswap()
+        end = next((i for i in range(len(sound), 0, -1) if abs(sound[i - 1]) > QUIET), 0)
+        if end:
+            yield from held
+            held = []
+            cut = end + rate_of(part) * 3 // 25  # a short breath stays
+            if cut < len(sound):
+                yield {**part, "audio": base64.b64encode(data[:cut * 2]).decode()}
+                held.append({**part, "audio": base64.b64encode(data[cut * 2:]).decode()})
+                continue
+            yield part
+        else:
+            held.append(part)
+
+
 def split_recorded(text):
     """The text in parts: [(words, True if they are a recorded phrase), ...]."""
     if text in RECORDED:
@@ -451,14 +479,16 @@ class Voice:
         parts = [(text, True)] if keep else split_recorded(text)
         language = language_of(text)  # of the whole text, because a part may be too short to tell
         begin, before = 0, []  # when this part starts, and the mouth shapes before it
-        for words, recorded in parts:
+        for i, (words, recorded) in enumerate(parts, 1):
             pieces = []
-            for part in self._part(words, recorded, mood, language):
+            said = self._part(words, recorded, mood, language)
+            for part in said if i == len(parts) else tight(said):
                 pieces.append(part)
                 yield {**part, "mouths": before + [[round(at + begin, 3), shape] for at, shape in part["mouths"]]} if begin else part
             if len(parts) > 1 and pieces:
-                before = before + [[round(at + begin, 3), shape] for at, shape in pieces[-1]["mouths"]]
-                begin += seconds(pieces)
+                long = seconds(pieces)
+                before = before + [[round(at + begin, 3), shape] for at, shape in pieces[-1]["mouths"] if at <= long]
+                begin += long
 
     def _part(self, text, keep, mood, language):
         if keep and (saved := self._kept(text)) is not None:

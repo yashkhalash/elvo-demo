@@ -78,7 +78,9 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(ears.live(ID, 2, b"", 16000, only="en", end="yes"), {"text": "Hello there.", "language": "English"})
         config = service.sent[0]["transcribeConfig"]
         self.assertEqual((config["sampleRateHertz"], config["language"]), (16000, "en"))
-        self.assertEqual(b"".join(base64.b64decode(m["audioChunk"]["content"]) for m in service.sent if "audioChunk" in m), b"\0\0" * 10 + big)
+        chunks = [base64.b64decode(m["audioChunk"]["content"]) for m in service.sent if "audioChunk" in m]
+        self.assertEqual(b"".join(chunks), b"\0\0" * 10 + big)
+        self.assertLessEqual(max(map(len, chunks)), 16000 * 2)  # Inworld stops the talk for a piece of more than a second
         self.assertIn(b"Authorization: Basic secret", service.head)
         self.assertEqual(ears.lives, {})
 

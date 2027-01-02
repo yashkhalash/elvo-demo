@@ -12,7 +12,7 @@
   const HABITS = {
     idle: [['look', 'wink', 'look', 'giggle', 'lean'], 6, 11],
     listening: [['nod', 'nod', 'lean', 'look'], 3, 6],
-    thinking: [['idea', 'look', 'lean'], 3, 5],
+    // thinking: the hand stays at the chin, see "think" in build_riv.py
     talking: [['beat left', 'beat right', 'open', 'offer', 'offer left', 'nod'], 3, 4.5],
   };
   // Seconds from the start of a gesture until its main point, such as the hand at its highest, as in build_riv.py.
@@ -156,6 +156,8 @@
           ready({
             gestures: Object.keys(GESTURES),
             gesture,
+            // One step to the side, see walk.js. False when it cannot walk now: it jumps or holds the umbrella, or the device asks for less movement.
+            step(name) { if (calm.matches || !input[name] || left() && ['umbrella', 'cheer'].includes(playing)) return false; input[name].fire(); return true; },
             setMode(m) { mode = m; pose(); relax(); habit(); },
             // Moves along with these words. The main point of each gesture comes on its word, by the clock of the voice, so it also fits when
             // the sound comes late. voice: { time, end, mouths }, functions for the second that is heard, the length (0 = not known yet) and the shapes.

@@ -137,12 +137,12 @@ class RecordedTest(SpeakerCase):
                 self.assertEqual(split_recorded(text), parts)
 
     def test_only_the_personal_words_are_bought(self):
-        voice = self.voice("polly-standard", lambda r: b'{"time":0,"type":"viseme","value":"a"}' if json.loads(r.data)["OutputFormat"] == "json" else bytes(3200))
+        voice = self.voice("polly-standard", lambda r: b'{"time":0,"type":"viseme","value":"a"}' if json.loads(r.data)["OutputFormat"] == "json" else b"\0\x10" * 1600 + bytes(12800))
         list(voice.speak("Great job! You found two."))
         pieces = list(voice.speak("Great job! You found six."))
         self.assertEqual(sorted({json.loads(r.data)["Text"] for r in self.requests}), ["Great job!", "You found six.", "You found two."])
         self.assertEqual(len(self.requests), 6)  # sound and mouth shapes for each, and the praise only once
-        self.assertEqual(pieces[-1]["mouths"], [[0, "aa"], [0.1, "aa"]])  # the second part starts after the first
+        self.assertEqual(pieces[-1]["mouths"], [[0, "aa"], [0.22, "aa"]])  # the second part starts 0.12 seconds after the last sound of the first, not after its 0.4 seconds of silence
         self.assertEqual(voice.letters, {"bought": 38, "recorded": 10})
 
     def test_the_phrases(self):

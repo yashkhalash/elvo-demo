@@ -14,7 +14,12 @@ from voice import VoiceError, fastest_connection
 
 HOST, PATH = "api.inworld.ai", "/stt/v1/transcribe:streamBidirectional"
 FORGOTTEN = 20  # seconds without a new piece, after which the page has gone away
+LONGEST = 0.5  # seconds of sound in one message. Inworld stops the whole talk for more than 1, which comes when the internet is slow for a moment
 ANSWER = 5  # seconds to wait for the words after the last piece. Then the whole sound is sent the usual way
+
+
+class Stopped(OSError):
+    """A reason in our own words, which may be shown."""
 
 
 def frame(kind, data):
@@ -78,11 +83,12 @@ class Live:
         connection = None
         try:
             if "https" in getproxies():
-                raise OSError("a proxy is used")
+                raise Stopped("a proxy is used")
             connection = fastest_connection(HOST, self.connect)
             self.text = self._talk(connection.sock)
         except Exception as error:  # finish() tells it, and the whole sound is sent the usual way. Nothing of the service is shown
-            print(f"The live listening stopped: {type(error).__name__}")
+            reason = str(error) if isinstance(error, Stopped) else " ".join(filter(None, (type(error).__name__, os.strerror(error.errno) if isinstance(getattr(error, "errno", None), int) and error.errno > 0 else "")))
+            print(f"The live listening stopped, so the whole sound is sent instead: {reason}")
         finally:
             self.done.set()
             if connection:
@@ -95,7 +101,7 @@ class Live:
                       f"Sec-WebSocket-Key: {nonce}\r\nAuthorization: Basic {self.key}\r\n\r\n").encode())
         with sock.makefile("rb") as file:
             if b" 101 " not in file.readline():
-                raise OSError("refused")
+                raise Stopped("Inworld refused the connection")
             while file.readline().strip():
                 pass
             say = lambda data: sock.sendall(frame(1, json.dumps(data).encode()))
@@ -103,8 +109,9 @@ class Live:
             while (piece := self.pieces.get(timeout=FORGOTTEN)) is not None:
                 if piece is False:
                     return None  # the child went on talking, or the call ended
-                if piece:
-                    say({"audioChunk": {"content": base64.b64encode(piece).decode()}})
+                most = int(self.rate * LONGEST) * 2
+                for at in range(0, len(piece), most):
+                    say({"audioChunk": {"content": base64.b64encode(piece[at:at + most]).decode()}})
             say({"closeStream": {}})
             words = []
             for kind, data in messages(file):
@@ -115,8 +122,8 @@ class Live:
                 if kind not in (1, 2):
                     continue
                 message = json.loads(data)
-                if message.get("error"):
-                    raise OSError("an error message")
+                if problem := message.get("error"):
+                    raise Stopped(f"Inworld sent error {problem.get('code') if isinstance(problem, dict) else ''}")
                 result = message.get("result") or {}
                 heard = result.get("transcription") or {}
                 if heard.get("isFinal"):

@@ -27,6 +27,7 @@ except ImportError:
 from agent import Agent
 from brain import MOODS, Brain
 from ears import DEFAULT, GROQ, KINDS, Ears
+from seal import Box
 from small import smaller
 from store import birthday_in, LANGUAGES, SIGNED_IN, Store, Wrong, local_now
 from voice import MAX_LETTERS, RECORDED, ROOT, Voice, VoiceError, read_env
@@ -62,9 +63,9 @@ SAFE = {
 
 # What the pages of a family may change, with the kind of each value they send.
 CHANGES = {
-    "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool},
+    "/api/login": {"name": str, "password": str}, "/api/child/login": {"name": str, "pin": str}, "/api/logout": {}, "/api/step": {"plan": int, "step": int, "done": bool}, "/api/run": {"plan": int, "step": int, "more": bool, "now": str},
     "/api/parent/pin": {"pin": str}, "/api/parent/password": {"old": str, "new": str}, "/api/parent/me": {"account": str, "first": str, "last": str, "email": str, "phone": str, "birthday": str, "children": int}, "/api/parent/decide": {"plan": int, "approve": bool}, "/api/parent/plan": {"plan": int, "title": str, "steps": list}, "/api/parent/plan/delete": {"plan": int},
-    "/api/parent/seen": {"alert": int}, "/api/parent/read": {"items": list}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {}, "/api/parent/remind": {}, "/api/parent/clear": {"day": str, "now": str}, "/api/parent/told": {"id": int, "approve": bool}, "/api/active": {"now": str, "seconds": int, "begins": bool, "how": str}, "/api/reminded": {}, "/api/gift": {"plan": int},
+    "/api/parent/seen": {"alert": int}, "/api/parent/read": {"items": list}, "/api/parent/profile": {"profile": dict}, "/api/parent/reset": {}, "/api/parent/remind": {}, "/api/parent/clear": {"day": str, "now": str}, "/api/parent/told": {"id": int, "approve": bool}, "/api/active": {"now": str, "seconds": int, "begins": bool, "how": str}, "/api/reminded": {}, "/api/gift": {"plan": int}, "/api/learned": {"lesson": str, "lang": str, "understood": bool},
 }
 
 
@@ -165,6 +166,9 @@ class Public:
         return None
 
 
+LESSONS = {lesson["id"]: lesson["title"] for lesson in json.loads((ROOT / "web/lessons.json").read_text("utf-8"))["lessons"]}
+
+
 def is_fixed(text):
     """True for a line that is written in our own files, so strangers cannot have their own words saved."""
     return " ".join(text.split()) in RECORDED
@@ -199,6 +203,10 @@ class Ahead:
                 parts.put(error if isinstance(error, VoiceError) else VoiceError("Something went wrong with the voice. Try again."))
             parts.put(None)
         threading.Thread(target=work, daemon=True).start()
+
+    def has(self, key):
+        with self.lock:
+            return key in self.lines and self.clock() - self.lines[key][0] < self.LASTS
 
     def take(self, key):
         """The pieces of this voice, as they arrive, or None. Only once."""
@@ -281,6 +289,7 @@ def early_files():
 
 
 class Handler(SimpleHTTPRequestHandler):
+    box = None
     timeout = 60  # seconds without any data, so a stuck visitor does not hold the server
     # Set here because Windows can report the wrong type for some of these.
     extensions_map = SimpleHTTPRequestHandler.extensions_map | {
@@ -297,7 +306,8 @@ class Handler(SimpleHTTPRequestHandler):
         if not (code == 200 and getattr(self, "path", "").partition("?")[0] in ("/api/news", "/api/parent")):
             super().log_request(code, size)
 
-    def __init__(self, *args, voice, brain, ears, public=None, store=None, agent=None, ahead=None, **kwargs):
+    def __init__(self, *args, voice, brain, ears, public=None, store=None, agent=None, ahead=None, box=None, **kwargs):
+        self.box = box
         self.public, self.store, self.agent, self.ahead = public, store, agent, ahead
         self.voice, self.brain, self.ears = voice, brain, ears
         super().__init__(*args, **kwargs)
@@ -386,6 +396,20 @@ class Handler(SimpleHTTPRequestHandler):
         self.reply(429, {"error": "Too many requests. Wait a minute, then try again."}, {"Retry-After": "60"})
         return True
 
+    def sealed(self):
+        """What locks the answer to this request for the page that asked, see seal.py. None for what is not part of /api/, and when the page sent no key."""
+        if not self.box or not self.path.startswith("/api/"):
+            return None
+        return self.box.open(self.headers.get("X-Key", ""), self.path.partition("?")[0])
+
+    def unsealed(self):
+        """Refuses a request whose answer could not be encrypted, before anything is looked up or changed. So an address typed into the browser shows nothing."""
+        if not self.box or not self.path.startswith("/api/") or self.sealed():
+            return False
+        self.close_connection = True  # the rest of the request is not read
+        self.reply(400, {"error": "Reload the page, then try again."})
+        return True
+
     def door(self, path):
         """The page where this visitor belongs, or nothing when it is this one. Without it the browser would first load all of Elvo and then leave for the sign-in page."""
         if not self.store or path not in ("/", "/index.html", "/parent.html"):
@@ -428,12 +452,12 @@ class Handler(SimpleHTTPRequestHandler):
         family, today = child if path == "/api/news" else parent, now.strftime("%Y-%m-%d")
         if not family:
             return self.reply(401, {"error": "Please sign in again."})
-        plan, thinking = self.store.plan(family, today), self.agent.busy(family)
+        plan, thinking = self.store.plan(family, today), self.agent.busy(family) and not self.agent.changing(family)
         if path == "/api/news":  # the reason is for the parent. A complete plan leaves the child's page, and "over" says why there is none
             over, mine = bool(plan and plan["opened"]), self.store.profile(family, now)[0]
-            return self.reply(200, {"over": over, "plan": None if over else plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")}, "thinking": thinking, "languages": self.store.languages(family), "reminder": self.store.reminder(family), "birthday": birthday_in(mine, now) == 0, "gender": mine.get("gender", ""), "gifts": self.store.gifts(family, plan)})
+            return self.reply(200, {"over": over, "plan": None if over else plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")} | {"changed": bool(plan["base"])}, "change": next(({"id": row["id"], "waits": row["status"] == "change"} for row in self.store.changes(family, plan["day"])[-1:] if row["base"] == plan["id"] and row["status"] in ("change", "declined")), None) if plan else None, "running": self.store.running(plan), "thinking": thinking, "languages": self.store.languages(family), "reminder": self.store.reminder(family), "birthday": birthday_in(mine, now) == 0, "gender": mine.get("gender", ""), "gifts": self.store.gifts(family, plan)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
-        self.reply(200, {"account": account, "device": self.store.device(family), "has_pin": has_pin, "me": self.store.parent(family), "shortest": self.store.shortest, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "plans": self.store.plans(family, today), "completed": self.store.completed(family, today), "told": self.store.told(family), "thinking": thinking,
+        self.reply(200, {"account": account, "device": self.store.device(family), "has_pin": has_pin, "me": self.store.parent(family), "shortest": self.store.shortest, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "plans": self.store.plans(family, today), "completed": self.store.completed(family, today), "change": self.store.change(family, today), "concepts": self.store.concepts(family), "told": self.store.told(family), "thinking": thinking,
                          "progress": self.store.progress(family, today), "activity": self.store.activity(family, now), "history": self.store.history(family, now), "reminder": self.store.reminder(family), "moods": self.store.moods(family), "alerts": self.store.alerts(family), "read": self.store.noticed(family)})
 
     def change(self, path, data):
@@ -455,10 +479,18 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/step":
                 self.store.tick(family, data["plan"], data["step"], data["done"] is True)
                 return self.reply(200, {"ok": True, "gifts": self.store.gifts(family, self.store.plan(family))})
+            elif path == "/api/run":
+                today = local_now(data["now"]).strftime("%Y-%m-%d")
+                self.store.run(family, data["plan"], data["step"], today, data["more"])
+                return self.reply(200, {"ok": True, "running": self.store.running(self.store.plan(family, today))})
             elif path == "/api/active":
                 self.store.active(family, local_now(data["now"]).strftime("%Y-%m-%d"), data["seconds"], data["begins"], data["how"])
             elif path == "/api/gift":
                 self.store.complete(family, data["plan"])
+            elif path == "/api/learned":  # only the name of one of our lessons, so nothing that the child said
+                if not (title := LESSONS.get(data["lesson"])):
+                    raise Wrong("There is no such lesson.")
+                self.store.learned(family, title.get(data["lang"]) or title["en"], "understood" if data["understood"] is True else "hard")
             elif path == "/api/reminded":
                 self.store.reminded(family)
             elif path == "/api/parent/remind":
@@ -498,7 +530,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":  # the host asks this to see that the app is running
             return self.reply(200, {"ok": True})
-        if self.flooded() or self.locked():
+        if self.flooded() or self.locked() or self.unsealed():
             return
         path, _, query = self.path.partition("?")
         if path == "/api/check":  # the hidden captcha. Not needed on your own computer
@@ -515,6 +547,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.line(parse_qs(query).get("text", [""])[0])
         if self.path == "/api/status":
             self.reply(200, {"demo": self.voice.demo, "chat_demo": self.brain.demo, "max": MAX_LETTERS, "voice": self.voice.speaker.company, "letters": self.voice.letters, "riva_animation": riva_animation(), "languages": self.ears.languages, "live": bool(self.ears.inworld_key), "recordings": "" if self.voice.demo else hashlib.sha256(f"1 {self.voice.who}".encode()).hexdigest()[:12]})
+        elif path.startswith("/api/"):
+            self.reply(404, {"error": "Not found."})
         else:
             super().do_GET()
 
@@ -529,9 +563,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.voice.count("recorded", text)
         try:
             self.send_response(200)
-            self.send_header("Content-Type", "application/x-ndjson")
+            if sealed := self.sealed():  # only this page can open it, so it is web/seal.js that keeps the sound
+                body = sealed(body)
+            self.types("application/x-ndjson", sealed)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", f"private, max-age={30 * DAY}")
+            self.send_header("Cache-Control", "no-store" if sealed else f"private, max-age={30 * DAY}")
             self.end_headers()
             self.wfile.write(body)
         except ConnectionError:
@@ -540,10 +576,10 @@ class Handler(SimpleHTTPRequestHandler):
     def begin_voice(self, family, reply):
         """Starts the voice of this answer, see Ahead. It counts as the request that the page sends next."""
         text, mood = reply["text"], reply["mood"] if reply["mood"] in MOODS else "happy"
-        shelf = self.store.shelf(family, text)
-        if self.voice.demo or shelf and shelf.has(self.voice.who) or self.public and self.public.spend("/api/speak", family):
+        shelf, key = self.store.shelf(family, text), (family, " ".join(text.split()), mood)
+        if self.ahead.has(key) or self.voice.demo or shelf and shelf.has(self.voice.who) or self.public and self.public.spend("/api/speak", family):
             return  # nothing to gain, or no more for now: then /api/speak says so
-        self.ahead.start((family, " ".join(text.split()), mood), self.voice.speak(text, False, mood, shelf))
+        self.ahead.start(key, self.voice.speak(text, False, mood, shelf))
 
     def own_page(self):
         """True unless the browser says that another website, or this one without https, sent the request."""
@@ -557,11 +593,11 @@ class Handler(SimpleHTTPRequestHandler):
             return False
 
     def do_POST(self):
-        if self.flooded() or self.locked():
+        if self.flooded() or self.locked() or self.unsealed():
             return
         routes = {
             "/api/speak": lambda data, keep, shelf: self.voice.speak(data["text"], keep, data.get("mood") if data.get("mood") in MOODS else "happy", shelf),
-            "/api/chat": lambda data: self.agent.talk(family, data["messages"], data.get("language"), data.get("lang"), local_now(data.get("now"))) if self.store else self.brain.reply(data["messages"], data.get("language")),
+            "/api/chat": lambda data, **more: self.agent.talk(family, data["messages"], data.get("language"), data.get("lang"), local_now(data.get("now")), lesson=data.get("lesson") is True, **more) if self.store else self.brain.reply(data["messages"], data.get("language")),
         }
         if self.store:
             routes["/api/hello"] = lambda data: self.agent.hello(family, data["mood"], data.get("lang"), local_now(data.get("now")), data.get("told") is True, data.get("calling") is True)
@@ -616,8 +652,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self.stream(smaller(speech) if data.get("small") is True else speech, keep or shelf is not None)  # a page from before an update does not know the small sound
         if self.path == "/api/chat" and self.store and data.get("speak") is True:
             def work():
-                reply = routes[self.path](data)
-                self.begin_voice(family, reply)
+                reply = routes[self.path](data, early=lambda written: self.begin_voice(family, written))  # the voice is made while the answer is checked
+                self.begin_voice(family, reply)  # the answer may be another one after the check. Then the first voice is never heard
                 return reply
             return self.answer(work)
         self.answer(lambda: routes[self.path](data))
@@ -632,10 +668,11 @@ class Handler(SimpleHTTPRequestHandler):
         except VoiceError as error:
             self.log_message("%s", error)
             return self.reply(error.status, {"error": str(error)})
-        send = lambda data: self.wfile.write(json.dumps(data).encode() + b"\n")
+        sealed = self.sealed()
+        send = lambda data: self.wfile.write((sealed or bytes)(json.dumps(data).encode() + b"\n"))
         self.close_connection = True
         self.send_response(200)
-        self.send_header("Content-Type", "application/x-ndjson")
+        self.types("application/x-ndjson", sealed)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Accel-Buffering", "no")  # nginx in front of the app must pass each piece on at once
         try:
@@ -660,13 +697,23 @@ class Handler(SimpleHTTPRequestHandler):
             self.reply(200, work())
         except VoiceError as error:
             self.log_message("%s", error)
-            self.reply(error.status, {"error": str(error)})
+            wait = getattr(error, "wait", None)  # seconds, see Brain.ask(). The page then asks once more by itself
+            self.reply(error.status, {"error": str(error)} | ({"wait": wait} if wait else {}))
+
+    def types(self, kind, sealed):
+        """The headers that say what the answer is. An encrypted one also has the public key of the server, and what is inside."""
+        self.send_header("Content-Type", "application/octet-stream" if sealed else kind)
+        if sealed:
+            self.send_header("X-Sealed", self.box.public)
+            self.send_header("X-Type", kind)
 
     def reply(self, status, data, headers={}):
         body = json.dumps(data).encode()
+        if sealed := self.sealed():
+            body = sealed(body)
         try:
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.types("application/json", sealed)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             for name, value in headers.items() if isinstance(headers, dict) else headers:
@@ -682,9 +729,10 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 1024
 
 
-def make_server(port, voice=None, brain=None, ears=None, public=None, store=None):
+def make_server(port, voice=None, brain=None, ears=None, public=None, store=None, box=None):
+    """box: encrypts the answers of /api/. Without it they are readable, as the tests need it."""
     brain = brain or Brain()
-    return Server((os.getenv("LISTEN_ON") or ("0.0.0.0" if public else "127.0.0.1"), port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain, ears=ears or Ears(), public=public, store=store, agent=store and Agent(brain, store), ahead=Ahead()))
+    return Server((os.getenv("LISTEN_ON") or ("0.0.0.0" if public else "127.0.0.1"), port), partial(Handler, directory=WEB, voice=voice or Voice(), brain=brain, ears=ears or Ears(), public=public, store=store, agent=store and Agent(brain, store), ahead=Ahead(), box=box))
 
 
 if __name__ == "__main__":
@@ -702,9 +750,16 @@ if __name__ == "__main__":
         if eleven == "false" and not inworld:
             raise ValueError("ELEVEN_LISTENING=false needs INWORLD_API_KEY.")
         ears = Ears(next((key for service, key in brain.services if service is GROQ), ""), scribe_key=setting("ELEVENLABS_API_KEY"), languages=languages, inworld_key=inworld)
+        try:
+            box = Box()
+        except ValueError:
+            if public:
+                raise  # online never without it
+            box = None
     except ValueError as error:
         sys.exit(f"Not started. {error}")
-    with make_server(port, voice, brain, ears, public, store) as server:
+    with make_server(port, voice, brain, ears, public, store, box) as server:
+        print("The answers to the pages are encrypted." if box else "The answers to the pages are NOT encrypted. Install the package cryptography: pip install cryptography")
         print(f"Demo mode: add your {voice.speaker.company} key to .env for a real voice." if voice.demo else f"Voice: {voice.speaker.company}, {voice.speaker.model}.")
         print(f"Listening: {'Inworld' if ears.inworld_key else 'ElevenLabs' if ears.scribe_key else 'Groq' if ears.key else 'no key'}.")
         print("Demo chat: add your Groq key to .env for real answers." if brain.demo else f"Chat replies: {', then '.join(brain.names)}.")

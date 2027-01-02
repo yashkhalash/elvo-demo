@@ -8,9 +8,9 @@ require(path.join(web, 'faces.js')); require(path.join(web, 'buttons.js'));
 
 buttons.draw();
 const pictures = found.filter(e => e.dataset.pic);
-assert.deepEqual([...new Set(pictures.map(e => e.dataset.pic))].sort(), ['end', 'hold', 'hush', 'learn', 'mute', 'out', 'plan', 'raise', 'send', 'start', 'type', 'zoom']);
+assert.deepEqual([...new Set(pictures.map(e => e.dataset.pic))].sort(), ['bye', 'end', 'hold', 'hush', 'learn', 'mute', 'plan', 'raise', 'send', 'sound', 'start', 'type', 'zoom']);
 for (const e of pictures) {
-  assert.doesNotMatch(e.innerHTML, /undefined/); const action = ['mute', 'type', 'hold', 'raise', 'hush', 'end', 'send'].includes(e.dataset.pic); // under a call and in the chat: the action alone
+  assert.doesNotMatch(e.innerHTML, /undefined/); const action = ['mute', 'type', 'hold', 'raise', 'hush', 'end', 'send', 'sound', 'bye'].includes(e.dataset.pic); // under a call, in the chat and at the foot of the home page: the action alone
   assert.equal(/peek\/bare\.webp/.test(e.innerHTML), !action, e.dataset.pic);
   for (const [, file] of e.innerHTML.matchAll(/src="([^"]+)"/g)) assert(fs.existsSync(path.join(web, file)), file);
   assert.match(e.innerHTML, /<svg/, e.dataset.pic);

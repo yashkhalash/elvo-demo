@@ -101,7 +101,7 @@
     stay.type = go.type = 'button'; stay.onclick = () => box.close();
     const closed = then => { box.onclose = () => { elvo?.back(); box.remove(); then?.(); }; }; closed(); // Elvo goes home first, because a call may begin
     buttons.append(stay, go); box.append(scene, title, text, problem, buttons); document.body.append(box); box.showModal();
-    return { box, title, text, problem, buttons, stay, go, elvo, closed };
+    return { box, scene, title, text, problem, buttons, stay, go, elvo, closed };
   }
   // The parent asked Elvo to invite the child. `seen` runs with each answer, `call` only when the child wants to talk.
   root.askChild = (words, seen, call) => {
@@ -111,47 +111,87 @@
     stay.onclick = () => { box.close(); call(); }; go.onclick = () => box.close(); closed(seen);
     return true;
   };
+  // voice: { begin(named, ears), stop() }. Elvo asks it aloud and names each feeling, and `named` gets its number, so its face jumps and Elvo makes the same one. A tap on Elvo asks again.
+  // The child may also say it: ears.pick(mood, said) takes that face as a tap does, and ears.level(loud) moves the microphone beside Elvo while it listens, or hides it with null.
   // Before a call: how does the child feel? `done` gets the feeling, '' for a call without one, or undefined when the window was closed and nobody wants to call.
-  root.askFeeling = (words, done) => {
+  root.askFeeling = (words, done, voice) => {
     if (goodbye?.open) return false;
-    const { box, buttons, stay, go, elvo, closed } = elvoAsks(words), faces = document.createElement('div'), shut = document.createElement('button');
-    let answer, chosen = false;
+    const { box, scene, buttons, stay, go, elvo, closed } = elvoAsks(words), faces = document.createElement('div'), shut = document.createElement('button');
+    let answer, told = null, chosen = false;
     box.className += ' ask-feeling'; faces.className = 'feelings'; stay.hidden = true;
     faces.append(...MOOD_NAMES.map((mood, i) => {
       const b = document.createElement('button'), name = document.createElement('span');
       b.type = 'button'; b.className = 'feeling'; b.style.setProperty('--i', i); b.innerHTML = moodFace(mood); name.textContent = words.moods[mood][0]; b.append(name);
       b.onpointerenter = () => { if (!chosen) elvo?.move(...FEELS[mood]); }; // Elvo feels with the child
-      b.onclick = () => {
+      b.onclick = (_, said = null) => {
         if (chosen) return;
-        elvo?.move(...FEELS[mood]);
+        told = said; voice?.stop(); named(-1); elvo?.move(...FEELS[mood]);
         chosen = true; box.className += ' chosen'; b.className += ' mine'; root.play?.burst(b, box);
         setTimeout(() => { if (box.open) { answer = mood; box.close(); } }, 1000); // time to see it jump
       };
       return b;
     }));
+    let now = -1;
+    const named = at => {
+      if (chosen || at === now) return;
+      now = at;
+      [...faces.children].forEach((b, i) => b.classList.toggle('named', i === at));
+      elvo?.move(...at < 0 ? ['offer', 'happy'] : FEELS[MOOD_NAMES[at]]);
+    };
+    const ask = () => { if (!chosen) voice?.begin(named, ears); };
     shut.type = 'button'; shut.className = 'shut'; shut.textContent = '✕'; shut.setAttribute('aria-label', words.close); shut.onclick = () => box.close();
     go.onclick = () => { if (chosen) return; answer = ''; box.close(); };
-    closed(() => done(answer));
+    closed(() => done(answer, told));
+    const mic = document.createElement('div'); mic.className = 'hears'; mic.innerHTML = `<svg viewBox="-24 -24 48 48">${SIGNS.mic}</svg>`; mic.hidden = true; scene.append(mic);
+    const ears = {
+      pick(mood, said) { // '' for a call without a face
+        if (chosen || !box.open) return;
+        if (mood) return faces.children[MOOD_NAMES.indexOf(mood)].onclick(null, said);
+        told = said; go.onclick();
+      },
+      level(loud) { mic.hidden = loud === null; mic.style.setProperty('--loud', loud || 0); },
+    };
     box.append(shut, faces, buttons); faces.children[0].focus({ preventScroll: true });
     [...faces.children].forEach(b => { b.onfocus = b.onpointerenter; }); // with the keyboard too
+    scene.onclick = ask; ask();
     return true;
+  };
+  // Small moving pictures of what to do, for a child who cannot read yet: a hand shows where to press. They stand beside Elvo in its window, and how they move is in kids.css.
+  const HAND = '<g fill="#f6cfae" stroke="#8a5a3c" stroke-width="2.500" stroke-linejoin="round"><path d="M-5 5a5.500 5.500 0 0 1 11 0v17q3-3 7-1 3-2 7 1 7-1 7 7v9q0 13-13 13H8Q0 51-5 43l-8-12q-3-6 3-7 3 0 5 3z"/></g>';
+  const SIGNS = {
+    sound: '<path d="M-13-5h6l9-8v26l-9-8h-6z" fill="#7d52bd"/><path d="M7-6q5 6 0 12M12-11q9 11 0 22" fill="none" stroke="#7d52bd" stroke-width="3" stroke-linecap="round"/>',
+    mic: '<rect x="-5" y="-14" width="10" height="18" rx="5" fill="#7d52bd"/><path d="M-9-2a9 9 0 0 0 18 0M0 7v6M-5 13H5" fill="none" stroke="#7d52bd" stroke-width="3" stroke-linecap="round"/>',
+  };
+  const CARD = 'fill="#fff" stroke="#cdb4ea" stroke-width="3"';
+  const SHOWS = {
+    // the button at the side of a tablet, and the sound that grows
+    louder: () => `<rect x="18" y="12" width="112" height="128" rx="16" fill="#8a62c8"/><rect x="27" y="22" width="94" height="108" rx="9" fill="#fff"/><path d="M40 68h12l17-15v46L52 84H40z" fill="#7d52bd"/><g fill="none" stroke="#7d52bd" stroke-width="6" stroke-linecap="round"><path class="grow" d="M79 67q7 9 0 18"/><path class="grow" style="--i:1" d="M89 58q14 18 0 36"/><path class="grow" style="--i:2" d="M99 49q21 27 0 54"/></g><g class="pressed"><rect x="130" y="42" width="10" height="34" rx="4" fill="#f6b93b"/></g><path d="M151 32h14M158 25v14" stroke="#5a3a96" stroke-width="5" stroke-linecap="round"/><g transform="translate(143 60) rotate(-72)"><g class="poke">${HAND}</g></g>`,
+    // the small picture beside the web address, and the switch that it opens
+    site: sign => `<rect x="6" y="8" width="188" height="36" rx="18" ${CARD}/><circle class="glow" cx="27" cy="26" r="13" fill="#ffe9b0"/><path d="M20 22h14M20 30h14" stroke="#5a3a96" stroke-width="2.500" stroke-linecap="round"/><g fill="#5a3a96"><circle cx="30" cy="22" r="3"/><circle cx="24" cy="30" r="3"/></g><path d="M52 26h92" stroke="#e0d3f0" stroke-width="7" stroke-linecap="round"/><g class="opens"><rect x="10" y="54" width="150" height="50" rx="14" ${CARD}/><g transform="translate(38 79)">${SIGNS[sign]}</g><rect x="98" y="66" width="48" height="26" rx="13" fill="#cfc6da"/><rect class="turns" x="98" y="66" width="48" height="26" rx="13" fill="#5dbb7c"/><circle class="slides" cx="133" cy="79" r="10" fill="#fff"/></g><g transform="translate(131 88)"><g class="walks">${HAND}</g></g>`,
+    // the question of the browser
+    allow: (sign, word) => `<rect x="14" y="8" width="172" height="118" rx="18" ${CARD}/><g transform="translate(100 34) scale(1.200)">${SIGNS[sign]}</g><g class="pressed"><rect x="32" y="58" width="136" height="30" rx="15" fill="#7d52bd"/><text x="100" y="79" text-anchor="middle" fill="#fff" font-family="Fredoka,Nunito,system-ui,sans-serif" font-size="17" font-weight="600">${word}</text></g><rect x="32" y="96" width="136" height="18" rx="9" fill="#efe7f8"/><g transform="translate(146 80)"><g class="poke">${HAND}</g></g>`,
+  };
+  // Puts one of these pictures beside Elvo, or takes it away.
+  const shower = ({ box, scene }) => {
+    const picture = document.createElement('div'); picture.className = 'show-how'; scene.append(picture);
+    return (kind, ...how) => { picture.innerHTML = kind ? `<svg viewBox="0 0 200 150">${SHOWS[kind](...how)}</svg>` : ''; box.classList.toggle('helping', Boolean(kind)); };
   };
   // Before the first call: may Elvo use the microphone? The child answers alone. `allow` opens the browser's own question and gives true, or what is wrong: one of words.problems.
   // `permission` is what the browser says about the microphone, or nothing when it does not tell. When it is turned on there, Elvo goes on by itself. `done` runs when the window is closed.
   root.askMic = (words, allow, done, permission) => {
     if (goodbye?.open) return false;
     const open = permission?.state === 'granted'; // the browser will not ask, so nothing about its Allow
-    const { box, title, text, problem, buttons, stay, go, elvo, closed } = elvoAsks(open ? { ...words, text: words.short } : words);
+    const asks = elvoAsks(open ? { ...words, text: words.short } : words), { box, title, text, problem, buttons, stay, go, elvo, closed } = asks, show = shower(asks);
     stay.onpointerenter = () => elvo?.move('cheer', 'excited'); go.onpointerenter = () => elvo?.move('nod', 'happy');
-    const help = kind => { stay.disabled = false; stay.textContent = words.again; text.hidden = true; problem.textContent = words.problems[kind]; elvo?.move('offer', 'happy'); };
+    const help = kind => { stay.disabled = false; stay.textContent = words.again; text.hidden = true; problem.textContent = words.problems[kind]; show({ closed: 'allow', blocked: 'site' }[kind], 'mic', words.allow); elvo?.move('offer', 'happy'); };
     stay.onclick = async () => {
       if (stay.disabled) return;
-      stay.disabled = true; problem.textContent = ''; text.hidden = false; if (permission?.state !== 'granted') text.textContent = words.wait; elvo?.move('offer', 'happy');
+      stay.disabled = true; problem.textContent = ''; text.hidden = false; show(); if (permission?.state !== 'granted') { text.textContent = words.wait; show('allow', 'mic', words.allow); } elvo?.move('offer', 'happy');
       const found = await allow();
       if (!box.open) return;
       if (found !== true) return help(found);
-      box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
-      elvo?.move('cheer', 'excited'); setTimeout(() => box.close(), 1500); // time to cheer
+      show(); box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
+      elvo?.move('cheer', 'excited'); root.party(undefined, undefined, 40, box); setTimeout(() => box.close(), 1500); // time to cheer
     };
     if (permission?.state === 'denied') help('blocked'); // the browser would not ask, so the help comes at once
     const turned = () => { if (permission.state === 'granted' && box.open) stay.onclick(); };
@@ -159,24 +199,29 @@
     closed(() => { permission?.removeEventListener('change', turned); done?.(); });
     return true;
   };
-  // Can the child hear Elvo? No browser asks for sound, and a page is not told that it is muted, so only the child knows. `play` says hello, `stop` ends it, and `done` gets true after a yes.
-  root.askSound = (words, play, stop, done) => {
+  // Can the child hear Elvo? No browser asks for sound, and a page is not told that it is muted, so only the child knows. `play` says hello, `stop` ends it, and `done` gets true after a yes, and as the second value true when the child said no.
+  // Each no shows one thing to try, words.help, and then Elvo says hello again. `now`: the child asked for it with a tap, so Elvo says hello at once.
+  root.askSound = (words, play, stop, done, now = false) => {
     if (goodbye?.open) return false;
-    const { box, title, text, problem, buttons, stay, go, elvo, closed } = elvoAsks(words);
-    let hears = false;
+    const asks = elvoAsks(words), { box, scene, title, text, problem, buttons, stay, go, elvo, closed } = asks, show = shower(asks), waves = document.createElement('div');
+    let hears = false, tries = 0;
+    waves.className = 'waves'; waves.innerHTML = '<b></b><b></b><b></b>'; scene.append(waves);
+    // The answers are faces, so a child who cannot read knows them too.
+    const answers = (yes, no, faces) => { stay.textContent = yes; go.textContent = no; if (faces) { stay.insertAdjacentHTML('afterbegin', moodFace('happy')); go.insertAdjacentHTML('afterbegin', moodFace('worried')); } buttons.classList.toggle('faces', faces); box.classList.toggle('speaking', faces); };
     const later = () => box.close();
     const hello = () => {
-      problem.textContent = ''; text.hidden = false; text.textContent = words.listen; stay.textContent = words.yes; go.textContent = words.no;
+      problem.textContent = ''; text.hidden = false; text.textContent = words.listen; show(); answers(words.yes, words.no, true); elvo?.move('wave', 'happy');
       stay.onclick = () => {
         if (hears) return;
-        hears = true; stop(); box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
-        elvo?.move('cheer', 'excited'); setTimeout(() => box.close(), 1500); // time to cheer
+        hears = true; stop(); box.classList.toggle('speaking', false); box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
+        elvo?.move('cheer', 'excited'); root.party(undefined, undefined, 40, box); setTimeout(() => box.close(), 1500); // time to cheer
       };
-      go.onclick = () => { stop(); text.hidden = true; problem.textContent = words.help; stay.textContent = words.again; go.textContent = words.leave; stay.onclick = hello; go.onclick = later; elvo?.move('offer', 'happy'); };
+      go.onclick = () => { const at = tries++ % words.help.length; stop(); text.hidden = true; problem.textContent = words.help[at]; answers(words.again, words.leave, false); show(['louder', 'site'][at], 'sound'); stay.onclick = hello; go.onclick = later; elvo?.move('offer', 'happy'); };
       play();
     };
     stay.onclick = hello; go.onclick = later;
-    closed(() => { stop(); done?.(hears); });
+    closed(() => { stop(); done?.(hears, tries > 0); });
+    if (now) hello();
     return true;
   };
   // Asks before signing out, with Elvo waving goodbye. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
@@ -195,5 +240,10 @@
   const versions = JSON.parse(root.document?.querySelector?.('meta[name=files]')?.content || '{}');
   root.fileUrl = name => versions[name] ? `${name}?v=${versions[name]}` : name;
   root.namedFiles = () => Object.keys(versions);
+  // The clouds in the sky: round and white with a blue edge, big shiny eyes and pink cheeks. How they blink is in theme.css.
+  const PUFFS = 'M50 140A35 35 0 0 1 32 74A35 35 0 0 1 74 38A50 50 0 0 1 162 34A37 37 0 0 1 209 76A35 35 0 0 1 190 140A36 36 0 0 1 146 149A44 44 0 0 1 94 149A36 36 0 0 1 50 140z';
+  const cloudEye = x => `<g class="cloud-eye"><circle cx="${x}" cy="88" r="14" fill="#1d1b2e"/><path d="M${x - 9} 94a10 10 0 0 0 18 0a12 9 0 0 1-18 0z" fill="#5b6fb0"/><g fill="#fff"><circle cx="${x - 4}" cy="82" r="5.500"/><circle cx="${x + 5}" cy="91" r="2.600"/></g></g><path class="cloud-lid" d="M${x - 12} 88q12 9 24 0" fill="none" stroke="#1d1b2e" stroke-width="4.500" stroke-linecap="round"/>`;
+  root.cloud = () => `<svg viewBox="0 0 240 164"><path class="cloud-edge" d="${PUFFS}"/><path class="cloud-top" transform="translate(8.500 4) scale(.93 .9)" d="${PUFFS}"/><g fill="#ffa3b8"><ellipse cx="61" cy="108" rx="13" ry="9.500"/><ellipse cx="179" cy="108" rx="13" ry="9.500"/></g><g fill="#fff" opacity=".75"><ellipse cx="57" cy="104.500" rx="3.600" ry="2.200"/><ellipse cx="175" cy="104.500" rx="3.600" ry="2.200"/></g>${cloudEye(86)}${cloudEye(154)}<path class="cloud-smile" d="M109 100q11 13 22 0" fill="none" stroke="#1d1b2e" stroke-width="4.500" stroke-linecap="round"/><g class="cloud-oh"><path d="M107 98h26a13 17 0 0 1-26 0z" fill="#1d1b2e" stroke="#1d1b2e" stroke-width="3" stroke-linejoin="round"/><ellipse cx="120" cy="110" rx="7" ry="4" fill="#ff8fa8"/></g></svg>`;
+  for (const cloud of root.document?.querySelectorAll?.('.sky .cloud') || []) cloud.innerHTML = root.cloud();
   root.localNow = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }; // the time on this device's clock
 })(globalThis);

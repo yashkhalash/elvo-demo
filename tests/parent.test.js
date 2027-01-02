@@ -253,6 +253,15 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
     await redraw('2027-01-05', ['2027-01-05', 'tired']); assert.equal($('week-title').textContent, 'Mostly tired');
     await redraw('2027-01-05'); assert.equal($('week-title').textContent, 'Feelings this week'); assert.match($('week-from').textContent, /writes the mood/); assert.equal($('week-note').hidden, true); [page.today, page.history] = was; }
   // A browser in French gets the page in French, and every text exists in it
+  { // Elvo asks to change the workflow, and what was hard to learn
+    const now = Date.parse('2027-01-04T12:00') / 1000, step = (start, title) => ({ start, minutes: 20, kind: 'revision', title }); assert.equal($('change').hidden, true); assert.equal($('learning-none').hidden, false);
+    page.change = { id: 77, at: now, day: '2027-01-04', title: 'Ready for science', reason: 'Science first.', why: 'Science exam tomorrow', base: 70, steps: [step('16:40', 'Read science')], keeps: ['Snack', 'Maths'], drops: ['Lego'] };
+    page.concepts = [{ id: 1, name: 'Fractions', state: 'understood', times: 2, began: now - 86400, at: now, way: 'story' }, { id: 2, name: 'Spelling', state: 'hard', times: 1, began: now, at: now, way: '' }]; await refresh();
+    assert.equal($('change').hidden, false); assert.equal($('change-why').textContent, 'Science exam tomorrow'); assert.deepEqual(['keeps', 'drops'].map(name => $(`change-${name}-list`).textContent), ['Snack, Maths', 'Lego']); assert.match($('change-steps').textContent, /Read science/); assert.match($('waits').textContent, /Elvo wants to change the workflow/); assert.equal($('dot-today').hidden, false);
+    const [first, second] = $('learning').children; assert.match(first.textContent, /Spelling.*Hard 1 time,.*Still hard/); assert.match(second.textContent, /Fractions.*Hard 2 times.*Understood on.*This helped: a small story.*Understood/); assert.match($('story').textContent, /Checked that your child understood: Fractions/); assert.match($('story').textContent, /Noticed that this is hard: Spelling/);
+    $('open-report').onclick(); assert.match($('report-body').textContent, /Learning.*Spelling.*Fractions/); $('report-close').onclick();
+    $('change-edit').onclick(); assert.equal($('p-plan').value, 'Ready for science'); $('plan-cancel').onclick(); await $('change-no').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/decide', { plan: 77, approve: false }]); await $('change-yes').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/decide', { plan: 77, approve: true }]);
+  }
   navigator.language = 'fr-FR'; page.progress[0].total = 2; delete require.cache[require.resolve(path.join(web, 'parent.js'))]; require(path.join(web, 'parent.js')); await settle();
   assert.equal($('hello').textContent, 'La journée de Lina');
   $('open-report').onclick(); assert.equal($('report-title').textContent, 'Bilan de progrès : Lina'); assert.match($('report-body').textContent, /Lina .*avec Elvo/); assert(!/undefined|NaN/.test($('report-body').textContent)); $('report-close').onclick();

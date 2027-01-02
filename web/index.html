@@ -22,10 +22,9 @@ button{cursor:pointer;border:0;min-height:44px}
 .actor{position:relative;height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);place-items:end center}
 .actor canvas{position:relative;display:block;height:100%;max-width:120%;aspect-ratio:1536/1618;object-fit:contain}
 .actor::before{content:"";position:absolute;left:50%;bottom:0;width:min(46%,380px);height:7%;transform:translateX(-52%);background:radial-gradient(closest-side,#8b68c266,#8b68c200)}
-.state{position:absolute;left:0;top:0;margin:0;padding:6px 16px;border-radius:99px;background:#fffaf7e0;font-size:15px;font-weight:700;color:var(--soft)}
-/* The logo in the corner, with what Elvo does beside it. In a call it is in the header, beside the clock. */
+.state{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)} /* what Elvo does now, only for screen readers */
+/* The logo in the corner. In a call it is in the header, beside the clock. */
 .logo{position:absolute;left:0;top:0;width:auto;height:40px}[data-view=call] .logo{display:none}
-.stage:not([data-view=call]) .state{left:106px;top:3px}
 .talk{display:flex;flex-direction:column;gap:18px;justify-content:center;min-height:0}
 h1{margin:0;font-size:34px;line-height:1.05;font-weight:600;text-wrap:balance}
 [hidden]{display:none!important}
@@ -58,7 +57,6 @@ button{font-size:16px;color:inherit}
 @keyframes drift{to{transform:scale(1.07) translate(1.2%,-1%)}}
 [data-view=call]{grid-template:minmax(0,1fr)/minmax(0,1fr);height:100dvh;min-height:480px;max-height:none;padding:0}
 [data-view=call] .talk{display:none}
-[data-view=call] .state{width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)} /* only for screen readers: in a call the corner shows the logo and the time */
 [data-view=call] .actor{grid-area:1/1;place-items:start center;overflow:hidden;overflow:clip;animation:arrive .9s cubic-bezier(.2,.8,.3,1)}
 [data-view=call] .actor::before{left:50%;top:4%;bottom:auto;width:min(92vw,86vh);height:min(92vw,86vh);transform:translateX(-50%) scale(calc(.85 + var(--talking,0)*.35));background:radial-gradient(closest-side,#fff9 30%,#fff0);transition:transform .12s}
 [data-view=call] canvas{height:128%;max-width:none;margin-top:3vh;animation:sway 9s ease-in-out infinite alternate;cursor:pointer}
@@ -162,8 +160,8 @@ header>.mark{width:auto;height:40px;padding:0;border-radius:0;background:none;bo
 .learn{position:absolute;right:18px;top:calc(166px + var(--top));width:112px;border-radius:99px;background:var(--violet);color:#fff;font-size:15px}
 .learn[hidden]{display:none}
 .full .actor{--foot:132px;padding:24px 0 var(--foot)}
-.full .actor canvas{height:100%;max-width:120%;margin:0;transform-origin:50% 100%}
-.full .actor::after{content:"";position:absolute;z-index:-1;left:50%;bottom:calc(var(--foot) - 8px);width:min(60vw,380px);height:44px;transform:translateX(-52%);background:radial-gradient(closest-side,#5d3d9666,#5d3d9600)}
+.full .actor canvas{height:100%;max-width:120%;margin:0;animation:none;transform:translateX(var(--walk,0px))} /* see walk.js */
+.full .actor::after{content:"";position:absolute;z-index:-1;left:50%;bottom:calc(var(--foot) - 8px);width:min(60vw,380px);height:44px;transform:translateX(calc(var(--walk,0px) - 52%));background:radial-gradient(closest-side,#5d3d9666,#5d3d9600)}
 @media(min-aspect-ratio:4/3){
  .full :is(.words,#call-note,.typing){justify-self:end;width:min(420px,calc(50vw - 40dvh + 40px))}
  .full #answer{font-size:clamp(17px,1.6vw,22px)}
@@ -213,7 +211,6 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
  .stage:not([data-view=call]){grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:0;padding:0}
  .stage:not([data-view=call]) .actor{padding:calc(136px + var(--top)) 16px 6px}
  .logo{left:16px;top:calc(12px + var(--top));height:34px}
- .stage:not([data-view=call]) .state{left:106px;top:calc(12px + var(--top))}
  .invite{left:50%;top:calc(56px + var(--top));width:max-content;max-width:calc(100% - 32px);translate:-50% 0;padding:10px 18px;border-radius:22px;font-size:16px;text-align:center}
  .talk{gap:8px;padding:22px 22px calc(18px + var(--bottom));border-radius:36px 36px 0 0;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--edge),0 -14px 44px #7d52bd2e}
  .talk>*{width:100%;max-width:520px;margin-inline:auto}
@@ -248,7 +245,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
 /* ---- A phone on its side: little height, so everything is lower and beside Elvo. */
 @media(orientation:landscape) and (max-height:520px){
  .stage:not([data-view=call]){grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(280px,44%);gap:0 16px;padding:calc(10px + var(--top)) calc(16px + var(--right)) calc(10px + var(--bottom)) calc(16px + var(--left))}
- .logo{height:30px}.stage:not([data-view=call]) .state{left:0;top:38px}
+ .logo{height:30px}
  .talk{gap:8px}
  h1{font-size:24px}.lead{font-size:15px;line-height:1.35}
  #home{gap:12px;padding:16px 20px;border-radius:28px}
@@ -340,7 +337,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
       <button type="button" class="toy my-plan" id="plan-home" hidden><span class="badge pic" id="plan-badge" data-pic="plan" aria-hidden="true"></span><span class="my-plan-words"><b id="plan-home-text">My workflow</b><small id="plan-home-next" dir="auto"></small></span><span class="count" id="plan-count"></span><span class="track" aria-hidden="true"><span id="plan-track"></span></span></button>
       <button type="button" class="link" id="install" hidden>Add Elvo to this device</button>
       <details class="small" hidden><summary id="about">About Elvo and your privacy</summary><p>Elvo is an AI, not a person, and can make mistakes. Do not share your name, address or school. During a call, what you say is sent to ElevenLabs or Inworld (or Groq as a backup) to turn it into words, and the words are sent to an AI service, such as OpenAI or Groq, to write the answer. This app does not save your recording or your words. When a family is signed in, it keeps Elvo's answers to general questions, such as why the sky is blue, for up to 30 days, so it does not ask the AI again. It also saves the mood, a short summary, the plans, any alert, and how long and how often your child talks or types, with short notes of what it asks, for the parent page. Elvo remembers the moods and plans of the last 7 days, so these short notes are also sent to the AI service during a call.</p></details>
-      <div class="foot"><button type="button" class="link" id="hear"><span aria-hidden="true">🔊</span> <span id="hear-text">Can't hear Elvo?</span></button><button type="button" class="link" id="sign-out" hidden><span class="pic" data-pic="out"></span><span id="sign-out-text">Sign out</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
+      <div class="foot"><button type="button" class="toy" id="hear"><span class="pic" data-pic="sound"></span><span id="hear-text">No sound?</span></button><button type="button" class="toy" id="sign-out" hidden><span class="pic" data-pic="bye"></span><span id="sign-out-text">Bye-bye!</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
     </div>
 
     <div class="view" id="controls" hidden>
@@ -384,6 +381,7 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
     <p id="call-note" role="alert"></p>
     <div class="go-on" id="go-on" hidden><button type="button" class="tap"><span class="pic" data-pic="start"></span><span data-word="goon">Tap to go on</span></button></div>
     <div class="typing" id="typing" hidden>
+      <button type="button" id="close-chat" aria-label="Close the chat" title="Close the chat" data-say="shutchat">✕</button>
       <div id="log" role="log" aria-label="Chat" tabindex="0"></div>
       <form id="ask">
         <textarea id="question" rows="1" maxlength="300" dir="auto" autocomplete="off" enterkeyhint="send" aria-label="Your message" placeholder="Type here" data-hint="here"></textarea>
@@ -427,12 +425,16 @@ header>*,.zoom,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filte
   <button type="button" class="link" id="lessons-cancel" data-word="notnow">Not now</button>
 </dialog>
 <nav class="screens" id="screens" aria-label="See Elvo on another screen"><a href="screens.html#phone" aria-label="Phone" title="Phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></a><a href="screens.html#tablet" aria-label="Tablet" title="Tablet"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></a><a href="screens.html#laptop" aria-label="Laptop" title="Laptop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="11" rx="2"/><path d="M2 19h20"/></svg></a></nav>
+<script src="seal.js"></script>
 <script src="faces.js"></script>
 <script src="buttons.js"></script>
 <script src="play.js"></script>
 <script src="gift.js"></script>
 <script src="family.js"></script>
 <script src="character.js"></script>
+<script src="walk.js"></script>
+<script src="words.js"></script>
+<script src="moods.js"></script>
 <script src="lessons.js"></script>
 <script src="app.js"></script>
 </body>

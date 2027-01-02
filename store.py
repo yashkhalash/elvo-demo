@@ -27,6 +27,7 @@ MOST_SOUND = 100_000_000  # bytes of saved speech for all families together. The
 SAME_MOOD = 600  # seconds in which the same mood is not written down twice
 MOST_NOTES = 60  # notes of what the child asked, for each talk. Then the oldest goes
 THIS_TALK = 600  # seconds after its last sign of life in which a topic still belongs to a talk
+MORE = 5  # minutes that a child gets when a step needs more time
 SAME_ALERT = 600  # seconds in which more signs of distress belong to the same alert
 NAME = re.compile(r"[a-z0-9_-]{2,30}")  # what an account can be called
 TRIES, TRIES_TIME = {"password": 20, "pin": 10}, 900  # wrong ones for one family, and the seconds until they are forgotten
@@ -58,6 +59,7 @@ ICONS = {name: re.compile(words, re.I) for name, words in {
 }.items()}
 NOTICED = re.compile(r"(told|plan):\d{1,12}|pin")
 OLDEST = 130  # any age is allowed, only not a slip of the finger such as 700
+CURRENT = "(base is null or status in ('approved', 'deleted'))"  # the plan of now. A change of it that waits, or that the parent did not want, is never the plan
 TOLD = ("exam", "homework", "activity", "like")  # what the child may tell about itself, and the parent adds to the details
 MOST_ROWS = 10  # steps in a plan that the parent changed
 ACTIVE = 35  # the most seconds that a call reports at once. It does so every 30 seconds and when it ends
@@ -72,7 +74,7 @@ create table if not exists families (id integer primary key, name text unique no
 create table if not exists sessions (token text primary key, family integer not null, kind text not null, until real not null);
 create table if not exists moods (id integer primary key, family integer not null, at real not null, mood text not null, summary text not null);
 create table if not exists plans (id integer primary key, family integer not null, at real not null, day text not null, status text not null,
-  title text not null, reason text not null, steps text not null, decided real, opened real);
+  title text not null, reason text not null, steps text not null, decided real, opened real, base integer, why text not null default '');
 create table if not exists alerts (id integer primary key, family integer not null, at real not null, home integer not null, times integer not null, seen real);
 create table if not exists answers (family integer not null, question text not null, at real not null, answer text not null, primary key (family, question));
 create table if not exists sounds (family integer not null, words text not null, used real not null, voice text, size integer not null default 0, sound blob, primary key (family, words));
@@ -83,12 +85,13 @@ create table if not exists gifts (family integer not null, plan integer not null
 create table if not exists noticed (family integer not null, name text not null, at real not null, primary key (family, name));
 create table if not exists told (id integer primary key, family integer not null, at real not null, kind text not null, title text not null, more text not null, status text not null, decided real);
 create table if not exists reminders (family integer primary key, at real not null);
+create table if not exists concepts (id integer primary key, family integer not null, at real not null, began real not null, name text not null, state text not null, times integer not null, way text not null default '');
 create table if not exists settings (name text primary key, value text not null);
 """
 
 
 # What is encrypted when there is a DATA_KEY: everything about a person in words. Ids, days and counts stay readable, because the database looks for them.
-SEALED = {"families": ("profile", "parent"), "moods": ("mood", "summary"), "plans": ("title", "reason", "steps"), "talks": ("topics", "notes"),
+SEALED = {"families": ("profile", "parent"), "moods": ("mood", "summary"), "plans": ("title", "reason", "steps", "why"), "concepts": ("name",), "talks": ("topics", "notes"),
           "answers": ("answer",), "told": ("title", "more"), "sounds": ("sound",)}
 
 
@@ -297,6 +300,18 @@ def check_steps(rows, old):
     return steps
 
 
+def stays(step):
+    """True for a step that a change of the plan leaves alone: it is done, or the child does it now."""
+    return bool(step.get("done") or "ends" in step)
+
+
+def changed_steps(old, new):
+    """The steps of a plan after its change, in order of time. Nothing that the child did meanwhile is asked again."""
+    kept = [step for step in old if stays(step)]
+    titles = {step["title"].casefold() for step in kept}
+    return sorted(kept + [step for step in new if step["title"].casefold() not in titles], key=lambda step: step["start"])
+
+
 def with_icons(steps):
     """The steps, each with its picture: one by the words of the title, or else the one that the AI chose. The AI took a basketball for cricket and a rocket for science, so the words come first.
     For a rest or a word that is not known the kind says it."""
@@ -369,13 +384,15 @@ class Store:
                 db.execute("alter table talks add column notes text not null default '[]'")
             if not any(column["name"] == "opened" for column in db.execute("pragma table_info(plans)")):
                 db.execute("alter table plans add column opened real")
+            if not any(column["name"] == "base" for column in db.execute("pragma table_info(plans)")):
+                db.executescript("alter table plans add column base integer; alter table plans add column why text not null default '';")
             if not any(column["name"] == "plan" for column in db.execute("pragma table_info(gifts)")):  # made when there was one gift for a day, not for a plan
                 old = db.execute("select family, (select coalesce(max(id), 0) from plans where family = gifts.family and day = gifts.day and status = 'approved') as plan, day, kind from gifts").fetchall()
                 db.execute("drop table gifts")
                 db.executescript(TABLES)
                 db.executemany("insert or ignore into gifts values (?, ?, ?, ?)", [tuple(row) for row in old])
             found = self._encrypt_old(db)
-            for table in ("moods", "plans", "alerts", "activity", "talks", "told", "noticed"):
+            for table in ("moods", "plans", "alerts", "activity", "talks", "told", "noticed", "concepts"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from answers where at < ?", (clock() - KEEP_ANSWERS,))
             db.execute("delete from sounds where used < ?", (clock() - KEEP_ANSWERS,))
@@ -601,7 +618,7 @@ class Store:
 
     def reset(self, family):
         with self.open() as db:
-            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts", "told", "noticed"):
+            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts", "told", "noticed", "concepts"):
                 db.execute(f"delete from {table} where family = ?", (family,))
             db.execute("update families set profile = null, language = null where id = ?", (family,))
 
@@ -642,11 +659,32 @@ class Store:
         with self.open() as db:
             return [dict(row) for row in db.execute("select id, at, mood, summary from moods where family = ? order by id desc limit ?", (family, most))]
 
+    # ---- what the child learns: the concepts that were hard, and the ones it has understood since then
+
+    def learned(self, family, name, state, way=""):
+        """Writes down that a concept such as "Fractions" is "hard" now, or "understood". times: how often it was hard. way: what helped, a word from WAYS in agent.py. Never what the child said."""
+        now = self.clock()
+        with self.open() as db:
+            old = next((row for row in db.execute("select * from concepts where family = ? order by id desc", (family,)).fetchall() if row["name"].casefold() == name.casefold()), None)
+            if old:
+                db.execute("update concepts set at = ?, state = ?, times = times + ?, way = ? where id = ?", (now, state, int(state == "hard"), way, old["id"]))
+            else:
+                db.execute("insert into concepts (family, at, began, name, state, times, way) values (?, ?, ?, ?, ?, ?, ?)", (family, now, now, self.seal.close(name), state, int(state == "hard"), way))
+        return (old["times"] if old else 0) + (state == "hard")
+
+    def concepts(self, family, state="", most=30):
+        """The newest first. began: when it was noted for the first time."""
+        with self.open() as db:
+            return [dict(row) for row in db.execute("select id, at, began, name, state, times, way from concepts where family = ? and (state = ? or ? = '') order by at desc, id desc limit ?", (family, state, state, most))]
+
     # ---- plans
 
-    def add_plan(self, family, day, title, reason, steps):
-        """Takes the place of a plan the parent has not answered yet."""
+    def add_plan(self, family, day, title, reason, steps, today=""):
+        """Takes the place of a plan the parent has not answered yet. today: there is one plan at a time, so nothing is added, and this gives None, while a plan of today or tomorrow that the parent approved is not complete."""
         with self.open() as db:
+            going = db.execute(f"select status, opened, day from plans where family = ? and {CURRENT} order by id desc limit 1", (family,)).fetchone()
+            if today and going and going["status"] == "approved" and not going["opened"] and going["day"] >= today:
+                return None
             db.execute("update plans set status = 'replaced' where family = ? and status = 'proposed'", (family,))
             return db.execute("insert into plans (family, at, day, status, title, reason, steps) values (?, ?, ?, 'proposed', ?, ?, ?)",
                               (family, self.clock(), day, *map(self.seal.close, (title, reason, json.dumps(steps, ensure_ascii=False))))).lastrowid
@@ -654,14 +692,43 @@ class Store:
     def plan(self, family, today=""):
         """The newest plan, unless its day is over. opened: when the child opened the gift for it. Then it is complete, and only the parent still sees it."""
         with self.open() as db:
-            row = db.execute("select * from plans where family = ? and day >= ? order by id desc limit 1", (family, today)).fetchone()
-        return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided", "opened")}, "steps": with_icons(json.loads(row["steps"]))} if row and row["status"] != "deleted" else None
+            row = db.execute(f"select * from plans where family = ? and day >= ? and {CURRENT} order by id desc limit 1", (family, today)).fetchone()
+        return {**{name: row[name] for name in ("id", "at", "day", "status", "title", "reason", "decided", "opened", "base")}, "steps": with_icons(json.loads(row["steps"]))} if row and row["status"] != "deleted" else None
+
+    # ---- a change of the plan that the child follows. It waits beside the plan, which goes on until the parent says yes
+
+    def add_change(self, family, base, why, title, reason, steps):
+        """steps: what comes from now on, without the steps that are done or that the child does now. None when the plan is over meanwhile. It takes the place of a change that has no answer yet."""
+        with self.open() as db:
+            plan = db.execute("select day from plans where id = ? and family = ? and status = 'approved' and opened is null", (base, family)).fetchone()
+            if not plan:
+                return None
+            db.execute("update plans set status = 'replaced' where family = ? and status = 'change'", (family,))
+            return db.execute("insert into plans (family, at, day, status, title, reason, steps, base, why) values (?, ?, ?, 'change', ?, ?, ?, ?, ?)",
+                              (family, self.clock(), plan["day"], *map(self.seal.close, (title, reason, json.dumps(steps, ensure_ascii=False))), base, self.seal.close(why))).lastrowid
+
+    def change(self, family, today=""):
+        """The change that waits for the parent, or None. keeps: the steps that stay as they are, because they are done or the child does them now. drops: what would be gone."""
+        with self.open() as db:
+            row = db.execute("select * from plans where family = ? and status = 'change' and day >= ? order by id desc limit 1", (family, today)).fetchone()
+            plan = row and db.execute("select steps from plans where id = ?", (row["base"],)).fetchone()
+        if not plan:
+            return None
+        old, steps = json.loads(plan["steps"]), json.loads(row["steps"])
+        kept, titles = [step for step in old if stays(step)], {step["title"].casefold() for step in steps}
+        return {name: row[name] for name in ("id", "at", "day", "title", "reason", "why", "base")} | {
+            "steps": with_icons(steps), "keeps": [step["title"] for step in kept], "drops": [step["title"] for step in old if not stays(step) and step["title"].casefold() not in titles]}
+
+    def changes(self, family, day):
+        """When the parent was asked to change a plan of this day, and the answer, oldest first."""
+        with self.open() as db:
+            return [dict(row) for row in db.execute("select id, at, status, base, decided from plans where family = ? and day = ? and base is not null order by id", (family, day))]
 
     def plans(self, family, today, days=7, most=40):
-        """Every plan of the last days, newest first, so the parent can open each one. "replaced" is one that got no answer before a newer one came."""
+        """Every plan of the last days, newest first, so the parent can open each one. "replaced" is one that got no answer before a newer one came, and "changed" is one whose change the parent approved. base: this one is a change of that plan, and why. One that waits is not here, see change()."""
         first = (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=days - 1)).strftime("%Y-%m-%d")
         with self.open() as db:
-            rows = db.execute("select id, at, day, status, title, reason, steps, decided, opened from plans where family = ? and status != 'deleted' and day >= ? order by id desc limit ?", (family, first, most)).fetchall()
+            rows = db.execute("select id, at, day, status, title, reason, steps, decided, opened, base, why from plans where family = ? and status not in ('deleted', 'change') and day >= ? order by id desc limit ?", (family, first, most)).fetchall()
         return [dict(row) | {"steps": with_icons(json.loads(row["steps"]))} for row in rows]
 
     def last_plan(self, family, today, days=6):
@@ -699,6 +766,11 @@ class Store:
                 raise Wrong("This plan is not finished yet.", 409)
             if not row["opened"]:
                 db.execute("update plans set opened = ? where id = ?", (self.clock(), plan))
+            self._alone(db, plan)
+
+    def _alone(self, db, plan):
+        """This plan is over, so a change of it that still waits becomes a plan of its own."""
+        db.execute("update plans set status = 'proposed', base = null where base = ? and status = 'change'", (plan,))
 
     def completed(self, family, today, days=28):
         """The complete plans of the last days, newest first."""
@@ -752,13 +824,15 @@ class Store:
                 "moods": [mood | {"day": (now - timedelta(seconds=clock - mood["at"])).strftime("%Y-%m-%d")} for mood in moods]}
 
     def clear_history(self, family, day, now):
-        """The parent deletes the talks, notes and feelings of one day, so Elvo forgets them too. The minutes in the bars, the plans and the alerts stay. now: the time where the child is."""
+        """The parent deletes the talks, notes, feelings and learning notes of one day, so Elvo forgets them too. The minutes in the bars, the plans and the alerts stay. now: the time where the child is."""
         clock = self.clock()
         with self.open() as db:
             felt = [(row["id"],) for row in db.execute("select id, at from moods where family = ?", (family,)).fetchall() if (now - timedelta(seconds=clock - row["at"])).strftime("%Y-%m-%d") == day]
             db.executemany("delete from moods where id = ?", felt)
             if felt:  # a day that is only known by its mood was a day with a talk, and stays one
                 db.execute("insert or ignore into activity (family, day, at, seconds) values (?, ?, ?, 0)", (family, day, clock))
+            learned = [(row["id"],) for row in db.execute("select id, at from concepts where family = ?", (family,)).fetchall() if (now - timedelta(seconds=clock - row["at"])).strftime("%Y-%m-%d") == day]
+            db.executemany("delete from concepts where id = ?", learned)
             db.execute("delete from talks where family = ? and day = ? and until <= ?", (family, day, clock - THIS_TALK))
             # the child may be in a call now: that talk begins again from nothing, so what comes next is still noted
             db.execute("update talks set at = ?, seconds = 0, voice = 0, text = 0, topics = '[]', notes = '[]' where family = ? and day = ?", (clock, family, day))
@@ -789,12 +863,21 @@ class Store:
             db.execute("delete from reminders where family = ?", (family,))
 
     def decide(self, family, plan, approve):
+        """The answer to a plan, or to a change of the plan. An approved change is the plan from then on, with the steps that are done already. It has a number of its own, so a page that still shows the old steps cannot finish the wrong one."""
+        now = self.clock()
         with self.open() as db:
-            done = db.execute("update plans set status = ?, decided = ? where id = ? and family = ? and status = 'proposed'",
-                              ("approved" if approve else "declined", self.clock(), plan, family)).rowcount
-            made = db.execute("select at from plans where id = ?", (plan,)).fetchone()
-        if not done:
-            raise Wrong("This workflow was already answered, or there is a newer one.", 409)
+            made = db.execute("select at, status, base, steps from plans where id = ? and family = ? and status in ('proposed', 'change')", (plan, family)).fetchone()
+            if not made:
+                raise Wrong("This workflow was already answered, or there is a newer one.", 409)
+            steps = json.loads(made["steps"])
+            if approve and made["status"] == "change":
+                old = json.loads(db.execute("select steps from plans where id = ?", (made["base"],)).fetchone()["steps"])
+                if all(step.get("done") for step in old):  # all done while the parent was thinking: it is complete, and the change comes after it
+                    db.execute("update plans set opened = ? where id = ?", (now, made["base"]))
+                else:
+                    db.execute("update plans set status = 'changed' where id = ?", (made["base"],))
+                    steps = changed_steps(old, steps)
+            db.execute("update plans set status = ?, decided = ?, steps = ? where id = ?", ("approved" if approve else "declined", now, self.seal.close(json.dumps(steps, ensure_ascii=False)), plan))
         if approve:  # it was made with what the child told before, so the yes counts for that too. Not for likes, see with_told()
             for row in self.told(family):
                 if row["kind"] != "like" and row["at"] <= made["at"]:
@@ -847,10 +930,10 @@ class Store:
         if not title or len(title) > 60:
             raise Wrong("Give the workflow a short name.")
         with self.open() as db:
-            row = db.execute("select * from plans where family = ? order by id desc limit 1", (family,)).fetchone()
+            row = db.execute("select * from plans where family = ? and id = ? and status = 'change'", (family, plan)).fetchone() or db.execute(f"select * from plans where family = ? and {CURRENT} order by id desc limit 1", (family,)).fetchone()
             if not row or row["id"] != plan:
                 raise Wrong("There is a newer workflow. Close this window to see it.", 409)
-            if row["status"] != "proposed":
+            if row["status"] not in ("proposed", "change"):
                 raise Wrong("You already answered this workflow, so it cannot be changed any more.", 409)
             steps = check_steps(rows, json.loads(row["steps"]))
             db.execute("update plans set title = ?, steps = ? where id = ?", (self.seal.close(title), self.seal.close(json.dumps(steps, ensure_ascii=False)), plan))
@@ -858,8 +941,11 @@ class Store:
     def delete_plan(self, family, plan):
         """The parent deletes a plan that has an answer. Its words are gone, and an empty row stays, so an older plan does not come back in its place. The child keeps the gifts."""
         with self.open() as db:
+            if db.execute("delete from plans where id = ? and family = ? and status = 'declined' and base is not null", (plan, family)).rowcount:
+                return  # a change that the parent did not want was never the plan
             if not db.execute("update plans set status = 'deleted', title = '', reason = '', steps = '[]' where id = ? and family = ? and status in ('approved', 'declined')", (plan, family)).rowcount:
                 raise Wrong("Only a workflow that you approved or declined can be deleted.", 409)
+            self._alone(db, plan)
 
     def tick(self, family, plan, step, done):
         """The child finished a step. Only in a plan that the parent approved."""
@@ -868,8 +954,30 @@ class Store:
             steps = json.loads(row["steps"]) if row else []
             if not 0 <= step < len(steps):
                 raise Wrong("Your parents need to say yes to this plan first.", 409)
-            steps[step]["done"] = done
+            steps[step] = {name: value for name, value in steps[step].items() if name not in ("began", "ends")} | {"done": done}
             db.execute("update plans set steps = ? where id = ?", (self.seal.close(json.dumps(steps, ensure_ascii=False)), plan))
+
+    def run(self, family, plan, step, today, more=False):
+        """The child begins a step of today's plan, and its minutes count from now. One step at a time: another one that was begun stops. more: MORE minutes on top, also when the time is over."""
+        now = self.clock()
+        with self.open() as db:
+            row = db.execute("select steps from plans where id = ? and family = ? and status = 'approved' and opened is null and day = ?", (plan, family, today)).fetchone()
+            steps = json.loads(row["steps"]) if row else []
+            if not 0 <= step < len(steps) or steps[step].get("done") or more and "ends" not in steps[step]:
+                raise Wrong("This step cannot begin now.", 409)
+            mine = steps[step]
+            if more:
+                mine["ends"] = max(now, mine["ends"]) + MORE * 60
+            elif "ends" not in mine:  # begun twice, it goes on
+                mine |= {"began": now, "ends": now + mine["minutes"] * 60}
+            steps = [one if one is mine else {name: value for name, value in one.items() if name not in ("began", "ends")} for one in steps]
+            db.execute("update plans set steps = ? where id = ?", (self.seal.close(json.dumps(steps, ensure_ascii=False)), plan))
+
+    def running(self, plan):
+        """The step that the child does now, with its seconds: how many are left (0: the time is over) and how many it has in all. None when no step was begun."""
+        if not plan or plan["status"] != "approved" or plan["opened"]:
+            return None
+        return next(({"plan": plan["id"], "step": i, "left": max(0, round(step["ends"] - self.clock())), "total": round(step["ends"] - step["began"])} for i, step in enumerate(plan["steps"]) if "ends" in step and not step.get("done")), None)
 
     def gifts(self, family, plan):
         """The gifts of the child, oldest first: one for each finished plan, counted from 0. It stays when a step is opened again. web/gift.js draws them.

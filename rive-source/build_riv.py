@@ -2,7 +2,7 @@
 
 Writes Rive's open runtime format (https://github.com/rive-app/rive-runtime) directly.
 Usage: python build_riv.py web/assets.js web/character.riv
-The umbrella for the rain and the arm that holds it are drawn by umbrella.py and umbrella_hand.py, and lie beside this file.
+The umbrella for the rain and the arm that holds it are drawn by umbrella.py and umbrella_hand.py, the arm that thinks by thinking_hand.py, and all lie beside this file.
 """
 
 import base64
@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import thinking_hand
 import umbrella_hand as holding
 
 # ---- file format -----------------------------------------------------------
@@ -67,6 +68,7 @@ TYPES = {
     "TransitionNumberCondition": (70, {"inputId": (155, "u"), "opValue": (156, "u"), "value": (157, "f")}),
 }
 LOOP, LINEAR, CUBIC, EXIT_AT_PERCENT = 1, 1, 2, 4 | 8
+INTERRUPTED = 32  # a flag: another animation may begin during this change
 
 
 def varint(n):
@@ -114,6 +116,8 @@ FEET, CHEST, NECK = (1010, 1740), (1010, 1180), (1045, 700)
 SHOULDER, ELBOW, WRIST = (1310, 850), (1376, 926), (1445, 1012)  # of the arm on the right side of the picture
 MIDDLE = 1026  # the lowered left arm is a mirror picture of the other arm
 LOW_SHOULDER, LOW_ELBOW, LOW_WRIST = ((2 * MIDDLE - x, y) for x, y in (SHOULDER, ELBOW, WRIST))
+HIPS, LEFT_HIP, RIGHT_HIP = (1010, 1400), (850, 1400), (1160, 1400)  # the legs begin here. They stand on the ground while the hips sway above them
+STEP, STRIDE = 0.7, 110  # seconds for one step to the side, and how far it goes. The same numbers are in web/walk.js, which moves the picture
 GRID = 30
 LONG, TILT = 872, -0.14  # from the fist to the tip of the umbrella, and how the top leans on the stick
 
@@ -136,19 +140,32 @@ def weights(x, y):
     along = lambda joint, reach: ease(-reach, reach, (x - joint[0]) * 0.62 + (y - joint[1]) * 0.78)
     below_elbow, hand = along(ELBOW, 80), along(WRIST, 60)
     rest, upper = 1 - arm - head, 1 - ease(1000, 1380, y)
-    return rest * (1 - upper), rest * upper, head, arm * (1 - below_elbow), arm * below_elbow * (1 - hand), arm * hand, 0, 0, 0
+    leg, side = ease(1330, 1580, y) * (1 - upper), ease(955, 1015, x)
+    return rest * (1 - upper) * (1 - leg), rest * upper, head, arm * (1 - below_elbow), arm * below_elbow * (1 - hand), arm * hand, 0, 0, 0, 0, rest * (1 - upper) * leg * (1 - side), rest * (1 - upper) * leg * side
 
 
 def weights_low_arm(x, y):
     """The same for the picture of the left arm."""
-    base, chest, head, *arm, _, _, _ = weights(2 * MIDDLE - x, y)
-    return base, chest + head, 0, 0, 0, 0, *arm
+    hips, chest, head, *arm = weights(2 * MIDDLE - x, y)[:6]
+    return hips, chest + head, 0, 0, 0, 0, *arm
 
 
 def weights_holding(x, y):
     """The arm with the umbrella: the elbow follows the upper arm, and the rest turns."""
     turned = ease(-70, 90, (x - holding.ELBOW[0]) * -0.85 + (y - holding.ELBOW[1]) * -0.5)
     return 0, 0, 0, 0, 0, 0, 1 - turned, 0, 0, turned
+
+
+def step(way, t):
+    """One step to the side, at the part t of it from 0 to 1: how far each part is from its rest. way is -1 for the left of the picture and 1 for the right.
+    First the leg on that side goes, then the other one comes after it. The page moves the whole picture by ease(0, 1, t) * STRIDE in the same time, so a foot on the ground stays where it is."""
+    moved = ease(0, 1, t)
+    lead, trail = ((ease(a, b, t) - moved) * STRIDE * way for a, b in ((0.04, 0.5), (0.5, 0.96)))
+    lift = lambda a, b: -46 * math.sin(math.pi * min(1, max(0, (t - a) / (b - a))))
+    first, second = (lead, lift(0.04, 0.5)), (trail, lift(0.5, 0.96))
+    lean = -way * math.sin(math.tau * t)  # over the foot that stands
+    left, right = (first, second) if way < 0 else (second, first)
+    return {"left leg": left, "right leg": right, "hips": (lean * 12, -9 * abs(math.sin(math.tau * t))), "hips turn": lean * 0.014, "chest turn": lean * 0.03, "arms": lean * 0.13}
 
 
 def picture(uri):
@@ -175,6 +192,9 @@ def build(art):
         w, h = Image.open(BytesIO(data)).size
         images.append((f"Umbrella {name}", "webp," + base64.b64encode(data).decode(), holding.BOX if name == "hand" else (0, 0, w, h)))
 
+    for name, box in (("hand", thinking_hand.BOX), ("shadow", thinking_hand.SHADE)):
+        images.append((f"Thinking {name}", "webp," + base64.b64encode(Path(__file__).with_name(f"thinking_{name}.webp").read_bytes()).decode(), box))
+
     riv.add("Backboard")
     for i, (name, uri, box) in enumerate(images):
         riv.add("ImageAsset", name=name, assetId=i, width=box[2] - box[0], height=box[3] - box[1])
@@ -186,7 +206,9 @@ def build(art):
         return riv.part("RootBone", name=name, parentId=parent, x=at[0] - origin[0], y=at[1] - origin[1], length=100)
 
     base = bone("Body", FEET, root, (LEFT, TOP))
-    chest = bone("Chest", CHEST, base, FEET)
+    hips = bone("Hips", HIPS, base, FEET)
+    left_leg, right_leg = bone("Left leg", LEFT_HIP, base, FEET), bone("Right leg", RIGHT_HIP, base, FEET)
+    chest = bone("Chest", CHEST, hips, HIPS)
     head = bone("Head", NECK, chest, CHEST)
     other = bone("Right arm", SHOULDER, chest, CHEST)
     elbow = bone("Right elbow", ELBOW, other, SHOULDER)
@@ -194,9 +216,9 @@ def build(art):
     low = bone("Left arm", LOW_SHOULDER, chest, CHEST)
     low_elbow = bone("Left elbow", LOW_ELBOW, low, LOW_SHOULDER)
     low_fore = bone("Left wrist", LOW_WRIST, low_elbow, LOW_ELBOW)
-    bones = [(base, FEET), (chest, CHEST), (head, NECK), (other, SHOULDER), (elbow, ELBOW), (fore, WRIST), (low, LOW_SHOULDER), (low_elbow, LOW_ELBOW), (low_fore, LOW_WRIST)]
+    bones = [(hips, HIPS), (chest, CHEST), (head, NECK), (other, SHOULDER), (elbow, ELBOW), (fore, WRIST), (low, LOW_SHOULDER), (low_elbow, LOW_ELBOW), (low_fore, LOW_WRIST)]
     turn = riv.part("RootBone", name="Umbrella arm", parentId=low, x=holding.ELBOW[0] - LOW_SHOULDER[0], y=holding.ELBOW[1] - LOW_SHOULDER[1], length=100, opacity=0)
-    bones.append((turn, holding.ELBOW))
+    bones += [(turn, holding.ELBOW), (left_leg, LEFT_HIP), (right_leg, RIGHT_HIP)]
 
     def skinned(index, pull, **look):
         name, uri, (x0, y0, x1, y1) = images[index]
@@ -238,13 +260,14 @@ def build(art):
 
     # The umbrella and the arm that holds it, see the gesture "umbrella". This arm is in front of the body and bends at the elbow.
     # The stick grows out of the fist, and then the top opens from its tip.
-    CLOTH, POLE, HAND = 6, 7, 8
+    CLOTH, POLE, HAND, CHIN, SHADE = 6, 7, 8, 9, 10
     size = lambda index: images[index][2][2:]
     fist = [holding.FIST[i] - holding.ELBOW[i] for i in (0, 1)]
     held = riv.part("Node", name="Umbrella", parentId=turn, x=fist[0], y=fist[1], rotation=holding.LEAN)
     cloth = riv.part("Node", name="Umbrella cloth", parentId=held, y=-LONG, rotation=TILT)
     riv.part("Image", name="Umbrella top", parentId=cloth, assetId=CLOTH, y=size(CLOTH)[1] / 2)
     hand = skinned(HAND, weights_holding, opacity=0)
+    chin = skinned(CHIN, lambda x, y: (0,) * 9 + (1,), opacity=0)  # the arm of Elvo when it thinks, all of it turns at the elbow
     pole = riv.part("Node", name="Umbrella pole", parentId=held, y=-150)
     riv.part("Image", name="Umbrella stick", parentId=pole, assetId=POLE, y=-size(POLE)[1] / 2)
 
@@ -256,6 +279,15 @@ def build(art):
     eye_l, eye_r = on_head(2, eyes, eyes_at), on_head(3, eyes, eyes_at)
     around = riv.part("Node", name="Lips", parentId=face, x=lips_at[0] - face_at[0], y=lips_at[1] - face_at[1])  # the mood shapes them
     smile = on_head(4, around, lips_at)
+
+    # Only while it thinks: one brow is higher than the other, and the mouth is a small round "hmm".
+    hmm_face = riv.part("Node", name="Thinking face", parentId=face, opacity=0)
+    brows = []
+    for name, x, y, w, h, turned in (("Left brow", 966, 366, 54, 13, -0.3), ("Right brow", 1138, 344, 54, 13, 0.1), ("Round mouth", 1062, 512, 36, 40, 0)):
+        shape = riv.part("Shape", name=name, parentId=hmm_face, x=x - face_at[0], y=y - face_at[1], rotation=turned)
+        riv.part("Ellipse", parentId=shape, width=w, height=h)
+        paint(shape, 0xFF3B2358)
+        brows.append((shape, y - face_at[1]))
 
     # The open mouth is drawn 100 units wide each side and 100 deep, then scaled.
     mouth = riv.part("Node", name="Open mouth", parentId=around, x=1066 - lips_at[0], y=503 - lips_at[1], rotation=-0.1, opacity=0)
@@ -279,6 +311,8 @@ def build(art):
         (ra, da), (rb, db) = polar(a), polar(b)
         riv.part("CubicDetachedVertex", parentId=path, x=x, y=y, inRotation=ra, inDistance=da, outRotation=rb, outDistance=db)
     paint(lips, 0xFF3B2358)
+    left, top, right, bottom = thinking_hand.SHADE
+    shade = riv.part("Image", name="Thinking shadow", parentId=chest, assetId=SHADE, x=(left + right) / 2 - CHEST[0], y=(top + bottom) / 2 - CHEST[1], opacity=0)  # of that arm on the body
     skinned(0, weights)
     open_arm = skinned(1, weights_low_arm)
     short_arm = skinned(5, weights_low_arm, opacity=0)
@@ -296,7 +330,7 @@ def build(art):
             for (owner, prop), keys in tracks.items():
                 if owner != target:
                     continue
-                riv.add("KeyedProperty", propertyKey=(BONE if owner in {b for b, _ in bones} else NODE)[prop][0])
+                riv.add("KeyedProperty", propertyKey=(BONE if owner in {base} | {b for b, _ in bones} else NODE)[prop][0])
                 if isinstance(keys, tuple):  # an already smooth curve, one value every 3 frames
                     for i, value in enumerate(keys):
                         riv.add("KeyFrameDouble", frame=min(i * 3, frames), interpolationType=LINEAR, value=value)
@@ -321,14 +355,15 @@ def build(art):
     neck_y, base_y = NECK[1] - CHEST[1], FEET[1] - TOP
     eyes_x, eyes_y = eyes_at[0] - face_at[0], eyes_at[1] - face_at[1]
     face_x, face_y = face_at[0] - NECK[0], face_at[1] - NECK[1]
+    hips_x, hips_y = HIPS[0] - FEET[0], HIPS[1] - FEET[1]
     hang, bend = 0.15, 0.1  # how far the arms hang down from the pose of the picture
     rest = {
-        (base, "rotation"): 0, (base, "scaleX"): 1, (base, "scaleY"): 1, (chest, "rotation"): 0, (chest, "scaleY"): 1,
+        (hips, "rotation"): 0, (hips, "x"): hips_x, (hips, "y"): hips_y, (base, "scaleX"): 1, (base, "scaleY"): 1, (chest, "rotation"): 0, (chest, "scaleY"): 1,
         (other, "rotation"): hang, (elbow, "rotation"): bend / 2, (fore, "rotation"): bend, (fore, "scaleX"): 1, (fore, "scaleY"): 1,
         (low, "rotation"): -hang, (low_elbow, "rotation"): -bend / 2, (low_fore, "rotation"): -bend, (low_fore, "scaleX"): 1, (low_fore, "scaleY"): 1,
         (head, "rotation"): 0, (head, "y"): neck_y, (head, "scaleY"): 1,
         (face, "x"): face_x, (face, "y"): face_y, (eyes, "x"): eyes_x, (eyes, "y"): eyes_y,
-    }
+    } | {(leg, axis): at[i] - FEET[i] for leg, at in ((left_leg, LEFT_HIP), (right_leg, RIGHT_HIP)) for i, axis in enumerate("xy")}
 
     def glances(frames, *looks):
         """The eyes jump to a point and stay there, as real eyes do. looks: (part of the loop, right, down)."""
@@ -344,14 +379,15 @@ def build(art):
     long = 1440
     idle = rest | {
         (base, "scaleY"): swing(long, 0.9955, 1.0045, 7), (base, "scaleX"): swing(long, 0.997, 1.003, 7, 0.5),
-        (base, "rotation"): swing(long, -0.005, 0.005, 2), (chest, "rotation"): swing(long, -0.008, 0.008, 3, 0.3),
+        # The weight goes slowly from one foot to the other, and the chest turns back a little, so the head stays over the feet.
+        (hips, "x"): swing(long, hips_x - 20, hips_x + 20, 4), (hips, "rotation"): swing(long, -0.014, 0.014, 4, 0.05), (chest, "rotation"): swing(long, -0.018, 0.018, 4, 0.42),
         (low, "rotation"): swing(long, -hang - 0.02, -hang + 0.025, 3), (low_fore, "rotation"): swing(long, -bend - 0.03, -bend + 0.03, 4, 0.2),
         (other, "rotation"): swing(long, hang - 0.02, hang + 0.02, 4, 0.25), (fore, "rotation"): swing(long, bend - 0.03, bend + 0.03, 5, 0.6),
         (head, "rotation"): swing(long, -0.025, 0.025, 3, 0.1), (face, "x"): swing(long, face_x - 5, face_x + 5, 2, 0.4),
     } | glances(long, (0.13, 7, 1), (0.21, 0, 0), (0.42, -8, -2), (0.5, -3, 2), (0.56, 0, 0), (0.78, 5, -4), (0.86, 0, 0))
     animation("idle", long, idle)
     animation("listening", long, idle | {
-        (head, "rotation"): swing(long, 0.05, 0.1, 4), (chest, "rotation"): swing(long, 0.012, 0.024, 3),
+        (head, "rotation"): swing(long, 0.05, 0.1, 4), (chest, "rotation"): swing(long, -0.004, 0.034, 4, 0.42),
         (other, "rotation"): swing(long, hang + 0.02, hang + 0.05, 3), (low, "rotation"): swing(long, -hang - 0.05, -hang - 0.02, 4, 0.3),
     } | glances(long, (0.3, 3, 2), (0.36, 0, 0), (0.7, -3, 1), (0.77, 0, 0)))
     animation("thinking", long, idle | {
@@ -359,7 +395,7 @@ def build(art):
         (face, "x"): swing(long, face_x + 2, face_x + 14, 4), (face, "y"): face_y - 8,
     } | glances(long, (0.01, 10, -9), (0.17, -8, -9), (0.3, 4, -11), (0.42, 11, -6), (0.6, -9, -8), (0.8, 9, -10)))
     animation("talking", long, idle | {
-        (base, "rotation"): swing(long, -0.014, 0.014, 4), (chest, "rotation"): swing(long, -0.022, 0.022, 4, 0.62),
+        (hips, "x"): swing(long, hips_x - 26, hips_x + 26, 6), (hips, "rotation"): swing(long, -0.02, 0.02, 6, 0.05), (chest, "rotation"): swing(long, -0.028, 0.028, 5, 0.62),
         (low, "rotation"): swing(long, -hang - 0.02, -hang + 0.08, 5), (low_fore, "rotation"): swing(long, -bend - 0.04, -bend + 0.1, 7, 0.4),
         (other, "rotation"): swing(long, hang - 0.08, hang + 0.02, 6, 0.2), (fore, "rotation"): swing(long, bend - 0.1, bend + 0.04, 8, 0.5),
         (head, "rotation"): swing(long, -0.045, 0.045, 5, 0.1), (head, "y"): swing(long, neck_y - 4, neck_y + 4, 13),
@@ -373,7 +409,7 @@ def build(art):
 
     def gesture(name, seconds, **parts):
         places = {
-            "body": (base, "rotation"), "chest": (chest, "rotation"),
+            "body": (hips, "rotation"), "chest": (chest, "rotation"),
             "other": (other, "rotation"), "elbow": (elbow, "rotation"), "fore": (fore, "rotation"),
             "low": (low, "rotation"), "low_elbow": (low_elbow, "rotation"), "low_fore": (low_fore, "rotation"),
             "head": (head, "rotation"), "head_y": (head, "y"), "head_long": (head, "scaleY"),
@@ -465,16 +501,26 @@ def build(art):
             other=[(1.2, 0), (1.7, -0.1), (2.4, -0.12), (3.0, -0.09), (3.7, 0)], fore=[(1.2, 0), (1.7, -0.2), (2.4, -0.04), (3.0, -0.2), (3.7, 0)], near=[(1.2, 0), (1.8, 0.06), (3.0, 0.05), (3.7, 0)],
             head=[(0.5, -0.03), (1.6, 0.05), (3.2, 0.04), (4.1, -0.03), (4.9, -0.02)],
             face_y=[(0.5, -10), (1.4, -10), (2.0, 0), (4.9, 0)], face_x=[(0.5, -8), (1.8, 12), (3.0, 12), (3.8, -8), (4.8, -6)], eyes_y=[(0.4, -8), (1.4, -8), (1.7, 0)], eyes_x=[(1.6, 0), (1.8, 7), (3.0, 7), (3.4, -7), (4.5, -7), (4.8, 0)],
-            tracks={(base, "scaleX"): away, (base, "scaleY"): away, (turn, "opacity"): seen(1, 0), (hand, "opacity"): seen(1, 0), (short_arm, "opacity"): seen(1, 0), (open_arm, "opacity"): seen(0, 1),
+            tracks={(hips, "x"): hips_x, (hips, "rotation"): 0, (chest, "rotation"): 0, (base, "scaleX"): away, (base, "scaleY"): away, (turn, "opacity"): seen(1, 0), (hand, "opacity"): seen(1, 0), (short_arm, "opacity"): seen(1, 0), (open_arm, "opacity"): seen(0, 1), (chin, "opacity"): 0, (shade, "opacity"): 0,
                     (turn, "rotation"): [(0, down), (swap - 2, down), (36, 0.05), (46, 0), (120, 0.025), (190, -0.015), (260, 0.02), (late + 8, 0), (late + 30, down), (last, down)],
                     (pole, "scaleY"): [(0, 0.12), (30, 0.12), (44, grown), (late + 6, grown), (late + 18, 0.12), (last, 0.12)],
                     (cloth, "y"): [(0, -330), (30, -330), (44, -LONG), (late + 6, -LONG), (late + 18, -330), (last, -330)],
                     (cloth, "scaleX"): [(0, shut[0]), (42, shut[0]), (55, 1.05), (63, 0.985), (72, 1), (late - 6, 1), (late + 8, shut[0])],
                     (cloth, "scaleY"): [(0, shut[1]), (42, shut[1]), (55, 0.95), (63, 1.02), (72, 1), (late - 6, 1), (late + 8, shut[1])]})
 
+    # ---- one step to each side. The legs belong to no other movement, so Elvo can also talk, point and nod while it walks.
+    steps = {"step left": -1, "step right": 1}
+    for name, way in steps.items():
+        frames = round(STEP * 60)
+        each = [step(way, f / frames) for f in range(0, frames + 1, 3)]
+        line = lambda part, start, axis=None: tuple(start + (one[part] if axis is None else one[part][axis]) for one in each)
+        animation(name, frames, {(leg, axis): line(part, rest[leg, axis], i) for leg, part in ((left_leg, "left leg"), (right_leg, "right leg"), (hips, "hips")) for i, axis in enumerate("xy")} | {
+            (hips, "rotation"): line("hips turn", 0), (chest, "rotation"): line("chest turn", 0), (low, "rotation"): line("arms", -hang), (other, "rotation"): line("arms", hang),
+        }, loop=False)
+
     blink = [(0, 1), (150, 1), (155, 0.08), (160, 1), (390, 1), (395, 0.08), (400, 1), (412, 1), (417, 0.08), (422, 1), (560, 1)]
     animation("blink", 560, {(eye_l, "scaleY"): blink, (eye_r, "scaleY"): blink})
-    ground = {(base, "y"): base_y, (turn, "opacity"): 0, (hand, "opacity"): 0, (short_arm, "opacity"): 0, (open_arm, "opacity"): 1}  # the umbrella is gone again whatever comes after it
+    ground = {(base, "y"): base_y, (turn, "opacity"): 0, (hand, "opacity"): 0, (chin, "opacity"): 0, (shade, "opacity"): 0, (short_arm, "opacity"): 0, (open_arm, "opacity"): 1}  # the umbrella is gone again whatever comes after it
     def feeling(eye_width, eye_height, lip_width, lip_height, lip_tilt=0):
         return {(eyes, "scaleX"): eye_width, (eyes, "scaleY"): eye_height, (around, "scaleX"): lip_width, (around, "scaleY"): lip_height, (around, "rotation"): lip_tilt}
 
@@ -493,13 +539,54 @@ def build(art):
             (smile, "opacity"): float(not shape), (teeth, "opacity"): te, (tongue, "opacity"): to,
         }, loop=False)
 
+    # Thinking: the hand comes up to the chin and stays there, the other palm is open, the eyes look up and the mouth is a small "hmm".
+    # It lies over the pose and the mouth, because the answer may come after one second or after ten.
+    # While the hands change, both lower arms point to the side and up, so only the hand seems to close.
+    down = thinking_hand.UPPER_TURN  # the upper arm hangs beside the body, and the lower arm turns back by as much, as it was sculpted
+    lifted = {low: -hang + 0.22, low_elbow: 0.75, low_fore: 1.15}
+    aside = -1.62
+    near, small = 0.72, 0.74  # the arm comes up close to the body and to the child, so it looks shorter on its way
+    hmm = {(hmm_face, "opacity"): 1, (mouth, "opacity"): 0, (smile, "opacity"): 0, (eyes, "scaleX"): 1.06, (eyes, "scaleY"): 1.12}
+    held_up = {(chin, "opacity"): 1, (short_arm, "opacity"): 1, (open_arm, "opacity"): 0}
+    up = lambda a, b, frames: {part: [(0, 1 - on), (a, 1 - on), (b, on), (frames, on)] for part, on in held_up.items()}
+    gone = lambda a, b, frames: {part: [(0, on), (a, on), (b, 1 - on), (frames, 1 - on)] for part, on in held_up.items()}
+    both = lambda part, keys: {(part, "scaleX"): keys, (part, "scaleY"): keys}
+    # where the parts are while it thinks: low arm, its hand, other arm, its elbow and hand, chest, head
+    there = {(low, "rotation"): down, (low_elbow, "rotation"): 0, (low_fore, "rotation"): 0, (other, "rotation"): hang - 0.3, (elbow, "rotation"): bend / 2 - 0.12, (fore, "rotation"): bend - 0.2,
+             (chest, "rotation"): -0.012, (head, "rotation"): -0.09}
+    frames = 34
+    animation("think begins", frames, up(10, 12, frames) | {part: [(0, rest[part]), (frames - 4, value), (frames, value)] for part, value in there.items()} | {
+        (low, "rotation"): [(0, -hang), (11, lifted[low]), (frames - 5, down), (frames, down)],
+        (low_elbow, "rotation"): [(0, -bend / 2), (11, lifted[low_elbow]), (12, lifted[low_elbow]), (14, 0), (frames, 0)],
+        (low_fore, "rotation"): [(0, -bend), (11, lifted[low_fore]), (12, lifted[low_fore]), (14, 0), (frames, 0)],
+        (turn, "rotation"): [(0, aside), (9, aside), (28, -down + 0.05), (frames, -down)], (shade, "opacity"): [(0, 0), (21, 0), (30, 1), (frames, 1)],
+        (hmm_face, "opacity"): [(0, 0), (14, 0), (20, 1), (frames, 1)], (smile, "opacity"): [(0, 1), (14, 1), (18, 0), (frames, 0)],
+    } | both(low_elbow, [(0, 1), (11, near), (12, near), (14, 1), (frames, 1)]) | both(low_fore, [(0, 1), (11, 1.12), (12, 1.12), (14, 1), (frames, 1)]) | both(turn, [(0, small), (10, small), (27, 1), (frames, 1)]), loop=False)
+    frames = 480
+    brow_left, brow_right = brows[0], brows[1]
+    tap = [(0, -down), (150, -down), (158, -down + 0.035), (166, -down), (174, -down + 0.035), (182, -down), (330, -down - 0.012), (frames, -down)]  # the finger taps the chin twice
+    animation("think", frames, held_up | hmm | there | both(turn, 1) | both(low_elbow, 1) | both(low_fore, 1) | {
+        (turn, "rotation"): tap, (head, "rotation"): swing(frames, -0.11, -0.055, 2, 0.1), (other, "rotation"): swing(frames, hang - 0.34, hang - 0.25, 3, 0.4),
+        (chest, "rotation"): swing(frames, -0.018, -0.004, 2), (shade, "opacity"): 1,
+        (brow_left[0], "y"): swing(frames, brow_left[1] - 5, brow_left[1] + 3, 3), (brow_right[0], "y"): swing(frames, brow_right[1] - 9, brow_right[1] + 2, 3, 0.15),
+    }, loop=True)
+    frames = 28
+    animation("think ends", frames, gone(15, 17, frames) | {part: [(0, value), (frames, rest[part])] for part, value in there.items()} | {
+        (low, "rotation"): [(0, down), (16, lifted[low]), (frames, -hang)],
+        (low_elbow, "rotation"): [(0, 0), (13, 0), (15, lifted[low_elbow]), (17, lifted[low_elbow]), (frames, -bend / 2)],
+        (low_fore, "rotation"): [(0, 0), (13, 0), (15, lifted[low_fore]), (17, lifted[low_fore]), (frames, -bend)],
+        (turn, "rotation"): [(0, -down), (17, aside), (frames, aside)], (shade, "opacity"): [(0, 1), (6, 0), (frames, 0)],
+        (hmm_face, "opacity"): [(0, 1), (6, 0), (frames, 0)],
+    } | both(low_elbow, [(0, 1), (13, 1), (15, near), (17, near), (frames, 1)]) | both(low_fore, [(0, 1), (13, 1), (15, 1.12), (17, 1.12), (frames, 1)])
+      | both(turn, [(0, 1), (16, small), (18, small), (frames, 1)]), loop=False)  # the umbrella needs its arm at the full size again
+
     # ---- state machine
 
     riv.add("StateMachine", name="Chat")
-    inputs = ["mode", "mood", "mouth", *gestures]
+    inputs = ["mode", "mood", "mouth", *gestures, *steps]
     for name in inputs[:3]:
         riv.add("StateMachineNumber", name=name, value=0)
-    for name in gestures:
+    for name in inputs[3:]:
         riv.add("StateMachineTrigger", name=name)
 
     def choose(layer, field, animations, ms):
@@ -515,6 +602,19 @@ def build(art):
         for name in animations:
             riv.add("AnimationState", animationId=names.index(name))
 
+    def play_once(layer, animations, begin, end, flags=EXIT_AT_PERCENT):
+        """A trigger plays each animation once over the layers before. begin and end: milliseconds to go into it and out of it."""
+        riv.add("StateMachineLayer", name=layer)
+        riv.add("AnyState")
+        for i, name in enumerate(animations):
+            riv.add("StateTransition", stateToId=i + 3, duration=begin)
+            riv.add("TransitionTriggerCondition", inputId=inputs.index(name))
+        riv.add("EntryState")
+        riv.add("ExitState")
+        for name in animations:
+            riv.add("AnimationState", animationId=names.index(name))
+            riv.add("StateTransition", stateToId=2, duration=end, flags=flags, exitTime=100)
+
     choose("Pose", "mode", ["idle", "listening", "thinking", "talking", "still"], 700)
     choose("Mood", "mood", ["happy", "excited", "caring", "surprised"], 500)
     choose("Mouth", "mouth", [f"mouth {s}" for s in shapes], 45)
@@ -524,16 +624,26 @@ def build(art):
     riv.add("StateTransition", stateToId=3)
     riv.add("ExitState")
     riv.add("AnimationState", animationId=names.index("blink"))
-    riv.add("StateMachineLayer", name="Gesture")
+    play_once("Walk", steps, 180, 600, EXIT_AT_PERCENT | INTERRUPTED)  # the next step may begin while this one fades out. Before the next two, so the hand stays at the chin and a gesture keeps its arms
+    riv.add("StateMachineLayer", name="Think")  # states: 1 waits, 3 begins, 4 goes on, 5 ends
+    thinks = lambda yes: riv.add("TransitionNumberCondition", inputId=inputs.index("mode"), opValue=0 if yes else 1, value=2)
     riv.add("AnyState")
-    for i, name in enumerate(gestures):
-        riv.add("StateTransition", stateToId=i + 3, duration=250)
-        riv.add("TransitionTriggerCondition", inputId=inputs.index(name))
     riv.add("EntryState")
+    riv.add("StateTransition", stateToId=3, duration=120)
+    thinks(True)
     riv.add("ExitState")
-    for name in gestures:
-        riv.add("AnimationState", animationId=names.index(name))
-        riv.add("StateTransition", stateToId=2, duration=600, flags=EXIT_AT_PERCENT, exitTime=100)
+    riv.add("AnimationState", animationId=names.index("think begins"))
+    riv.add("StateTransition", stateToId=5, duration=160)
+    thinks(False)
+    riv.add("StateTransition", stateToId=4, duration=120, flags=EXIT_AT_PERCENT, exitTime=100)
+    riv.add("AnimationState", animationId=names.index("think"))
+    riv.add("StateTransition", stateToId=5, duration=120)
+    thinks(False)
+    riv.add("AnimationState", animationId=names.index("think ends"))
+    riv.add("StateTransition", stateToId=3, duration=160)
+    thinks(True)
+    riv.add("StateTransition", stateToId=1, duration=200, flags=EXIT_AT_PERCENT, exitTime=100)
+    play_once("Gesture", gestures, 250, 600)
     return bytes(riv.data), gestures
 
 

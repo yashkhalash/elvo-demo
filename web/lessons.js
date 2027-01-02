@@ -1,9 +1,10 @@
 // Lessons without the AI: Elvo writes on the board and points, like a teacher. Only the opening and the exercise are said, with recorded lines.
 // Answers that can be known are checked here, so a lesson needs no AI and no new speech. A tapped answer needs no listening either.
 // The lesson follows the child: hints come after two mistakes, or at the first one when the child has a hard time, and then the lesson is shorter too.
+// `learned` tells the server how it went, so the parent sees what is hard: the second mistake says so, and the last exercise without a mistake says that it is understood.
 // `feeling` gives how the child feels, `show` draws the board, `say` says a recorded line and gives true when it was said to the end.
 (root => {
-  root.createLessons = ({ lines, words, show, say, gesture, listen, feeling = () => '', setTimer = setTimeout }) => {
+  root.createLessons = ({ lines, words, show, say, gesture, listen, feeling = () => '', learned = (...all) => root.family?.learned?.(...all), setTimer = setTimeout }) => {
     let teaching = null; // the lesson being explained
     let paused = null; // where the explaining stopped, so Next can go on from there
     let exercise = null; // { lesson, lang, prompt, at, wrong, mistakes, solved }
@@ -45,7 +46,7 @@
         if (teaching !== mine) return;
       }
       teaching = null;
-      exercise = { lesson, lang, prompt: last.say, board: last.board, at, wrong: [], mistakes: 0, solved: false };
+      exercise = { lesson, lang, prompt: last.say, board: last.board, at, wrong: [], mistakes: 0, slips: 0, wrongs: 0, solved: false };
       draw(); await say(at ? prompt() : last.say); listen();
     }
 
@@ -62,6 +63,7 @@
       if (key !== now.right) {
         if (now.choices.includes(key)) mine.wrong.push(key);
         const hint = (now.hint || mine.lesson.hint)?.[mine.lang], help = hint && (++mine.mistakes > 1 || SHORTER[feeling()]);
+        mine.slips++; if (++mine.wrongs === 2) learned(mine.lesson.id, mine.lang, false);
         draw(); if (help) { spoken = hint; show({ text: now.board || mine.board, caption: hint, aloud: true, choices: now.choices, wrong: mine.wrong }); }
         gesture(help ? 'offer' : 'lean'); await say(help ? hint : pick(lines.retry[mine.lang]));
         if (exercise === mine) listen();
@@ -74,8 +76,9 @@
       if (exercise !== mine) return;
       const enough = mine.mistakes >= MANY || mine.at + 1 >= SHORTER[feeling()];
       if (mine.at + 1 < mine.lesson.exercises.length && !enough) {
-        mine.at++; mine.wrong = []; mine.solved = false; draw(); return listen();
+        mine.at++; mine.wrong = []; mine.slips = 0; mine.solved = false; draw(); return listen();
       }
+      if (!mine.slips) learned(mine.lesson.id, mine.lang, true);
       exercise = null; show({ text: '⭐ ⭐ ⭐' });
       if (heard) await say(pick((enough ? lines.rest : lines.finished)[mine.lang]));
       listen();

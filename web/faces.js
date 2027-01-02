@@ -24,7 +24,7 @@
     frustrated: ['var(--coral-tint)', EYES.dots, '<g class="line"><path d="M30 33l12 3M73 33l-12 3"/><path d="M41 55l5-3.500 5 3.500 5-3.500 5 3.500"/></g>'],
     discouraged: ['var(--subtle)', EYES.closed, '<g class="line"><path d="M31 34l9-3M72 34l-9-3"/><path d="M44 57q7.500-5.500 15 0"/></g>'],
   };
-  root.MOOD_NAMES = Object.keys(MOODS).slice(0, 7); // the ones to tap. Elvo notices the others in what the child says
+  root.MOOD_NAMES = ['excited', 'happy', 'calm', 'sad', 'angry']; // the ones to tap: Great, Happy, Okay, Sad and Upset, as in Figma. Their pictures are in moods/. Elvo notices the others in what the child says
   root.moodFace = mood => {
     const [colour, eyes, rest] = MOODS[mood] || MOODS.calm, id = `head${clays++}`;
     return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><g class="behind">${root.clay('<path d="M50 3a47 47 0 1 1 0 94 47 47 0 0 1 0-94z"/>', colour)}</g><clipPath id="${id}"><circle cx="50" cy="50" r="47"/></clipPath><g clip-path="url(#${id})"><image href="peek/blank.webp" x="-1.900" y="7" width="103.400" height="103.400"/></g><g fill="#402b5f">${eyes}${rest}</g></svg>`;
@@ -91,12 +91,12 @@
   };
   // A window in which Elvo asks something, with two answers. words.moves: what Elvo does meanwhile.
   let goodbye = null;
-  function elvoAsks(words) {
+  function elvoAsks(words, alone = false) { // alone: only the words and the buttons, and Elvo stays on the page
     const make = (tag, className, text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; e.dir = 'auto'; return e; };
     const box = goodbye = make('dialog', 'bye'), scene = make('div', 'bye-scene'), title = make('h2', '', words.title), text = make('p', '', words.text), problem = make('p', 'bye-problem');
     const buttons = make('div', 'bye-buttons'), stay = make('button', 'toy yes', words.stay), go = make('button', 'toy', words.leave);
-    const place = make('div', 'elvo alive'), elvo = root.playElvo(place, words.moves);
-    scene.ariaHidden = 'true'; scene.innerHTML = `<i>★</i><i>★</i><i>★</i>${elvo ? '' : elvoPicture()}<span></span>`; if (elvo) scene.append(place);
+    const place = make('div', 'elvo alive'), elvo = alone ? null : root.playElvo(place, words.moves);
+    scene.ariaHidden = 'true'; scene.innerHTML = `<i>★</i><i>★</i><i>★</i>${elvo || alone ? '' : elvoPicture()}<span></span>`; scene.hidden = alone; if (elvo) scene.append(place);
     title.id = 'bye-title'; box.setAttribute('aria-labelledby', title.id); title.setAttribute('aria-live', 'polite'); problem.setAttribute('role', 'alert');
     stay.type = go.type = 'button'; stay.onclick = () => box.close();
     const closed = then => { box.onclose = () => { elvo?.back(); box.remove(); then?.(); }; }; closed(); // Elvo goes home first, because a call may begin
@@ -116,21 +116,34 @@
   // Before a call: how does the child feel? `done` gets the feeling, '' for a call without one, or undefined when the window was closed and nobody wants to call.
   root.askFeeling = (words, done, voice) => {
     if (goodbye?.open) return false;
-    const { box, scene, buttons, stay, go, elvo, closed } = elvoAsks(words), faces = document.createElement('div'), shut = document.createElement('button');
+    const { box, scene, title, text, buttons, stay, go, elvo, closed } = elvoAsks(words), faces = document.createElement('div'), shut = document.createElement('button');
     let answer, told = null, chosen = false;
     box.className += ' ask-feeling'; faces.className = 'feelings'; stay.hidden = true;
     faces.append(...MOOD_NAMES.map((mood, i) => {
       const b = document.createElement('button'), name = document.createElement('span');
-      b.type = 'button'; b.className = 'feeling'; b.style.setProperty('--i', i); b.innerHTML = moodFace(mood); name.textContent = words.moods[mood][0]; b.append(name);
+      b.type = 'button'; b.className = 'feeling'; b.style.setProperty('--i', i); b.innerHTML = `<img src="moods/${mood}.webp" width="280" height="280" alt="" draggable="false">`; name.textContent = words.moods[mood][0]; b.append(name);
       b.onpointerenter = () => { if (!chosen) elvo?.move(...FEELS[mood]); }; // Elvo feels with the child
       b.onclick = (_, said = null) => {
         if (chosen) return;
         told = said; voice?.stop(); named(-1); elvo?.move(...FEELS[mood]);
         chosen = true; box.className += ' chosen'; b.className += ' mine'; root.play?.burst(b, box);
-        setTimeout(() => { if (box.open) { answer = mood; box.close(); } }, 1000); // time to see it jump
+        const then = !told && words.then?.[mood]; // who said it aloud need not tap again
+        setTimeout(() => { if (!box.open) return; if (then) return comfort(mood, then, b); answer = mood; box.close(); }, 1000); // time to see it jump
       };
       return b;
     }));
+    // A hard feeling that was tapped: Elvo thanks the child, which then chooses to talk or to be cheered up, or changes the face. As in Figma.
+    const comfort = (mood, then, face) => {
+      const make = (tag, className, text = '') => { const e = document.createElement(tag); e.className = className; e.textContent = text; e.dir = 'auto'; return e; };
+      const card = make('div', 'felt-card'), row = make('div', 'felt-row'), picture = make('img', ''), change = make('button', 'felt-change', then.change), both = make('div', 'felt-buttons'), chat = make('button', 'toy yes', then.chat), cheer = make('button', 'toy', then.cheer);
+      picture.src = `moods/${mood}.webp`; picture.alt = ''; change.type = chat.type = cheer.type = 'button';
+      const ends = cheers => { answer = mood; told = cheers ? { text: then.asks, more: true } : null; box.close(); };
+      chat.onclick = () => ends(false); cheer.onclick = () => ends(true);
+      change.onclick = () => { card.remove(); title.textContent = words.title; text.hidden = faces.hidden = buttons.hidden = false; chosen = false; now = -1; elvo?.move('offer', 'happy'); face.focus({ preventScroll: true }); };
+      box.className = box.className.replace(' chosen', ''); face.className = 'feeling';
+      title.textContent = then.title; text.hidden = faces.hidden = buttons.hidden = true;
+      row.append(picture, make('b', '', then.felt), change); both.append(chat, cheer); card.append(row, both); box.append(card); chat.focus({ preventScroll: true });
+    };
     let now = -1;
     const named = at => {
       if (chosen || at === now) return;
@@ -146,8 +159,9 @@
     const ears = {
       pick(mood, said) { // '' for a call without a face
         if (chosen || !box.open) return;
-        if (mood) return faces.children[MOOD_NAMES.indexOf(mood)].onclick(null, said);
-        told = said; go.onclick();
+        const face = faces.children[MOOD_NAMES.indexOf(mood)];
+        if (face) return face.onclick(null, said);
+        told = said; answer = mood; box.close(); // a feeling without a face, such as tired, is taken too
       },
       level(loud) { mic.hidden = loud === null; mic.style.setProperty('--loud', loud || 0); },
     };
@@ -224,16 +238,16 @@
     if (now) hello();
     return true;
   };
-  // Asks before signing out, with Elvo waving goodbye. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
+  // Asks before signing out, as in Figma: Log out is yellow and comes first, Stay here is below it. `leave` signs out, and says no by throwing. `next` opens the sign-in page.
   root.askLeave = (words, leave, next) => {
     if (goodbye?.open) return;
-    const { box, title, text, problem, buttons, stay, go, elvo } = elvoAsks(words);
-    stay.onpointerenter = () => elvo?.move('cheer', 'excited'); go.onpointerenter = () => elvo?.move('lean', 'caring');
+    const { box, title, text, problem, buttons, stay, go } = elvoAsks(words, true);
+    box.className += ' log-out'; stay.className = 'toy'; go.className = 'toy yes'; buttons.replaceChildren(go, stay); stay.focus({ preventScroll: true }); // Enter never signs out by mistake
     go.onclick = async () => {
       go.disabled = stay.disabled = true; problem.textContent = '';
       try { await leave(); } catch { problem.textContent = words.failed; go.disabled = stay.disabled = false; return; }
       box.classList.add('going'); title.textContent = words.done; text.hidden = buttons.hidden = true;
-      elvo?.move('wave', 'happy'); setTimeout(next, elvo ? 1700 : 1100); // time to wave
+      setTimeout(next, 1100); // time to read it
     };
   };
   // The address of a big file with its version, which the server wrote in the page. The browser keeps such a file and never asks for it twice.

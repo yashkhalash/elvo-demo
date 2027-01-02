@@ -75,10 +75,10 @@
     tourTimer = setTimeout(tour, seconds * 1000, step + 1);
   }
 
-  let voiceMeter = null, volume = null;
+  let voiceMeter = null, volume = null, speaker = null; // speaker: the button Sound turns only this off, so the mouth of Elvo still moves and its words still show
   let tapeReady = null;
   function wakeSound() {
-    if (!sound) { sound = new AudioContext(); voiceMeter = sound.createAnalyser(); volume = sound.createGain(); volume.connect(sound.destination); volume.connect(voiceMeter);
+    if (!sound) { sound = new AudioContext(); voiceMeter = sound.createAnalyser(); volume = sound.createGain(); speaker = sound.createGain(); volume.connect(speaker); speaker.connect(sound.destination); volume.connect(voiceMeter);
       tapeReady = sound.audioWorklet.addModule(fileUrl('tape.js')); tapeReady.catch(() => {}); }
     sound.resume();
   }
@@ -736,6 +736,7 @@
     const level = deaf() ? 0 : loudness(mic.meter);
     $('you').style.setProperty('--mic', ear || holding ? Math.min(1, level * 7).toFixed(2) : 0);
     $('you').className = `you ${deaf() ? 'off' : ear || holding ? 'on' : ''}`;
+    $('mute').style.setProperty('--mic', ear || holding ? Math.min(1, level * 7).toFixed(2) : 0); showEars(Boolean((ear || holding) && !speech && !turn && !deaf()));
     $('hold').style.setProperty('--mic', holding ? Math.min(1, level * 7).toFixed(2) : 0);
     if (!deaf()) { // the quietest moment of the last 3 seconds is the noise of the room
       mic.levels = [...mic.levels, level].slice(-60);
@@ -995,7 +996,7 @@
     const { connected, seconds, waits, first } = call, lesson = lessons.place();
     const kept = {
       at: Date.now(), connected: Boolean(connected && history.length), seconds, waits, first, feeling: call.feeling, lang, tongue, mood, engine: shown, fullBody, history, chat: chat.slice(-40), lesson,
-      board: lesson || $('board').hidden ? '' : $('board-text').textContent, typing: !$('typing').hidden, draft: $('question').value, muted: mic ? mic.muted : Boolean(call.muted), saying: speech && { text: speech.text, fixed: speech.fixed, lines: speech.lines?.filter((part, i, all) => !(all[i + 1]?.at <= (speech.time?.() ?? 0))).map(({ text, fixed }) => ({ text, fixed })) },
+      board: lesson || $('board').hidden ? '' : $('board-text').textContent, typing: !$('typing').hidden, draft: $('question').value, muted: mic ? mic.muted : Boolean(call.muted), voiceOff, saying: speech && { text: speech.text, fixed: speech.fixed, lines: speech.lines?.filter((part, i, all) => !(all[i + 1]?.at <= (speech.time?.() ?? 0))).map(({ text, fixed }) => ({ text, fixed })) },
     };
     try { sessionStorage.setItem('call', JSON.stringify(kept)); } catch { /* not allowed or full */ }
   }
@@ -1011,7 +1012,7 @@
     if (kept.engine !== shown && MODELS[kept.engine]) await useEngine(kept.engine);
     if (!kept.connected) { feeling = kept.first; startCall(); return askTap(); } // it was still ringing
     stopTour(); quiet(); wakeSound(); show('call'); note();
-    const mine = call = { connected: true, seconds: kept.seconds, silent: 0, waits: kept.waits, first: kept.first, feeling: kept.feeling, muted: kept.muted };
+    const mine = call = { connected: true, seconds: kept.seconds, silent: 0, waits: kept.waits, first: kept.first, feeling: kept.feeling, muted: kept.muted }; hushed(Boolean(kept.voiceOff));
     stayAwake(); $('stage').classList.add('answered'); $('log').replaceChildren(); chat = [];
     for (const [who, text] of kept.chat) bubble(who, text);
     ({ history, tongue } = kept); setMood(kept.mood); board(kept.board); if (!kept.fullBody) zoom();
@@ -1055,7 +1056,7 @@
     lowerHand(); quiet(); setMood('happy'); note();
     old?.timers?.forEach(clearInterval); old?.count?.();
     mic?.stream.getTracks().forEach(track => track.stop()); mic = null;
-    $('mute').setAttribute('aria-pressed', 'false'); stopRinging(); $('stage').classList.remove('answered');
+    showEars(false); showMute(false); hushed(false); stopRinging(); $('stage').classList.remove('answered');
     feeling = null; family.ended(); $('extras').hidden = true; $('more').setAttribute('aria-expanded', 'false'); typing(false); board(); $('lessons').close(); history = []; show('home'); invite(8);
   }
 
@@ -1106,9 +1107,20 @@
     lowerHand(); dropCutIn();
     if (ear || holding) { dropEarly(ear); ear = null; holding = null; showHold(); setMode('idle'); }
   }
+  function showMute(yes) { $('mute').setAttribute('aria-pressed', String(yes)); buttons.say($('mute-text'), yes ? 'talk' : listens ? 'listening' : 'mute'); }
+  let listens = false; // the page shows that Elvo listens: the bubble, and sound waves on the button of the microphone
+  function showEars(yes) {
+    if (yes === listens) return;
+    listens = yes; $('stage').classList.toggle('listening', yes); showMute(Boolean(mic?.muted));
+  }
+  let voiceOff = false; // the child turned the voice of Elvo off. Each new call begins with sound
+  function hushed(yes) {
+    voiceOff = yes; if (speaker) speaker.gain.value = yes ? 0 : 1;
+    $('voice').setAttribute('aria-pressed', String(yes)); buttons.say($('voice-text'), yes ? 'soundoff' : 'sound');
+  }
   function mute() {
     if (!mic) return note(micHelp());
-    mic.muted = !mic.muted; $('mute').setAttribute('aria-pressed', String(mic.muted)); microphone(); listen(); if (!speech) character.gesture(mic.muted ? 'shrug' : 'nod');
+    mic.muted = !mic.muted; showMute(mic.muted); microphone(); listen(); if (!speech) character.gesture(mic.muted ? 'shrug' : 'nod');
   }
   // The picture is a wide square with Elvo in the middle, and the rest of it is empty, so there it is the sky. True when Elvo is drawn under this finger.
   function onElvo(x, y) {
@@ -1354,7 +1366,7 @@
   };
   $('choose-cancel').onclick = () => $('choose').close();
   $('choose').onclose = chosen;
-  $('end').onclick = endCall; $('mute').onclick = mute;
+  $('end').onclick = endCall; $('mute').onclick = mute; $('voice').onclick = () => hushed(!voiceOff);
   $('type').onclick = () => typing($('typing').hidden);
   const closeChat = () => { typing(false); $('type').focus({ preventScroll: true }); }; // what is written stays there for the next time
   $('close-chat').onclick = closeChat;

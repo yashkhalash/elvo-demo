@@ -4,26 +4,28 @@
   const INK = '#402b5f', RED = '#e86f61';
   const line = (d, colour = INK, width = 6) => `<path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const clay = (d, colour) => root.clay(`<path d="${d}"/>`, colour);
-  const mic = colour => line('M30 70a20 20 0 0 0 40 0M50 90v8M39 99h22') + clay('M50 46a13 13 0 0 1 13 13v13a13 13 0 0 1-26 0V59a13 13 0 0 1 13-13z', colour);
-  const phone = (colour, turn, y = 76, size = 3.7) => `<g transform="translate(50 ${y}) rotate(${turn}) scale(${size}) translate(-12 -13.500)">${clay('M3 14c5-5 13-5 18 0l-2.500 3-4-1.500V13a9 9 0 0 0-5 0v2.500L5.500 17z', colour)}</g>`;
-  const big = shape => `<g transform="translate(50 51) scale(1.18) translate(-50 -72.500)">${shape}</g>`;
-  const finger = (x, top, end) => `M${x} ${end}V${top + 4.8}a4.800 4.800 0 0 1 9.600 0V${end}z`;
+  // The buttons under a call are as in Figma: thin lines in one colour, on a 24 grid in the middle of the circle. Muted, a red line goes through it.
+  const thin = (d, more = '') => `<g transform="translate(50 50) scale(1.900) translate(-12 -12)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/>${more}</g>`;
+  const off = `<g class="slash"><path d="M4 4 20 20" stroke="var(--paper)" stroke-width="5.500"/><path d="M4 4 20 20" stroke="var(--coral)" stroke-width="2.400"/></g>`;
+  const MIC = 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6';
   const ACTIONS = { // the buttons under a call, in the chat and at the foot of the home page: only the action, without Elvo
-    mute: () => big(mic('#8870ff') + `<g class="slash">${line('M26 50 74 97', '#fff', 14)}${line('M26 50 74 97', RED, 7.500)}</g>`),
-    type: () => line('M22 80q7-7 13 0t13 0 13 0', '#b8705a', 5) + `<g transform="translate(54 45) rotate(42) scale(1.050) translate(-50 -71)">${clay('M41 50h18v38H41z', '#fdcf46')}${clay('M41 50v-5a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v5z', '#ef9fbd')}${clay('M41 88h18l-9 16z', '#fff3dc')}${line('M50 99v3', INK, 5)}</g>`,
-    hold: () => big(mic('#efb400') + line('M24 55q-8 11 0 22M76 55q8 11 0 22', '#a9781c', 5)),
-    raise: () => clay(`${finger(29, 27, 60)}${finger(39.6, 19, 60)}${finger(50.2, 17, 60)}${finger(60.8, 24, 60)}M29 54h41.400v9c3-6 6-12 10-12 5 0 5 5 3 9L74 76c-4 7-11 9-20 9-15 0-25-8-25-22z`, '#fdcf46') + line('M40 68q8 5 17 1', '#c98a2b', 3),
-    sound: () => clay('M17 40h15l21-17q5-3 5 3v48q0 6-5 3L32 60H17q-5 0-5-5V45q0-5 5-5z', '#8870ff') + `<g class="waves">${line('M68 39q7 11 0 22', '#0f8a73', 6.500)}${line('M79 29q14 21 0 42', '#0f8a73', 6.500)}</g><g class="silent">${line('M68 40 88 60M88 40 68 60', RED, 7.500)}</g>`, // on the home page: waves when the child hears Elvo, or else a cross. kids.css shows one of them
+    mute: () => `<g class="mic-sign">${thin(MIC, off)}</g><g class="bars" stroke="currentColor" stroke-width="4.500" stroke-linecap="round">${[10, 22, 34, 46, 34, 22, 10].map((tall, i) => `<path style="--i:${i}" d="M${26 + i * 8} ${50 - tall / 2}v${tall}"/>`).join('')}</g>`, // the bars: Elvo listens, see kids.css
+    voice: () => thin('M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9.500q2 2.500 0 5M18.300 7q4 5 0 10', off),
+    type: () => thin('M4.500 6h15A1.500 1.500 0 0 1 21 7.500v9a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 16.500v-9A1.500 1.500 0 0 1 4.500 6zM7 10h.01M10.300 10h.01M13.700 10h.01M17 10h.01M8 14h8'),
+    more: () => thin('M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z'),
+    hold: () => thin(`${MIC}M3 7q-1.500 3 0 6M21 7q1.500 3 0 6`),
+    raise: () => thin('M8 13V6a1.500 1.500 0 0 1 3 0M11 11V4.500a1.500 1.500 0 0 1 3 0V11M14 6a1.500 1.500 0 0 1 3 0v6M17 9a1.500 1.500 0 0 1 3 0v5a7 7 0 0 1-7 7h-1c-2.500 0-4-1-5.300-3L3.800 14a1.500 1.500 0 0 1 2.500-1.600L8 14.500'),
+    sound: () => thin('M4 9.500h3.500L12 5.500v13l-4.500-4H4z', '<g class="waves"><path d="M15.500 9.500q2 2.500 0 5"/><path d="M18.300 7q4 5 0 10"/></g><g class="silent"><path d="M16 9.500l5 5M21 9.500l-5 5" stroke="var(--coral)"/></g>'), // on the home page: waves when the child hears Elvo, or else a cross. kids.css shows one of them
     bye: () => `<g class="waving">${ACTIONS.raise()}</g>`, // on the home page: a hand that waves goodbye
-    hush: () => clay('M26 23h48a9 9 0 0 1 9 9v27a9 9 0 0 1-9 9H52L36 82V68H26a9 9 0 0 1-9-9V32a9 9 0 0 1 9-9z', '#fff') + line('M32 39h36M32 52h24', '#8fa0dc', 5.500) + line('M24 76 76 18', '#fff', 14) + line('M24 76 76 18', RED, 7.500),
-    end: () => phone('#fff', 0, 50, 4.4),
+    start: () => '<path transform="translate(50 50) rotate(-135) scale(2.700) translate(-12 -12.500)" d="M3 14c5-5 13-5 18 0l-2.500 3-4-1.500V13a9 9 0 0 0-5 0v2.500L5.500 17z" fill="currentColor" stroke="currentColor" stroke-width="1.200" stroke-linejoin="round"/>',
+    lessons: () => thin('M12 7c-2-1.700-5-2.200-8.500-2v12.500c3.500-.2 6.500.3 8.500 2 2-1.700 5-2.200 8.500-2V5c-3.500-.2-6.500.3-8.500 2zM12 7v12.500'),
+    path: () => thin('M4 6.500l1.500 1.500L8.500 5M4 12.500l1.500 1.500 3-3M4 18.500l1.500 1.500 3-3M12 6.500h8M12 12.500h8M12 18.500h8'),
+    hush: () => thin('M6 5h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-6l-4 4v-4H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9.500 8l5 5M14.500 8l-5 5'),
+    zoom: () => thin('M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.300 15.300 20 20M10.500 8v5M8 10.500h5'),
+    end: () => '<path transform="translate(50 50) scale(2.900) translate(-12 -12.500)" d="M3 14c5-5 13-5 18 0l-2.500 3-4-1.500V13a9 9 0 0 0-5 0v2.500L5.500 17z" fill="#fff" stroke="#fff" stroke-width="1.200" stroke-linejoin="round"/>',
     send: () => `<g transform="translate(47 52) scale(.86) translate(-50 -73)">${clay('M10 70 90 44 66 102 47 84z', '#8870ff')}${line('M47 84 88 46', '#fff', 4.500)}</g>`,
   };
   const THINGS = {
-    start: () => phone('#4dd9bf', -135),
-    more: () => clay('M25 39a11 11 0 1 0 .1 0zM50 39a11 11 0 1 0 .1 0zM75 39a11 11 0 1 0 .1 0z', '#8870ff'),
-    zoom: () => line('M70 82 88 100', '#4b2dde', 12) + `<circle cx="56" cy="68" r="19" fill="#ffffffb3" stroke="#4b2dde" stroke-width="8"/>` + line('M47 63q3-6 9-7', '#fff', 5),
-    learn: () => clay('M50 62C41 53 26 51 11 55v38c15-4 30-2 39 6z', '#f29ab8') + clay('M50 62c9-9 24-11 39-7v38c-15-4-30-2-39 6z', '#f6b9cf') + line('M20 65q12-2 21 4M20 77q12-2 21 4M80 65q-12-2-21 4M80 77q-12-2-21 4', '#fff', 4),
     plan: () => clay('M30 48h40a7 7 0 0 1 7 7v39a7 7 0 0 1-7 7H30a7 7 0 0 1-7-7V55a7 7 0 0 1 7-7z', '#fff8ea') + line('M32 64l5 5 8-9M32 84l5 5 8-9', '#0f8a73', 6) + line('M54 65h13M54 85h13', '#8870ff', 6),
     report: () => clay('M27 45h46a7 7 0 0 1 7 7v43a7 7 0 0 1-7 7H27a7 7 0 0 1-7-7V52a7 7 0 0 1 7-7z', '#fff8ea') + line('M31 56h22', '#8870ff', 5.500) + clay('M30 79h10v15H30z', '#efb400') + clay('M45 70h10v24H45z', '#4dd9bf') + clay('M60 60h10v34H60z', '#8870ff'), // the progress report of the parent
     // The steps of the plan, by their kind, and how the plan stands
@@ -72,9 +74,9 @@
   const picture = name => ACTIONS[name] ? `<svg viewBox="0 0 100 100">${ACTIONS[name]()}</svg>` : `<span class="pic-elvo">${ELVO[name] || `<span class="bust">${piece('bare')}</span>`}</span>${THINGS[name] ? `<svg viewBox="0 0 100 100">${THINGS[name]()}</svg>` : ''}`;
 
   const WORDS = {
-    en: { goon: 'Tap to go on', mute: 'Mute', type: 'Type', hold: 'Noisy? Hold', letgo: 'Let go to send', raise: 'Raise hand', hush: 'Stop talking', more: 'More', end: 'End', closeup: 'Close up', fullbody: 'Full body', learn: 'Lessons', send: 'Send', here: 'Type here', what: 'What shall we learn?', notnow: 'Not now', shut: 'Close the board', shutchat: 'Close the chat', aloud: 'Read it to me', next: 'Next' },
-    fr: { goon: 'Touche pour continuer', mute: 'Muet', type: 'Écrire', hold: 'Du bruit ? Appuie', letgo: 'Lâche pour envoyer', raise: 'Lever la main', hush: 'Chut, Elvo !', more: 'Plus', end: 'Finir', closeup: 'De près', fullbody: 'En entier', learn: 'Leçons', send: 'Envoyer', here: 'Écris ici', what: "Qu'est-ce qu'on apprend ?", notnow: 'Pas maintenant', shut: 'Fermer le tableau', shutchat: 'Fermer le chat', aloud: 'Lis-le-moi', next: 'Suivant' },
-    ar: { goon: 'اضغط للمتابعة', mute: 'كتم', type: 'اكتب', hold: 'ضجيج؟ اضغط', letgo: 'اترك للإرسال', raise: 'ارفع يدك', hush: 'توقف عن الكلام', more: 'المزيد', end: 'إنهاء', closeup: 'عن قرب', fullbody: 'الجسم كله', learn: 'دروس', send: 'أرسل', here: 'اكتب هنا', what: 'ماذا نتعلم؟', notnow: 'ليس الآن', shut: 'إغلاق اللوح', shutchat: 'إغلاق الدردشة', aloud: 'اقرأه لي', next: 'التالي' },
+    en: { goon: 'Tap to go on', mute: 'Mute', talk: 'Tap to talk', listening: "I'm listening", hearing: "I'm listening…", sound: 'Sound', soundoff: 'Sound off', type: 'Type', hold: 'Noisy? Hold', letgo: 'Let go to send', raise: 'Raise hand', hush: 'Stop talking', more: 'More', end: 'End', closeup: 'Close up', fullbody: 'Full body', learn: 'Lessons', send: 'Send', here: 'Type here', what: 'What shall we learn?', notnow: 'Not now', shut: 'Close the board', shutchat: 'Close the chat', aloud: 'Read it to me', next: 'Next' },
+    fr: { goon: 'Touche pour continuer', mute: 'Muet', talk: 'Touche pour parler', listening: "Je t'écoute", hearing: "Je t'écoute…", sound: 'Son', soundoff: 'Son coupé', type: 'Écrire', hold: 'Du bruit ? Appuie', letgo: 'Lâche pour envoyer', raise: 'Lever la main', hush: 'Chut, Elvo !', more: 'Plus', end: 'Finir', closeup: 'De près', fullbody: 'En entier', learn: 'Leçons', send: 'Envoyer', here: 'Écris ici', what: "Qu'est-ce qu'on apprend ?", notnow: 'Pas maintenant', shut: 'Fermer le tableau', shutchat: 'Fermer le chat', aloud: 'Lis-le-moi', next: 'Suivant' },
+    ar: { goon: 'اضغط للمتابعة', mute: 'كتم', talk: 'اضغط لتتحدث', listening: 'أنا أستمع', hearing: 'أنا أستمع…', sound: 'الصوت', soundoff: 'الصوت مغلق', type: 'اكتب', hold: 'ضجيج؟ اضغط', letgo: 'اترك للإرسال', raise: 'ارفع يدك', hush: 'توقف عن الكلام', more: 'المزيد', end: 'إنهاء', closeup: 'عن قرب', fullbody: 'الجسم كله', learn: 'دروس', send: 'أرسل', here: 'اكتب هنا', what: 'ماذا نتعلم؟', notnow: 'ليس الآن', shut: 'إغلاق اللوح', shutchat: 'إغلاق الدردشة', aloud: 'اقرأه لي', next: 'التالي' },
   };
   let words = WORDS.en;
   const put = e => { // data-word is the text itself, data-say is only read aloud or shown when the mouse waits, and data-hint is in an empty field

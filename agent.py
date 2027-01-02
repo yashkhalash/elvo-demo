@@ -284,13 +284,18 @@ PARTS = {"en": ("morning", "afternoon", "evening"), "fr": ("matinée|matin", "ap
 
 
 def in_time(title, steps):
-    """The title, without a part of the day that is over already: no "A calm afternoon" for a plan that begins at 17:15. "The exam of tomorrow morning" stays."""
-    part = day_part(steps)
+    """The title, without a part of the day that is over already: no "A calm afternoon" for a plan that begins at 17:15. "The exam of tomorrow morning" stays.
+    And without a later one than the first step: no "Calm afternoon" for a plan from 10:05 to 14:30. "Ready for the evening match" stays, and "Evening football" when football is a step of the evening."""
+    part, words = day_part(steps), set(re.findall(r"\w{4,}", title.casefold()))
+    named = [day_part([step]) for step in steps if words & set(re.findall(r"\w{4,}", step.get("title", "").casefold()))]
+    last = max([part, *named])
     if re.search(r"tomorrow|demain|غد", title, re.I):
         return title
+    later = not re.search(r"\b(?:this|the|for|cet?|cette|le|la|du|pour) |\bl['’]|هذا|هذه|ال(?:يوم|مساء|ظهر)", title, re.I)  # a real thing at that time
     for language, names in PARTS.items():
-        if part and re.search("|".join(names[:part]), title, re.I):
-            return re.sub(r"\b(?:" + "|".join(names[:part]) + r")\b", names[part], title, flags=re.I) if language == "en" else WORDS[language]["title"][part]  # in French the words around it change too
+        wrong = "|".join(names[:part] + (names[last + 1:] if later else ()))
+        if wrong and re.search(wrong, title, re.I):
+            return re.sub(rf"\b(?:{wrong})\b", names[part], title, flags=re.I) if language == "en" else WORDS[language]["title"][part]  # in French the words around it change too
     return title
 
 

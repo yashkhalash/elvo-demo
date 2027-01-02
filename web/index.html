@@ -101,7 +101,7 @@ button{font-size:16px;color:inherit}
 #send{border-radius:99px;padding:0 20px;background:var(--ink);color:#fff}
 .bar{grid-row:6;display:flex;gap:clamp(8px,2.5vw,20px)}
 .bar button{display:grid;justify-items:center;gap:4px;width:80px;padding:0;background:none;color:#fff;font-size:14px;text-shadow:0 1px 4px var(--ink)}
-.bar{--pic:60px}
+.bar{--pic:60px;--big:84px}
 .bar [aria-pressed=true] .pic{background:#fff;box-shadow:0 0 0 5px var(--violet)}
 .slash{display:none}[aria-pressed=true] .slash{display:block}
 /* Hold to talk is only a help in a noisy room, so it looks like the other buttons. */
@@ -121,7 +121,7 @@ button{font-size:16px;color:inherit}
  from{background:var(--lilac);box-shadow:0 0 0 100vmax var(--lilac);transform:translate(calc(var(--cx) - var(--x)),calc(var(--cy) - var(--y))) scale(var(--s));clip-path:circle(calc(var(--r)/var(--s)) at var(--x) var(--y))}
  to{background:#0000;box-shadow:0 0 0 100vmax #0000;transform:none;clip-path:circle(150vmax at var(--x) var(--y))}
 }
-.ringing :is(header,.you,.learn,.words,.state,#mute,#type,#more,.extras){display:none}
+.ringing :is(header,.you,.learn,.words,.state,#mute,#type,#voice,#more,.extras){display:none}
 .ringing .call{background:none}
 .ringer{position:absolute;inset:0;color:#fff;text-align:center;pointer-events:none!important}
 .stage:not(.ringing) .ringer{display:none}
@@ -150,7 +150,7 @@ button{font-size:16px;color:inherit}
 .waiting .star:nth-of-type(2){animation-delay:.7s}.waiting .star:nth-of-type(3){animation-delay:1.4s}
 @keyframes hop{0%,100%{transform:scale(1.05,.94)}45%{transform:translateY(-13%) scale(.98,1.03)}}
 @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.6)}50%{opacity:1;transform:none}}
-/* What Elvo says on the home page, beside the head. */
+/* What Elvo says on the home page. Its place above the head is in kids.css. */
 .invite{position:absolute;left:66%;top:9%;margin:0;max-width:min(32%,340px);padding:14px 20px;border-radius:24px 24px 24px 6px;background:color-mix(in srgb,var(--paper) 95%,#0000);box-shadow:var(--shadow);font-size:clamp(17px,1.5vw,21px);line-height:1.35;font-weight:700;pointer-events:none;animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
 .invite:empty,.stage:not([data-view=home]) .invite{display:none}
 @keyframes pop{from{opacity:0;transform:scale(.8)}}
@@ -188,7 +188,6 @@ button:active:not(:disabled){transform:scale(.94)}
 .call{padding-top:calc(18px + var(--top))}
 .you{top:calc(18px + var(--top))}
 header>*,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-.bar{padding:12px 20px 10px;border-radius:36px}
 .ringing .bar{display:flex;justify-content:center;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
 
 /* See the page as on a phone, tablet or laptop. Only on a computer, and not during a call. */
@@ -227,9 +226,9 @@ header>*,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur
  #answer{padding:9px 16px;font-size:18px}
  .words p{margin-bottom:6px}
  #log{max-height:20dvh}
- .bar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:100%;max-width:460px;padding:10px 6px 8px;border-radius:30px}
+ .bar{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr 1fr;gap:2px;width:100%;max-width:460px}
  .bar button{width:auto;font-size:11.5px;line-height:1.15}
- .bar{--pic:48px}.ringing .bar{--pic:80px}
+ .bar{--pic:50px;--big:72px}.ringing .bar{--pic:80px}
  .ringing .bar button{font-size:15px}
 }
 /* ---- A phone on its side: little height, so everything is lower and beside Elvo. */
@@ -251,9 +250,9 @@ header>*,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur
  .words p{margin-bottom:4px}
  #log,.full #log{max-height:22dvh}
  .typing{padding:8px}
- .bar{gap:10px;padding:6px 16px 4px;border-radius:24px}
+ .bar{gap:10px}
  .bar button{width:72px;gap:1px;font-size:11.5px;line-height:1.2}
- .bar{--pic:46px}
+ .bar{--pic:44px;--big:56px}
 }
 </style>
 <style>
@@ -294,7 +293,7 @@ header>*,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur
   <div class="sky" aria-hidden="true"><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="shoot"></i></div>
   <div class="top-bar" id="top-bar">
     <img class="logo" src="logo.png" alt="Elvo" width="136" height="60" draggable="false">
-    <div class="foot"><button type="button" class="toy" id="hear"><span class="pic" data-pic="sound"></span><span id="hear-text">No sound?</span></button><button type="button" class="toy" id="sign-out" hidden><span class="pic" data-pic="bye"></span><span id="sign-out-text">Bye-bye!</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
+    <div class="foot"><button type="button" class="toy" id="hear"><span class="pic" data-pic="sound"></span><span id="hear-text">No sound?</span></button><button type="button" class="toy" id="sign-out" hidden><span class="pic" data-pic="bye"></span><span id="sign-out-text">Log out</span></button><button type="button" class="link" id="open-controls" hidden>Moves, moods and speech test</button></div>
   </div>
   <div class="actor">
     <canvas id="character" role="img" aria-label="Elvo, a lavender cartoon character with the letter e on each palm"></canvas>
@@ -364,8 +363,9 @@ header>*,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur
       <svg viewBox="0 0 100 100"><defs><radialGradient id="you-light" cx=".36" cy=".26" r=".82"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".48" stop-color="#fff" stop-opacity="0"/><stop offset=".62" stop-color="#7a55ad" stop-opacity="0"/><stop offset="1" stop-color="#7a55ad" stop-opacity=".42"/></radialGradient></defs>
         <circle cx="50" cy="50" r="44" fill="#fbe6ab"/><circle cx="50" cy="50" r="44" fill="url(#you-light)"/>
         <text class="kid" x="50" y="71" font-size="62" text-anchor="middle">🧒</text><text class="asleep" x="82" y="30" font-size="32" text-anchor="middle">💤</text></svg><b>You</b></div>
-    <button type="button" class="learn" id="learn"><span class="pic" data-pic="learn"></span><span class="tag" data-word="learn">Lessons</span></button>
-    <button type="button" class="learn plan-call" id="plan-call" hidden><span class="pic" data-pic="plan"></span><span class="tag" id="plan-call-text">My Plan</span></button>
+    <button type="button" class="learn" id="learn"><span class="pic" data-pic="lessons"></span><span class="tag" data-word="learn">Lessons</span></button>
+    <button type="button" class="learn plan-call" id="plan-call" hidden><span class="pic" data-pic="path"></span><span class="tag" id="plan-call-text">My Plan</span></button>
+    <p class="hearing" id="hearing" dir="auto" aria-hidden="true" data-word="hearing">I'm listening…</p>
     <div class="words" aria-live="polite"><div id="board" hidden><button type="button" id="close-board" aria-label="Close the board" title="Close the board" data-say="shut">✕</button><div id="board-text" dir="auto"></div><div id="board-caption" dir="auto"></div><div id="choices" dir="ltr"></div><div class="tools"><button type="button" id="aloud" aria-label="Read it to me" title="Read it to me" data-say="aloud">🔊</button><button type="button" id="next" aria-label="Next" title="Next" data-say="next">▶</button></div></div><p id="said" dir="auto"></p><p id="answer" dir="auto"></p></div>
     <p id="call-note" role="alert"></p>
     <div class="go-on" id="go-on" hidden><button type="button" class="tap"><span class="pic" data-pic="start"></span><span data-word="goon">Tap to go on</span></button></div>
@@ -378,8 +378,9 @@ header>*,#answer,.typing{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur
       </form>
     </div>
     <div class="bar">
-      <button type="button" id="mute" aria-pressed="false"><span class="pic" data-pic="mute"></span><span data-word="mute">Mute</span></button>
       <button type="button" id="type" aria-pressed="false"><span class="pic" data-pic="type"></span><span data-word="type">Type</span></button>
+      <button type="button" id="voice" aria-pressed="false"><span class="pic" data-pic="voice"></span><span id="voice-text" data-word="sound">Sound</span></button>
+      <button type="button" id="mute" aria-pressed="false" data-say="mute"><span class="pic" data-pic="mute"></span><span id="mute-text" data-word="mute">Mute</span></button>
       <button type="button" id="more" aria-expanded="false" aria-controls="extras"><span class="pic" data-pic="more"></span><span data-word="more">More</span></button>
       <button type="button" id="end"><span class="pic" data-pic="end"></span><span data-word="end">End</span></button>
       <div class="extras" id="extras" hidden>

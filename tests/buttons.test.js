@@ -8,16 +8,16 @@ require(path.join(web, 'faces.js')); require(path.join(web, 'buttons.js'));
 
 buttons.draw();
 const pictures = found.filter(e => e.dataset.pic);
-assert.deepEqual([...new Set(pictures.map(e => e.dataset.pic))].sort(), ['bye', 'end', 'hold', 'hush', 'learn', 'more', 'mute', 'plan', 'raise', 'send', 'sound', 'start', 'type', 'zoom']);
+assert.deepEqual([...new Set(pictures.map(e => e.dataset.pic))].sort(), ['bye', 'end', 'hold', 'hush', 'lessons', 'more', 'mute', 'path', 'plan', 'raise', 'send', 'sound', 'start', 'type', 'voice', 'zoom']);
 for (const e of pictures) {
-  assert.doesNotMatch(e.innerHTML, /undefined/); const action = ['mute', 'type', 'hold', 'raise', 'hush', 'end', 'send', 'sound', 'bye'].includes(e.dataset.pic); // under a call, in the chat and at the foot of the home page: the action alone
+  assert.doesNotMatch(e.innerHTML, /undefined/); const action = ['mute', 'voice', 'type', 'more', 'zoom', 'hold', 'raise', 'hush', 'end', 'send', 'sound', 'bye', 'start', 'lessons', 'path'].includes(e.dataset.pic); // under a call, in the chat and at the foot of the home page: the action alone
   assert.equal(/peek\/bare\.webp/.test(e.innerHTML), !action, e.dataset.pic);
   for (const [, file] of e.innerHTML.matchAll(/src="([^"]+)"/g)) assert(fs.existsSync(path.join(web, file)), file);
   assert.match(e.innerHTML, /<svg/, e.dataset.pic);
 }
 const lights = pictures.flatMap(e => [...e.innerHTML.matchAll(/ id="(.+?)"/g)].map(match => match[1])); assert.equal(new Set(lights).size, lights.length);
 
-const feelings = [...MOOD_NAMES, 'frustrated', 'discouraged'].map(moodFace);
+const feelings = [...MOOD_NAMES, 'tired', 'worried', 'frustrated', 'discouraged'].map(moodFace);
 assert.equal(new Set(feelings.map(face => face.replace(/\w+\d+(?=["')])/g, ''))).size, 9, 'every feeling looks different');
 for (const face of feelings) { const [, file] = face.match(/<image href="([^"]+)"/); assert(fs.existsSync(path.join(web, file)), 'the head of Elvo'); assert.doesNotMatch(face, /undefined/); }
 
@@ -27,8 +27,8 @@ assert.equal(new Set(plan.map(html => html.replace(/\w+\d+(?=["')])/g, ''))).siz
 const icons = STEP_ICONS.map(icon => buttons.step({ icon, kind: 'homework' })); // what a step is about
 for (const html of icons) { assert.match(html, /peek\/bare\.webp/); assert.doesNotMatch(html, /undefined/); }
 assert.equal(new Set([...plan, ...icons].map(html => html.replace(/\w+\d+(?=["')])/g, ''))).size, 12 + STEP_ICONS.length);
-// In a call four buttons are seen. The others are behind "More", and they are closed until the child opens them
-{ const bar = html.match(/<div class="bar">[^]*?<div class="extras" id="extras" hidden>/)[0], ids = [...bar.matchAll(/<button[^>]* id="(\w+)"/g)].map(found => found[1]); assert.deepEqual(ids, ['mute', 'type', 'more', 'end']);
+// In a call five buttons are seen. The others are behind "More", and they are closed until the child opens them
+{ const bar = html.match(/<div class="bar">[^]*?<div class="extras" id="extras" hidden>/)[0], ids = [...bar.matchAll(/<button[^>]* id="(\w+)"/g)].map(found => found[1]); assert.deepEqual(ids, ['type', 'voice', 'mute', 'more', 'end']);
   assert.deepEqual([...html.match(/id="extras" hidden>[^]*?<\/div>/)[0].matchAll(/<button[^>]* id="(\w+)"/g)].map(found => found[1]), ['hold', 'raise', 'hush', 'zoom']); }
 const server = fs.readFileSync(path.join(__dirname, '../store.py'), 'utf8').match(/ICONS = \{[^]*?\n\}/)[0]; assert.deepEqual([...server.matchAll(/^ {4}"(\w+)":/gm)].map(found => found[1]).sort(), [...STEP_ICONS].sort());
 const plain = html => html.replace(/\w+\d+(?=["')])/g, ''); assert.equal(plain(buttons.step({ icon: '"><b>', kind: 'snack' })), plain(buttons.step({ kind: 'snack' })));

@@ -977,7 +977,10 @@ class FamilyTest(unittest.TestCase):
         for first, titles in ((10 * 60, ("A good morning", "Une belle matinée", "صباح جميل")), (16 * 60 + 55, ("A good afternoon", "Un bel après-midi", "يوم جميل")), (17 * 60 + 15, ("A good evening", "Une belle soirée", "مساء جميل"))):
             self.assertEqual(tuple(simple_plan(child, day, first, 20 * 60, language)[0] for language in ("en", "fr", "ar")), titles)
         late, early = [{"start": "17:15"}], [{"start": "16:00"}]
-        for title, steps, right in (("A calm afternoon", late, "A calm evening"), ("A calm afternoon", early, "A calm afternoon"), ("Un après-midi calme", late, "Une belle soirée"), ("Ready for the evening match", early, "Ready for the evening match"), ("Science exam tomorrow morning", late, "Science exam tomorrow morning"), ("Cricket training", late, "Cricket training")):
+        for title, steps, right in (("A calm afternoon", late, "A calm evening"), ("A calm afternoon", early, "A calm afternoon"), ("Un après-midi calme", late, "Une belle soirée"), ("Ready for the evening match", early, "Ready for the evening match"), ("Science exam tomorrow morning", late, "Science exam tomorrow morning"), ("Cricket training", late, "Cricket training"),
+                                    # a later part of the day than the plan has, as the client saw at 10:05
+                                    ("Calm afternoon", [{"start": "10:05"}, {"start": "11:15"}], "Calm morning"), ("Un après-midi calme", [{"start": "10:05"}], "Une belle matinée"), ("مساء هادئ", [{"start": "10:05"}], "صباح جميل"), ("A cosy evening", early, "A cosy afternoon"),
+                                    ("Calm afternoon", [{"start": "10:05", "title": "Maths"}, {"start": "14:00", "title": "Drawing"}], "Calm morning"), ("Evening football", [{"start": "16:00", "title": "Snack"}, {"start": "18:00", "title": "Football"}], "Evening football"), ("Football this afternoon", [{"start": "10:05"}], "Football this afternoon"), ("Prêt pour le match du soir", [{"start": "10:05"}], "Prêt pour le match du soir")):
             self.assertEqual(in_time(title, steps), right)
 
     def test_plans_fit_every_day(self):
@@ -1065,7 +1068,7 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual(ask("/api/parent/profile", {"profile": profile | {"language": "fr", "languages": ["en", "fr"]}})[0], 200)
         self.cookies = child
         self.assertEqual((ask("/api/me")[1]["languages"], ask("/api/news")[1]["languages"]), (["fr", "en"], ["fr", "en"])); self.assertEqual(ask("/api/news")[1]["gender"], "")
-        self.assertEqual(ask("/api/news")[1]["plan"]["status"], "approved")
+        self.assertEqual(ask("/api/news")[1]["plan"]["status"], "approved"); self.assertEqual(ask("/api/news")[1]["name"], profile["name"])
         self.assertEqual(ask("/api/news")[1]["gifts"], [])
         self.assertIsNone(ask("/api/news")[1]["running"]); begin = {"plan": plan["id"], "step": 0, "more": False, "now": f"{plan['day']}T16:00"}
         status, reply = ask("/api/run", begin); self.assertEqual((status, reply["running"]["left"]), (200, plan["steps"][0]["minutes"] * 60)); self.assertEqual(ask("/api/news")[1]["running"]["step"], 0)

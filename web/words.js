@@ -44,10 +44,10 @@
     box.replaceChildren(...spans.flatMap((span, i) => i ? [document.createTextNode(' '), span] : [span]));
     return spans;
   }
-  function begin(box) { newest?.stop(); box.classList.remove('leaving'); }
+  function begin(box) { newest?.stop(); box.classList.remove('leaving', 'long'); }
 
   // All words at once, for when there is no sound. They stay until the next ones.
-  function show(box, text) { begin(box); newest = null; draw(box, wordsOf(text).words, 'heard'); }
+  function show(box, text) { begin(box); newest = null; draw(box, wordsOf(text).words, 'heard'); box.classList.toggle('long', text.length > MOST * 1.3); } // long: it may scroll, see kids.css
 
   // The words come with the voice: { time, end, mouths }, as for perform() in character.js. stays: all of the text is there from the start and remains, such as the question on the board.
   // Gives a function for the end of the voice, true when all was said.

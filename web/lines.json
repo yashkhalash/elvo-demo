@@ -301,13 +301,13 @@
  },
  "feel_ask": {
   "en": [
-   "How do you feel today? Happy, excited, calm, tired, worried, sad, or angry? Tell me, or tap a face!"
+   "How do you feel today? Great, happy, okay, sad, or upset? Tell me, or tap a face!"
   ],
   "fr": [
-   "Comment te sens-tu aujourd'hui ? Joie, énergie, calme, fatigue, souci, tristesse, ou colère ? Dis-le-moi, ou touche un visage !"
+   "Comment te sens-tu aujourd'hui ? Super, joie, ça va, tristesse, ou colère ? Dis-le-moi, ou touche un visage !"
   ],
   "ar": [
-   "كيف تشعر اليوم؟ سعادة، حماس، هدوء، تعب، قلق، حزن، أم غضب؟ أخبرني، أو اضغط على وجه!"
+   "كيف تشعر اليوم؟ رائع، سعادة، بخير، حزن، أم غضب؟ أخبرني، أو اضغط على وجه!"
   ]
  },
  "feel_again": {
@@ -348,16 +348,16 @@
  },
  "feel_calm": {
   "en": [
-   "Nice and calm, I like that. Shall we talk, or learn something new together?",
-   "A calm day is a good day. What would you like to do with me?"
+   "Okay is good too! Shall we talk, or learn something new together?",
+   "Thank you for telling me. What would you like to do with me?"
   ],
   "fr": [
-   "Tout calme, j'aime bien ça. On parle un peu, ou on apprend quelque chose de nouveau ?",
-   "Une journée calme, ça fait du bien. Qu'aimerais-tu faire avec moi ?"
+   "Ça va, c'est bien aussi ! On parle un peu, ou on apprend quelque chose de nouveau ?",
+   "Merci de me l'avoir dit. Qu'aimerais-tu faire avec moi ?"
   ],
   "ar": [
-   "هدوء جميل، يعجبني ذلك. هل نتحدث قليلًا، أم نتعلم شيئًا جديدًا معًا؟",
-   "اليوم الهادئ يوم جميل. ماذا تحب أن تفعل معي؟"
+   "جميل أنك بخير! هل نتحدث قليلًا، أم نتعلم شيئًا جديدًا معًا؟",
+   "شكرًا لأنك أخبرتني. ماذا تحب أن تفعل معي؟"
   ]
  },
  "feel_tired": {
@@ -401,7 +401,7 @@
  },
  "feel_angry": {
   "en": [
-   "It is okay to feel angry. Let's take one slow breath together. Do you want to tell me what happened?"
+   "It is okay to feel upset. Let's take one slow breath together. Do you want to tell me what happened?"
   ],
   "fr": [
    "On a le droit d'être en colère. On respire doucement ensemble. Tu veux me raconter ce qui s'est passé ?"

@@ -9,7 +9,7 @@
  --mint:#4dd9bf;--mint-tint:#e2f8f3;--mint-ink:#0f8a73;          /* Brand/Mint: progress and what is done */
  --coral:#e86f61;--coral-tint:#fff2f0;--alarm:#a3261b;           /* a problem */
  --peach:#fdece2;                                                /* the sky of the picture, while it loads */
- --sunshine:linear-gradient(var(--sun),var(--glow-deep));--lavender-fade:linear-gradient(var(--paper),#ede8ff);--amber-fade:linear-gradient(var(--paper) 47%,var(--glow)); /* the only three gradients */
+ --sunshine:linear-gradient(var(--sun),var(--glow-deep));--lavender-fade:linear-gradient(var(--paper),#ede8ff);/* the only two gradients */
  --shadow:0 2px 12px #1f1a3b0f;--shadow-big:0 12px 40px #1f1a3b29;--veil:#1e1b3a99;
  --head:"Bricolage Grotesque",Nunito,system-ui,sans-serif;--label:Nunito,system-ui,sans-serif}
 
@@ -96,6 +96,9 @@
 .bye-scene i:nth-child(2){left:84%;top:14%;font-size:30px;animation-delay:-.7s}.bye-scene i:nth-child(3){left:17%;top:56%;font-size:16px;animation-delay:-1.3s}
 .bye.going .elvo{animation:bye-sway .55s ease-in-out infinite}
 .bye.going h2{margin-block:18px 8px;font-size:34px;animation:boing .6s}
+/* Signing out is as in Figma: no picture, and on a phone it comes up from the lower edge */
+.bye-scene[hidden]{display:none}.log-out h2{margin-top:28px}.log-out p{font-weight:600}.log-out .bye-buttons{gap:12px}.log-out .bye-buttons .toy{border-radius:99px;font-size:18px}
+@media(max-width:560px) and (orientation:portrait){.log-out{width:100%;max-width:100%;margin:auto 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom));border-radius:32px 32px 0 0}.log-out .bye-buttons{margin-inline:16px}}
 @keyframes bye-in{from{opacity:0;transform:translateY(50px) scale(.8) rotate(-3deg)}}
 @keyframes bye-up{from{transform:translateY(105%)}}
 @keyframes bye-sway{0%,100%{transform:none}30%{transform:rotate(-5deg)}70%{transform:rotate(4deg)}}

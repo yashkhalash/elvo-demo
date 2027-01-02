@@ -37,10 +37,11 @@ now = 0; const long = 'I love animals, stories and funny jokes! Tap the purple b
 { const arabic = new Element(); show(arabic, 'مرحبا Elvo!'); assert.deepEqual(arabic.children.filter(one => one.names.has('spoken')).map(one => one.children.length), [0, 5], 'joined letters stay together'); }
 // The question how the child feels: each name belongs to its face, in the order of the window, in every language
 globalThis.PLAN_KINDS ??= {}; for (const text of Object.values(lines.feel_ask).flat()) {
-  const names = spokenWords.namesOf(text), { words } = wordsOf(text); assert.deepEqual([...new Set(names)].sort((a, b) => a - b), [-1, 0, 1, 2, 3, 4, 5, 6], text); assert.equal(names[0], -1); assert.equal(names.at(-1), -1); assert.equal(words.filter((_, i) => names[i] === 0).length, 1);
+  const names = spokenWords.namesOf(text), { words } = wordsOf(text); assert.deepEqual([...new Set(names)].sort((a, b) => a - b), [-1, 0, 1, 2, 3, 4], text); assert.equal(names[0], -1); assert.equal(names.at(-1), -1); assert.equal(words.filter((_, i) => names[i] === 0).length, 1);
 }
 { const heard = []; now = -1; const stop = spokenWords.each(hi, voice, word => heard.push(word)); tick(); now = 0.1; tick(); tick(); now = 1.2; tick(); assert.deepEqual(heard, [0, 2]); stop(); assert.equal(beats.size, 0); }
 // Without a voice all words are there and stay. On the board they stay too, and only the word of now is marked
 show(box, hi); assert.equal(box.with('heard'), hi); late(); assert.equal(box.textContent, hi);
 now = 1.2; end = follow(box, hi, voice, true); assert.equal(box.with('soon'), ''); assert.equal(box.with('now'), "I'm"); end(true); late(); late(); assert.equal(box.textContent, hi); assert.equal(box.children.length, 0);
+{ const one = new box.constructor(); spokenWords.show(one, hi); assert(!one.classList.contains('long')); spokenWords.show(one, 'A long answer without a voice. '.repeat(5)); assert(one.classList.contains('long'), 'it may scroll'); spokenWords.show(one, hi); assert(!one.classList.contains('long')); }
 console.log('The words come with the voice.');

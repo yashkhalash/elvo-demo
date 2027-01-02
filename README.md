@@ -342,7 +342,7 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 
 | Service | Setting in `.env` | Writes | Checks |
 | --- | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `gpt-6-luna` | `gpt-6-luna` |
+| OpenAI | `OPENAI_API_KEY` | `gpt-6-luna`, or the one in `OPENAI_MODEL` | the same |
 | Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b`, then `qwen/qwen3.8-27b`, then `openai/gpt-oss-20b` | `openai/gpt-oss-safeguard-20b`, then `openai/gpt-oss-20b`, then `qwen/qwen3.8-27b` |
 | Gemini | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` |
 | OpenRouter | `OPENROUTER_API_KEY` | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` |

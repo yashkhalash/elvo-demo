@@ -304,6 +304,14 @@ class BrainTest(unittest.TestCase):
         self.assertEqual(brain.text(said("Hi")), "From Groq")
         self.assertEqual(self.hosts(), ["openai", "openai", "openai", "groq", "groq"])
 
+    def test_the_openai_model_of_env(self):
+        keys = {"OPENAI_API_KEY": "a", "GROQ_API_KEY": "b"}
+        models = lambda brain: [service.request[job]["model"] for service, _ in brain.services[:2] for job in ("write", "check")]
+        usual = models(Brain(keys))
+        self.assertEqual(usual[:2], ["gpt-6-luna"] * 2)
+        self.assertEqual(models(Brain(keys, openai_model="other")), ["other"] * 2 + usual[2:])  # only OpenAI changes
+        self.assertEqual(models(Brain(keys)), usual)
+
     def test_service_without_a_key_is_skipped(self):
         self.assertEqual(self.brain((500, {}), "Hello!", SAFE, OPENROUTER_API_KEY="r").text(said("Hi")), "Hello!")
         self.assertEqual(self.hosts(), ["groq", "openrouter", "openrouter"])

@@ -6,7 +6,7 @@ import re
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.error import HTTPError
 from urllib.request import Request
 
@@ -199,15 +199,16 @@ def recorded_lines(language):
 class Brain:
     """Asks the services in SERVICES in order, skipping those without a key, until one answers."""
 
-    def __init__(self, keys=None, send=open_url, clock=time.monotonic, age="", blocked=""):
-        """age is a key of AGES. blocked is a list of topics with commas, which Elvo will not talk about."""
+    def __init__(self, keys=None, send=open_url, clock=time.monotonic, age="", blocked="", openai_model=""):
+        """openai_model is used for OpenAI instead of the one in SERVICES. age is a key of AGES. blocked is a list of topics with commas, which Elvo will not talk about."""
         if age and age not in AGES:
             raise ValueError(f"CHILD_AGE must be one of: {', '.join(AGES)}.")
         topics = ", ".join(topic.strip() for topic in blocked.split(",") if topic.strip())
         self.rules, self.check_rules = RULES, CHECK_RULES
         self.age, self.topics = age, topics
         self.moderation_key = (keys or {}).get("OPENAI_API_KEY", "")
-        self.services = [(service, keys[service.setting]) for service in SERVICES if (keys or {}).get(service.setting)]
+        chosen = lambda service: replace(service, request={job: options | {"model": openai_model} for job, options in service.request.items()}) if openai_model and service.name == "OpenAI" else service
+        self.services = [(chosen(service), keys[service.setting]) for service in SERVICES if (keys or {}).get(service.setting)]
         self.send, self.clock = send, clock
         self.resting, self.sleep = {}, time.sleep  # the setting with the key, and the model when only its limit is reached: when to try it again after a failure
 
@@ -215,7 +216,7 @@ class Brain:
     def from_env(cls, path=ROOT / ".env"):
         values = read_env(path)
         get = lambda name: os.getenv(name) or values.get(name, "")
-        return cls({s.setting: get(s.setting) for s in SERVICES}, age=get("CHILD_AGE"), blocked=get("BLOCKED_TOPICS"))
+        return cls({s.setting: get(s.setting) for s in SERVICES}, age=get("CHILD_AGE"), blocked=get("BLOCKED_TOPICS"), openai_model=get("OPENAI_MODEL").strip())
 
     @property
     def demo(self):

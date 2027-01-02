@@ -284,7 +284,7 @@ To use it like an app, open its `https` address on the phone. Android Chrome: pr
 ## Put it online with Render
 
 1. Push the code to GitHub. `.env` stays on your computer.
-2. On render.com, make a **Web Service** from the repository. Language: Python 3. Build command: `python --version` (there is nothing to install). Start command: `python server.py`. Health check path: `/health`.
+2. On render.com, make a **Web Service** from the repository. Language: Python 3. Build command: `pip install -r requirements.txt` (the package `cryptography`, without it Elvo does not start online). Start command: `python server.py`. Health check path: `/health`.
 3. Under **Environment Variables**, add `APP_PASSWORD` (12 or more characters), `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `OPENAI_API_KEY` and `GROQ_API_KEY`. Render gives the address and the port by itself.
 4. For families and the parent page, use a paid instance with a disk: the free one sleeps and forgets the saved data. Mount the disk at `/var/data`, then add `DATA_DIR=/var/data` and `TEST_ACCOUNTS`. `APP_PASSWORD` is not used then.
 5. Deploy and open the `onrender.com` address. Without `TEST_ACCOUNTS`, leave the user name empty or type anything, and enter `APP_PASSWORD`.

@@ -23,7 +23,7 @@ INFO = b"elvo answers 1"
 class Box:
     def __init__(self):
         if not AESGCM:
-            raise ValueError("The answers can only be encrypted with the package cryptography. Install it with: sudo apt install python3-cryptography")
+            raise ValueError("The answers can only be encrypted with the package cryptography. Install it with: pip install -r requirements.txt, or on your own server: sudo apt install python3-cryptography")
         self.key, self.known, self.lock = ec.generate_private_key(ec.SECP256R1()), {}, threading.Lock()  # a new one at each start
         self.public = base64.urlsafe_b64encode(self.key.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)).decode().rstrip("=")
 

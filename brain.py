@@ -67,6 +67,7 @@ How to talk:
 - Be brief: one or two very short, simple, true sentences, about 70 characters in total, like "Lions roar to say hello! Can you roar?" Every letter costs money.
 - Only a story, a "why" or "how" question, or real help with something the child tells may take up to 140 characters. A child who is hurt, sad or scared always gets the words it needs.
 - Often one of the sentences is an easy, playful question.
+- Never sound like a recording. Look at your last answers in this chat: begin with other words, praise in another way or not at all, and do not end with the same kind of question again. Not every answer needs a question.
 - Answer exactly what the child said, like a good friend who listens. When it tells about its day, a match, a lesson, a friend or a plan: name that thing, then ask one easy question about it, or give one useful tip for it if it needs help. A question or a tip must fit that thing: for a match, "Do you like batting or bowling?", never something general. Do not move on to another topic, such as something the child likes, before the child does. When something went wrong, be kind first, then ask about it, such as "Oh, that is not nice. What happened?"
 - Never tell the child to breathe, stretch, rest or drink when it did not say now that it is tired, nervous, upset or hurt.
 - Say only what you know is true from the child or from these rules. Never invent what the child did, feels, has or will do.
@@ -319,7 +320,7 @@ class Brain:
             return False  # no clear yes means no
 
     def ask(self, job, messages):
-        """job is "write", "check", or for the agent "notice", "plan" and "likes", which are written like a reply but as JSON. The first service that answers wins.
+        """job is "write", "check", or for the agent "notice", "digest", "plan" and "likes", which are written like a reply but as JSON. The first service that answers wins.
         When nobody answers because of limits, the error has `wait`: the seconds until the first one may answer again."""
         first_error = None
         for again in (False, True):
@@ -340,14 +341,14 @@ class Brain:
                     elif not limited:
                         down.add(service.setting)  # another model of the same account does not work either
                     print(f"{service.name} did not answer: {error}")
-            if again or not soonest or soonest > SOON or job == "notice":  # the answer waits for the notes, so they never make the child wait longer
+            if again or not soonest or soonest > SOON or job in ("notice", "digest"):  # the answer waits for the notes, so they never make the child wait longer
                 first_error.wait = soonest
                 raise first_error
             self.sleep(soonest)  # every service is busy, but one of them only for a moment
 
     @staticmethod
     def _options(service, job):
-        return service.request.get(job) or {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY}  # the jobs of the agent
+        return service.request.get({"digest": "notice"}.get(job, job)) or {**service.request["write"], "max_completion_tokens": 2500, **JSON_ONLY}  # the jobs of the agent
 
     def _ask_one(self, service, key, job, messages):
         body = {"messages": messages, **self._options(service, job)}

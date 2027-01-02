@@ -86,13 +86,14 @@ create table if not exists noticed (family integer not null, name text not null,
 create table if not exists told (id integer primary key, family integer not null, at real not null, kind text not null, title text not null, more text not null, status text not null, decided real);
 create table if not exists reminders (family integer primary key, at real not null);
 create table if not exists concepts (id integer primary key, family integer not null, at real not null, began real not null, name text not null, state text not null, times integer not null, way text not null default '');
+create table if not exists digests (family integer not null, day text not null, at real not null, mark text not null, text text not null, primary key (family, day));
 create table if not exists settings (name text primary key, value text not null);
 """
 
 
 # What is encrypted when there is a DATA_KEY: everything about a person in words. Ids, days and counts stay readable, because the database looks for them.
 SEALED = {"families": ("profile", "parent"), "moods": ("mood", "summary"), "plans": ("title", "reason", "steps", "why"), "concepts": ("name",), "talks": ("topics", "notes"),
-          "answers": ("answer",), "told": ("title", "more"), "sounds": ("sound",)}
+          "answers": ("answer",), "told": ("title", "more"), "digests": ("text",), "sounds": ("sound",)}
 
 
 class Seal:
@@ -282,7 +283,7 @@ def check_profile(data, today=None):
 def check_steps(rows, old):
     """The steps as the parent wrote them, in order of time, or Wrong. The parent may choose any time and length, unlike the AI. `was` is the number of the step before the change, so a finished one stays finished."""
     if not isinstance(rows, list) or not 1 <= len(rows) <= MOST_ROWS:
-        raise Wrong(f"A workflow needs 1 to {MOST_ROWS} steps.")
+        raise Wrong(f"A plan needs 1 to {MOST_ROWS} steps.")
     steps = []
     for row in rows:
         row = row if isinstance(row, dict) else {}
@@ -392,7 +393,7 @@ class Store:
                 db.executescript(TABLES)
                 db.executemany("insert or ignore into gifts values (?, ?, ?, ?)", [tuple(row) for row in old])
             found = self._encrypt_old(db)
-            for table in ("moods", "plans", "alerts", "activity", "talks", "told", "noticed", "concepts"):
+            for table in ("moods", "plans", "alerts", "activity", "talks", "told", "noticed", "concepts", "digests"):
                 db.execute(f"delete from {table} where at < ?", (clock() - KEEP,))
             db.execute("delete from answers where at < ?", (clock() - KEEP_ANSWERS,))
             db.execute("delete from sounds where used < ?", (clock() - KEEP_ANSWERS,))
@@ -618,7 +619,7 @@ class Store:
 
     def reset(self, family):
         with self.open() as db:
-            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts", "told", "noticed", "concepts"):
+            for table in ("moods", "plans", "alerts", "answers", "sounds", "activity", "talks", "reminders", "gifts", "told", "noticed", "concepts", "digests"):
                 db.execute(f"delete from {table} where family = ?", (family,))
             db.execute("update families set profile = null, language = null where id = ?", (family,))
 
@@ -823,6 +824,16 @@ class Store:
         return {"talks": [{name: talk[name] for name in ("day", "at", "until", "voice", "text")} | {"minutes": int(talk["seconds"] / 60 + 0.5), "topics": json.loads(talk["topics"]), "notes": json.loads(talk["notes"])} for talk in talks],
                 "moods": [mood | {"day": (now - timedelta(seconds=clock - mood["at"])).strftime("%Y-%m-%d")} for mood in moods]}
 
+    def digest(self, family, day):
+        """The short summary of this day for the parent, or None. mark: what it was written from, see Agent.digest()."""
+        with self.open() as db:
+            row = db.execute("select at, mark, text from digests where family = ? and day = ?", (family, day)).fetchone()
+        return {"at": row["at"], "mark": row["mark"]} | json.loads(row["text"]) if row else None
+
+    def save_digest(self, family, day, mark, text, idea):
+        with self.open() as db:
+            db.execute("insert or replace into digests values (?, ?, ?, ?, ?)", (family, day, self.clock(), mark, self.seal.close(json.dumps({"text": text, "idea": idea}, ensure_ascii=False))))
+
     def clear_history(self, family, day, now):
         """The parent deletes the talks, notes, feelings and learning notes of one day, so Elvo forgets them too. The minutes in the bars, the plans and the alerts stay. now: the time where the child is."""
         clock = self.clock()
@@ -833,6 +844,7 @@ class Store:
                 db.execute("insert or ignore into activity (family, day, at, seconds) values (?, ?, ?, 0)", (family, day, clock))
             learned = [(row["id"],) for row in db.execute("select id, at from concepts where family = ?", (family,)).fetchall() if (now - timedelta(seconds=clock - row["at"])).strftime("%Y-%m-%d") == day]
             db.executemany("delete from concepts where id = ?", learned)
+            db.execute("delete from digests where family = ? and day = ?", (family, day))
             db.execute("delete from talks where family = ? and day = ? and until <= ?", (family, day, clock - THIS_TALK))
             # the child may be in a call now: that talk begins again from nothing, so what comes next is still noted
             db.execute("update talks set at = ?, seconds = 0, voice = 0, text = 0, topics = '[]', notes = '[]' where family = ? and day = ?", (clock, family, day))
@@ -868,7 +880,7 @@ class Store:
         with self.open() as db:
             made = db.execute("select at, status, base, steps from plans where id = ? and family = ? and status in ('proposed', 'change')", (plan, family)).fetchone()
             if not made:
-                raise Wrong("This workflow was already answered, or there is a newer one.", 409)
+                raise Wrong("This plan was already answered, or there is a newer one.", 409)
             steps = json.loads(made["steps"])
             if approve and made["status"] == "change":
                 old = json.loads(db.execute("select steps from plans where id = ?", (made["base"],)).fetchone()["steps"])
@@ -928,13 +940,13 @@ class Store:
         """The parent changes a plan that waits for the answer. After a yes or a no it stays as it is, see delete_plan()."""
         title = " ".join(title.split())
         if not title or len(title) > 60:
-            raise Wrong("Give the workflow a short name.")
+            raise Wrong("Give the plan a short name.")
         with self.open() as db:
             row = db.execute("select * from plans where family = ? and id = ? and status = 'change'", (family, plan)).fetchone() or db.execute(f"select * from plans where family = ? and {CURRENT} order by id desc limit 1", (family,)).fetchone()
             if not row or row["id"] != plan:
-                raise Wrong("There is a newer workflow. Close this window to see it.", 409)
+                raise Wrong("There is a newer plan. Close this window to see it.", 409)
             if row["status"] not in ("proposed", "change"):
-                raise Wrong("You already answered this workflow, so it cannot be changed any more.", 409)
+                raise Wrong("You already answered this plan, so it cannot be changed any more.", 409)
             steps = check_steps(rows, json.loads(row["steps"]))
             db.execute("update plans set title = ?, steps = ? where id = ?", (self.seal.close(title), self.seal.close(json.dumps(steps, ensure_ascii=False)), plan))
 
@@ -944,7 +956,7 @@ class Store:
             if db.execute("delete from plans where id = ? and family = ? and status = 'declined' and base is not null", (plan, family)).rowcount:
                 return  # a change that the parent did not want was never the plan
             if not db.execute("update plans set status = 'deleted', title = '', reason = '', steps = '[]' where id = ? and family = ? and status in ('approved', 'declined')", (plan, family)).rowcount:
-                raise Wrong("Only a workflow that you approved or declined can be deleted.", 409)
+                raise Wrong("Only a plan that you approved or declined can be deleted.", 409)
             self._alone(db, plan)
 
     def tick(self, family, plan, step, done):

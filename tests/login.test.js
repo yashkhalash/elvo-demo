@@ -12,8 +12,8 @@ class Element {
   getBoundingClientRect() { return { left: 10, top: 20, width: 30, height: 40 }; } animate(frames) { flying.push(this); const run = {}; setTimeout(() => run.onfinish?.()); return run; }
 }
 const ids = {}, page = { getElementById: id => ids[id] ??= new Element(), createElement: () => new Element(), documentElement: new Element(), body: new Element(), querySelectorAll: () => [], activeElement: new Element() };
-const world = { document: page, navigator: { language: 'en' }, EYE: '', party() {}, namedFiles: () => [], fileUrl: file => file, innerWidth: 800, innerHeight: 600, console, setTimeout, clearTimeout, history: { replaceState() {} }, localStorage: { getItem: () => 'demo', setItem() {} }, sessionStorage: { removeItem() {} },
-  location: { hash: '#child', replace: to => { world.went = to; } }, matchMedia: () => world.calm, calm: { matches: false }, fetch: async (url, options) => { if (options?.body) asked.push([url, JSON.parse(options.body)]); return { ok: false, status: options?.body ? 401 : 200, json: async () => options?.body ? { error: 'That PIN is not right.' } : { accounts: true } }; } };
+const world = { document: page, navigator: { language: 'fr-FR' }, URLSearchParams, EYE: '', party() {}, namedFiles: () => [], fileUrl: file => file, innerWidth: 800, innerHeight: 600, console, setTimeout, clearTimeout, history: { replaceState() {} }, localStorage: { getItem: () => 'demo', setItem() {} }, sessionStorage: { removeItem() {} },
+  location: { search: '', hash: '#child', replace: to => { world.went = to; } }, matchMedia: () => world.calm, calm: { matches: false }, fetch: async (url, options) => { if (options?.body) asked.push([url, JSON.parse(options.body)]); return { ok: false, status: options?.body ? 401 : 200, json: async () => options?.body ? { error: 'That PIN is not right.' } : { accounts: true } }; } };
 vm.runInNewContext(script, world);
 
 (async () => {

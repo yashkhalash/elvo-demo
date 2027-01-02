@@ -4,32 +4,32 @@
   const $ = id => document.getElementById(id);
   // What Elvo does in each window, one move after another. The names are in character.js.
   const PARTY = ['cheer', 'open', 'giggle'], INVITES = ['wave', 'offer', 'nod'], LEAVES = ['look', 'lean', 'shrug'], ASKS = ['look', 'open', 'wink', 'offer'];
-  // And beside the workflow, by how it stands
+  // And beside the plan, by how it stands
   const BESIDE = { thinking: ['idea', 'look'], proposed: ['look', 'nod', 'wink'], approved: ['offer', 'nod', 'open'], finished: ['cheer', 'open', 'giggle'], declined: ['lean', 'shrug', 'nod'], over: ['cheer', 'wink'], none: ['open', 'offer'] };
   const TEXT = {
-    en: { title: 'Meet Elvo', lead: 'Talk about your day, ask anything, or make a workflow together.', start: 'Tap to call', feel: 'How do you feel today?', tap: 'Say it, or tap a face!', skip: 'Just call', plan: 'My workflow', out: 'Bye-bye!',
+    en: { title: 'Meet Elvo', lead: 'Talk about your day, ask anything, or plan your day with me.', start: 'Tap to call', feel: 'How do you feel today?', tap: 'Say it, or tap a face!', skip: 'Just call', plan: 'My Plan with Elvo', planShort: 'My Plan', out: 'Bye-bye!',
       birthday: { moves: PARTY, title: 'Happy birthday! 🎂', text: 'Today is your day! Elvo wants to celebrate with you.', stay: 'Call Elvo', leave: 'Later' },
       remind: { moves: INVITES, title: 'Your parents say hi!', text: 'They would love you to spend a little time with Elvo. Shall we talk?', stay: 'Call Elvo', leave: 'Later' },
       bye: { moves: LEAVES, title: 'Do you want to sign out?', text: 'You need your PIN to come back. Elvo will be here!', stay: 'Stay with Elvo', leave: 'Sign out', done: 'See you soon!', failed: 'That did not work. Try again.' },
       mic: { moves: INVITES, title: 'Can I hear your voice? 🎤', text: 'Say yes, so I can hear you and you can hear me! Then press Allow when your browser asks.', short: 'Say yes, so I can hear you and you can hear me!', stay: 'Yes, hear me!', leave: 'Later', wait: 'Now press Allow in the little window.', allow: 'Allow', done: 'Yay! I can hear you!', again: 'Try again', problems: { later: 'I cannot hear you now, but you can write to me! To talk, call again and press Yes.', closed: 'The little window went away. Press the button, then press Allow!', blocked: 'Tap the small picture next to the web address at the top. Turn on Microphone. I am waiting here!', missing: 'I cannot find a microphone. Plug one in, then try again.', busy: 'The microphone is busy or turned off. Close other calls, then try again.' } },
       sound: { moves: INVITES, link: 'No sound?', on: 'Sound on!', title: 'Can you hear me? 🔊', text: 'Press the button and I say hello to you!', stay: 'Say hello!', leave: 'Later', listen: 'Listen… I am saying hello!', yes: 'I hear you!', no: 'I hear nothing', done: 'Yay! Now we can talk!', again: 'Say hello again', help: ['Make it louder! Then press the button.', 'Tap the small picture at the very top. Turn on Sound!'] },
-      waiting: 'Waiting for your parents to say yes', approved: 'Your parents said yes! Follow the path.', change: 'I asked your parents if we can change this. Go on until they answer!', declined: 'Not this one. Tell Elvo what you want to do.', thinking: 'Elvo is preparing your workflow', making: ['Thinking about what helps you', 'Choosing the best steps', 'Looking at the clock'], free: 'No workflow today. It is your birthday, enjoy it!', none: 'No workflow yet. Tell Elvo about your day!', all: 'You did it all! Elvo is proud of you.', tomorrow: 'Tomorrow', later: 'Your parents said yes! We start tomorrow.', now: 'Now', next: 'Next', did: 'I did it!', go: 'Start', shall: 'Shall we start?', over: 'Time is over!', help: 'Ask Elvo for help', finish: 'Finish', talk: 'Talk to Elvo', stars: 'steps finished', more: 'Do you want another workflow? Ask Elvo!', short: { free: 'Your birthday is a free day!', none: 'Tell Elvo about your day', thinking: 'Preparing…', proposed: 'Waiting for a yes', declined: 'Make a new one with Elvo', all: 'All done, superstar!' }, minutes: 'min', finished: 'Finished', first: 'First', close: 'Close', about: 'About Elvo and your privacy',
+      waiting: 'Waiting for your parents to say yes', approved: 'Your parents said yes! Follow the path.', change: 'I asked your parents if we can change this. Go on until they answer!', declined: 'Not this one. Tell Elvo what you want to do.', thinking: 'Elvo is preparing your plan', making: ['Thinking about what helps you', 'Choosing the best steps', 'Looking at the clock'], free: 'No plan today. It is your birthday, enjoy it!', none: 'No plan yet. Tell Elvo about your day!', all: 'You did it all! Elvo is proud of you.', tomorrow: 'Tomorrow', later: 'Your parents said yes! We start tomorrow.', now: 'Now', next: 'Next', did: 'I did it!', go: 'Start', shall: 'Shall we start?', over: 'Time is over!', help: 'Ask Elvo for help', finish: 'Finish', talk: 'Talk to Elvo', stars: 'steps finished', more: 'Do you want another plan? Ask Elvo!', short: { free: 'Your birthday is a free day!', none: 'Tell Elvo about your day', thinking: 'Preparing…', proposed: 'Waiting for a yes', declined: 'Make a new one with Elvo', all: 'All done, superstar!' }, minutes: 'min', finished: 'Finished', first: 'First', close: 'Close', about: 'About Elvo and your privacy',
       moods: { happy: ['Happy', 'I feel happy'], excited: ['Excited', 'I feel excited'], calm: ['Calm', 'I feel calm'], tired: ['Tired', 'I feel tired'], worried: ['Worried', 'I feel worried'], sad: ['Sad', 'I feel sad'], angry: ['Angry', 'I feel angry'] } },
-    fr: { title: 'Voici Elvo', lead: 'Raconte ta journée, pose tes questions, ou faites un workflow ensemble.', start: 'Appeler Elvo', feel: 'Comment te sens-tu ?', tap: 'Dis-le, ou touche un visage !', skip: 'Appeler sans choisir', plan: 'Mon workflow', out: 'Au revoir !',
+    fr: { title: 'Voici Elvo', lead: 'Raconte ta journée, pose tes questions, ou prépare ta journée avec moi.', start: 'Appeler Elvo', feel: 'Comment te sens-tu ?', tap: 'Dis-le, ou touche un visage !', skip: 'Appeler sans choisir', plan: 'Mon plan avec Elvo', planShort: 'Mon plan', out: 'Au revoir !',
       birthday: { moves: PARTY, title: 'Joyeux anniversaire ! 🎂', text: "C'est ton jour ! Elvo veut le fêter avec toi.", stay: 'Appeler Elvo', leave: 'Plus tard' },
       remind: { moves: INVITES, title: 'Tes parents te font coucou !', text: 'Ils aimeraient que tu passes un petit moment avec Elvo. On parle ?', stay: 'Appeler Elvo', leave: 'Plus tard' },
       bye: { moves: LEAVES, title: 'Tu veux te déconnecter ?', text: 'Pour revenir, tape ton code secret. Elvo sera là !', stay: 'Rester avec Elvo', leave: 'Se déconnecter', done: 'À bientôt !', failed: "Ça n'a pas marché. Essaie encore." },
       mic: { moves: INVITES, title: 'Je peux entendre ta voix ? 🎤', text: "Dis oui, pour que je t'entende et que tu m'entendes ! Puis appuie sur Autoriser.", short: "Dis oui, pour que je t'entende et que tu m'entendes !", stay: 'Oui, écoute-moi !', leave: 'Plus tard', wait: 'Appuie sur Autoriser dans la petite fenêtre.', allow: 'Autoriser', done: "Super ! Je t'entends !", again: 'Réessayer', problems: { later: "Je ne t'entends pas, mais tu peux m'écrire ! Pour parler, rappelle-moi et appuie sur Oui.", closed: 'La petite fenêtre est partie. Appuie sur le bouton, puis sur Autoriser !', blocked: "Touche la petite image à côté de l'adresse, tout en haut. Active le micro. Je t'attends ici !", missing: 'Je ne trouve pas de micro. Branche un micro, puis réessaie.', busy: 'Le micro est occupé ou éteint. Ferme les autres appels, puis réessaie.' } },
       sound: { moves: INVITES, link: 'Pas de son ?', on: 'Son activé !', title: "Est-ce que tu m'entends ? 🔊", text: 'Appuie sur le bouton et je te dis bonjour !', stay: 'Dis bonjour !', leave: 'Plus tard', listen: 'Écoute… je te dis bonjour !', yes: "Je t'entends !", no: "Je n'entends rien", done: 'Super ! On peut parler !', again: 'Redis bonjour', help: ['Monte le volume ! Puis appuie sur le bouton.', 'Touche la petite image tout en haut. Active le son !'] },
-      waiting: 'On attend le oui de tes parents', approved: 'Tes parents ont dit oui ! Suis le chemin.', change: 'J’ai demandé à tes parents si on peut changer. En attendant, continue !', declined: 'Pas celui-ci. Dis à Elvo ce que tu veux faire.', thinking: 'Elvo prépare ton workflow', making: ['Elvo cherche ce qui peut t’aider', 'Elvo choisit les étapes', 'Elvo regarde l’heure'], free: "Pas de workflow aujourd'hui. C'est ton anniversaire, profites-en !", none: 'Pas encore de workflow. Raconte ta journée à Elvo !', all: 'Tu as tout fini ! Elvo est fière de toi.', tomorrow: 'Demain', later: 'Tes parents ont dit oui ! On commence demain.', now: 'Maintenant', next: 'Ensuite', did: "C'est fait !", go: 'Commencer', shall: 'On commence ?', over: 'Le temps est fini !', help: "Demander de l'aide à Elvo", finish: 'Arrivée', talk: 'Parler à Elvo', stars: 'étapes terminées', more: 'Tu veux un autre workflow ? Demande à Elvo !', short: { free: 'Ton anniversaire, jour de fête !', none: 'Raconte ta journée à Elvo', thinking: 'En préparation…', proposed: 'On attend le oui', declined: 'Fais-en un autre avec Elvo', all: 'Tout est fini, superstar !' }, minutes: 'min', finished: 'Terminé', first: "D'abord", close: 'Fermer', about: 'Elvo et ta vie privée',
+      waiting: 'On attend le oui de tes parents', approved: 'Tes parents ont dit oui ! Suis le chemin.', change: 'J’ai demandé à tes parents si on peut changer. En attendant, continue !', declined: 'Pas celui-ci. Dis à Elvo ce que tu veux faire.', thinking: 'Elvo prépare ton plan', making: ['Elvo cherche ce qui peut t’aider', 'Elvo choisit les étapes', 'Elvo regarde l’heure'], free: "Pas de plan aujourd'hui. C'est ton anniversaire, profites-en !", none: 'Pas encore de plan. Raconte ta journée à Elvo !', all: 'Tu as tout fini ! Elvo est fière de toi.', tomorrow: 'Demain', later: 'Tes parents ont dit oui ! On commence demain.', now: 'Maintenant', next: 'Ensuite', did: "C'est fait !", go: 'Commencer', shall: 'On commence ?', over: 'Le temps est fini !', help: "Demander de l'aide à Elvo", finish: 'Arrivée', talk: 'Parler à Elvo', stars: 'étapes terminées', more: 'Tu veux un autre plan ? Demande à Elvo !', short: { free: 'Ton anniversaire, jour de fête !', none: 'Raconte ta journée à Elvo', thinking: 'En préparation…', proposed: 'On attend le oui', declined: 'Fais-en un autre avec Elvo', all: 'Tout est fini, superstar !' }, minutes: 'min', finished: 'Terminé', first: "D'abord", close: 'Fermer', about: 'Elvo et ta vie privée',
       moods: { happy: ['Joie', 'Je me sens bien'], excited: ['Énergie', "J'ai plein d'énergie"], calm: ['Calme', 'Je suis calme'], tired: ['Fatigue', "J'ai sommeil"], worried: ['Souci', "Je m'inquiète"], sad: ['Tristesse', 'Je suis triste'], angry: ['Colère', 'Je suis en colère'] } },
-    ar: { title: 'تعرّف على إلفو', lead: 'احكِ عن يومك، أو اسأل أي سؤال، أو لنضع سير عمل معًا.', start: 'اتصل بإلفو', feel: 'كيف تشعر اليوم؟', tap: 'قلها، أو اضغط على وجه!', skip: 'اتصل فقط', plan: 'سير العمل', out: 'مع السلامة!',
+    ar: { title: 'تعرّف على إلفو', lead: 'احكِ عن يومك، أو اسأل أي سؤال، أو لنخطط ليومك معًا.', start: 'اتصل بإلفو', feel: 'كيف تشعر اليوم؟', tap: 'قلها، أو اضغط على وجه!', skip: 'اتصل فقط', plan: 'خطتي مع إلفو', planShort: 'خطتي', out: 'مع السلامة!',
       birthday: { moves: PARTY, title: 'عيد ميلاد سعيد! 🎂', text: 'اليوم يومك! إلفو تريد أن تحتفل معك.', stay: 'اتصل بإلفو', leave: 'لاحقًا' },
       remind: { moves: INVITES, title: 'والداك يسلّمان عليك!', text: 'يحبان أن تقضي وقتًا قصيرًا مع إلفو. هل نتحدث؟', stay: 'اتصل بإلفو', leave: 'لاحقًا' },
       bye: { moves: LEAVES, title: 'هل تريد تسجيل الخروج؟', text: 'ستحتاج إلى رقمك السري للعودة. إلفو ستكون هنا!', stay: 'البقاء مع إلفو', leave: 'تسجيل الخروج', done: 'إلى اللقاء!', failed: 'لم ينجح ذلك. حاول مرة أخرى.' },
       mic: { moves: INVITES, title: 'هل يمكنني سماع صوتك؟ 🎤', text: 'قل نعم، لكي أسمعك وتسمعني! ثم اضغط على السماح عندما يسألك المتصفح.', short: 'قل نعم، لكي أسمعك وتسمعني!', stay: 'نعم، اسمعني!', leave: 'لاحقًا', wait: 'اضغط الآن على السماح في النافذة الصغيرة.', allow: 'السماح', done: 'رائع! أنا أسمعك!', again: 'حاول مرة أخرى', problems: { later: 'لا أسمعك الآن، لكن يمكنك أن تكتب لي! لكي نتحدث، اتصل مرة أخرى واضغط على نعم.', closed: 'اختفت النافذة الصغيرة. اضغط على الزر، ثم اضغط على السماح!', blocked: 'اضغط على الصورة الصغيرة بجانب عنوان الموقع في الأعلى، ثم شغّل الميكروفون. أنا أنتظرك هنا!', missing: 'لا أجد ميكروفونًا. وصّل ميكروفونًا، ثم حاول مرة أخرى.', busy: 'الميكروفون مشغول أو مغلق. أغلق المكالمات الأخرى، ثم حاول مرة أخرى.' } },
       sound: { moves: INVITES, link: 'لا صوت؟', on: 'الصوت يعمل!', title: 'هل تسمعني؟ 🔊', text: 'اضغط على الزر وسأقول لك مرحبًا!', stay: 'قل مرحبًا!', leave: 'لاحقًا', listen: 'استمع… أنا أقول مرحبًا!', yes: 'أسمعك!', no: 'لا أسمع شيئًا', done: 'رائع! الآن يمكننا أن نتحدث!', again: 'قل مرحبًا مرة أخرى', help: ['ارفع الصوت! ثم اضغط على الزر.', 'اضغط على الصورة الصغيرة في الأعلى، ثم شغّل الصوت!'] },
-      waiting: 'ننتظر موافقة والديك', approved: 'وافق والداك! اتبع الطريق.', change: 'سألت والديك إن كان يمكننا أن نغيّر هذا. أكمل حتى يجيبا!', declined: 'ليس هذا. قل لإلفو ماذا تريد أن تفعل.', thinking: 'إلفو تحضّر سير العمل لك', making: ['تفكر فيما يساعدك', 'تختار أفضل الخطوات', 'تنظر إلى الساعة'], free: 'لا سير عمل اليوم. إنه عيد ميلادك، يومًا سعيدًا!', none: 'لا يوجد سير عمل بعد. احكِ لإلفو عن يومك!', all: 'أنهيت كل شيء! إلفو فخورة بك.', tomorrow: 'غدًا', later: 'وافق والداك! نبدأ غدًا.', now: 'الآن', next: 'التالي', did: 'أنهيتها!', go: 'ابدأ', shall: 'هل نبدأ؟', over: 'انتهى الوقت!', help: 'اطلب المساعدة من إلفو', finish: 'النهاية', talk: 'تحدث مع إلفو', stars: 'خطوات منتهية', more: 'هل تريد سير عمل آخر؟ اطلبه من إلفو!', short: { free: 'عيد ميلادك يوم حر!', none: 'احكِ لإلفو عن يومك', thinking: 'قيد التحضير…', proposed: 'ننتظر الموافقة', declined: 'اصنع واحدًا جديدًا مع إلفو', all: 'انتهى كل شيء يا نجم!' }, minutes: 'دقيقة', finished: 'انتهى', first: 'أولًا', close: 'إغلاق', about: 'عن إلفو وخصوصيتك',
+      waiting: 'ننتظر موافقة والديك', approved: 'وافق والداك! اتبع الطريق.', change: 'سألت والديك إن كان يمكننا أن نغيّر هذا. أكمل حتى يجيبا!', declined: 'ليس هذا. قل لإلفو ماذا تريد أن تفعل.', thinking: 'إلفو تحضّر خطتك', making: ['تفكر فيما يساعدك', 'تختار أفضل الخطوات', 'تنظر إلى الساعة'], free: 'لا خطة اليوم. إنه عيد ميلادك، يومًا سعيدًا!', none: 'لا توجد خطة بعد. احكِ لإلفو عن يومك!', all: 'أنهيت كل شيء! إلفو فخورة بك.', tomorrow: 'غدًا', later: 'وافق والداك! نبدأ غدًا.', now: 'الآن', next: 'التالي', did: 'أنهيتها!', go: 'ابدأ', shall: 'هل نبدأ؟', over: 'انتهى الوقت!', help: 'اطلب المساعدة من إلفو', finish: 'النهاية', talk: 'تحدث مع إلفو', stars: 'خطوات منتهية', more: 'هل تريد خطة أخرى؟ اطلبها من إلفو!', short: { free: 'عيد ميلادك يوم حر!', none: 'احكِ لإلفو عن يومك', thinking: 'قيد التحضير…', proposed: 'ننتظر الموافقة', declined: 'اصنع واحدًا جديدًا مع إلفو', all: 'انتهى كل شيء يا نجم!' }, minutes: 'دقيقة', finished: 'انتهى', first: 'أولًا', close: 'إغلاق', about: 'عن إلفو وخصوصيتك',
       moods: { happy: ['سعادة', 'أشعر بالسعادة'], excited: ['حماس', 'أشعر بالحماس'], calm: ['هدوء', 'أشعر بالهدوء'], tired: ['تعب', 'أشعر بالتعب'], worried: ['قلق', 'أشعر بالقلق'], sad: ['حزن', 'أشعر بالحزن'], angry: ['غضب', 'أشعر بالغضب'] } },
   };
   let birthday = false; // it is the child's birthday
@@ -43,10 +43,14 @@
 
   const ready = fetch('api/me').then(r => r.json()).catch(() => ({})).then(me => {
     if (me.accounts && me.role !== 'child') return toSignIn(me.role === 'parent' ? 'parent.html' : 'login.html');
-    on = Boolean(me.accounts);
-    $('sign-out').hidden = !on; // the workflow has its buttons only when there is one, see draw()
+    on = Boolean(me.accounts); grown(me.older);
+    $('sign-out').hidden = !on; // the plan has its buttons only when there is one, see draw()
     return me;
   });
+
+  // From 9 years on the page is calmer, see .older in kids.css, and Elvo has other lines on the home page.
+  let older = false;
+  function grown(yes) { older = Boolean(yes); $('stage').classList.toggle('older', older); }
 
   // The button at the foot of the home page: a green speaker after the child said "I hear you!", or else a speaker with a cross.
   let hears = false;
@@ -68,22 +72,22 @@
     const at = allowed && !finished ? steps.findIndex(step => !step.done) : -1, today = !tomorrow();
     if (running && (!allowed || !steps[running.step] || steps[running.step].done)) running = null;
     const doing = running?.step ?? at, when = at < 0 ? '' : !today ? words.tomorrow : running ? running.late ? words.over : words.now : steps[at].start > clock ? words.next : words.now; // by the clock of this device
-    const state = thinking ? 'thinking' : finished ? 'finished' : plan?.status || (over ? 'over' : 'none'), rest = birthday && ['none', 'declined'].includes(state); // on the birthday Elvo makes no workflow
+    const state = thinking ? 'thinking' : finished ? 'finished' : plan?.status || (over ? 'over' : 'none'), rest = birthday && ['none', 'declined'].includes(state); // on the birthday Elvo makes no plan
     const now = JSON.stringify([plan, change, state, when, gifts, rest, running?.step, running?.ends]);
     if (now === drawn) return;
     drawn = now;
     if (beside && $('plan').dataset.state !== state) beside.move(BESIDE[state][0]); // there is news about it
     for (const id of ['plan', 'plan-home', 'plan-call']) $(id).dataset.state = state;
-    for (const id of ['plan-home', 'plan-call']) $(id).hidden = !shown && !thinking; // nothing to show without a workflow
+    for (const id of ['plan-home', 'plan-call']) $(id).hidden = !shown && !thinking; // nothing to show without a plan
 
     // The button on the home page tells what comes next.
     const here = steps[doing];
     $('plan-badge').innerHTML = here ? buttons.step(here) : buttons.picture({ thinking: 'thinking', proposed: 'waiting', finished: 'trophy', over: 'trophy' }[state] || 'plan');
-    $('plan-badge').style.setProperty('--clay', here ? (PLAN_KINDS[here.kind] || PLAN_KINDS.play)[2] : { thinking: '#c3cdf2', finished: '#ffdc87', over: '#ffdc87' }[state] || '#d4bee9');
+    $('plan-badge').style.setProperty('--clay', here ? (PLAN_KINDS[here.kind] || PLAN_KINDS.play)[2] : { thinking: 'var(--lilac)', finished: 'var(--amber-tint)', over: 'var(--amber-tint)' }[state] || 'var(--lilac)');
     $('plan-home-next').textContent = here ? `${when}: ${here.title}, ${here.start}` : words.short[rest ? 'free' : finished || state === 'over' ? 'all' : state] || words.short.none;
     $('plan-count').innerHTML = allowed ? `${buttons.star(true)}${done}/${steps.length}` : '';
     $('plan-track').parentElement.hidden = !allowed; $('plan-track').style.width = `${allowed ? done / steps.length * 100 : 0}%`;
-    $('plan-call-text').textContent = allowed ? `${words.plan} ${done}/${steps.length}` : thinking ? words.short.thinking : words.plan;
+    $('plan-call-text').textContent = allowed ? `${words.planShort} ${done}/${steps.length}` : thinking ? words.short.thinking : words.planShort;
 
     $('plan-title').textContent = shown ? plan.title : '';
     $('plan-state').textContent = rest ? words.free : finished ? words.all : state === 'over' ? `${words.all} ${words.more}` : state === 'approved' && change?.waits ? words.change : state === 'approved' && !today ? words.later : words[{ proposed: 'waiting' }[state] || state] || words.none;
@@ -91,7 +95,7 @@
     $('plan-stars').hidden = !allowed; $('plan-stars').setAttribute('aria-label', `${done}/${steps.length} ${words.stars}`);
     $('plan-stars').replaceChildren(...steps.map(step => { const star = document.createElement('span'); star.className = step.done ? 'won' : ''; star.innerHTML = buttons.star(step.done); return star; }));
     $('plan-talk').hidden = !['none', 'declined', 'over'].includes(state) && !running; $('plan-talk-text').textContent = running ? words.help : words.talk;
-    // When the workflow is finished, its box waits to be opened. The gifts of earlier ones are not shown again.
+    // When the plan is finished, its box waits to be opened. The gifts of earlier ones are not shown again.
     const gift = finished && gifts.find(one => one.plan === plan.id);
     $('gifts').hidden = !gift; $('gifts-few').innerHTML = gift ? `<span class="gift-small">${root.giftBox().join('')}</span>` : '';
     $('gifts-text').textContent = root.giftWords(lang).box; $('gifts').onclick = () => present();
@@ -99,7 +103,7 @@
     if (shown) path(steps, { at: doing, when, finished, canTick: allowed && today });
     showTime();
   }
-  // While Elvo prepares the workflow: empty stones light up one after another, and a line says what Elvo does now.
+  // While Elvo prepares the plan: empty stones light up one after another, and a line says what Elvo does now.
   let busy = null;
   function making() {
     const box = $('plan-making');
@@ -147,7 +151,7 @@
         }
       }
       return li;
-    }), stop(steps.length, { picture: buttons.picture('trophy'), colour: '#ffdc87', title: words.finish, className: finished ? 'cup won-cup' : 'cup' }));
+    }), stop(steps.length, { picture: buttons.picture('trophy'), colour: 'var(--amber-tint)', title: words.finish, className: finished ? 'cup won-cup' : 'cup' }));
   }
   // ---- the minutes of a step. The server keeps when it ends, so a refresh, a new call or another device goes on with it.
   function run(info) {
@@ -265,7 +269,7 @@
   // On the home page the plan is a big card in the middle, and in a call it is a small one beside Elvo.
   let beside = null; // the Elvo that moves, in the card on the home page
   function open(show = $('plan').hidden) {
-    $('plan').hidden = !show; document.querySelector('.talk').inert = show && atHome();
+    $('plan').hidden = !show; document.querySelector('.talk').inert = $('top-bar').inert = show && atHome();
     if (!show) { beside?.back(); beside = null; $('plan-elvo').classList.toggle('alive', false); return; }
     shownPlan = drawn = ''; draw(); // the stones hop in again
     if (!atHome()) app?.move?.('offer left'); // in a call it stands beside the card and points at it
@@ -297,7 +301,7 @@
       try {
         const reply = await fetch(`api/news?now=${localNow()}`);
         if (reply.status === 401) return toSignIn('login.html#child');
-        if (reply.ok) { let languages, reminder, gender; let runs; ({ plan, running: runs = null, thinking, languages, reminder, birthday = false, gifts = [], over = false, gender = '', change = null } = await reply.json()); buttons.child(gender); app?.languages(languages || []); run(runs); prepared(); draw(); if (birthday) congratulate(); invite(reminder); if (!thinking) await tell(); }
+        if (reply.ok) { let languages, reminder, gender, older; let runs; ({ plan, running: runs = null, thinking, languages, reminder, birthday = false, gifts = [], over = false, gender = '', change = null, older = false } = await reply.json()); buttons.child(gender); grown(older); app?.languages(languages || []); run(runs); prepared(); draw(); if (birthday) congratulate(); invite(reminder); if (!thinking) await tell(); }
       } catch { /* no internet for a moment: the next try will work */ } finally { asking = false; }
     }
     clearTimeout(timer); timer = setTimeout(news, thinking || app?.calling() ? 2000 : 10000);
@@ -343,10 +347,10 @@
 
   root.family = {
     ready, language, now: () => localNow(),
-    stepped, ran,
+    stepped, ran, older: () => older,
     learned(lesson, lang, understood) { if (on) send('learned', { lesson, lang, understood }); }, // how a lesson went, for the parent page
     busy: () => Boolean(running) && !running.late, // the child works on a step, so Elvo does not ask if it is still there
-    present: () => Boolean(plan?.steps.length && plan.status === 'approved' && plan.steps.every(step => step.done)) && present(), // the gift of a finished workflow
+    present: () => Boolean(plan?.steps.length && plan.status === 'approved' && plan.steps.every(step => step.done)) && present(), // the gift of a finished plan
     // The child said "open the gift" or "tap the box": Elvo does it. False when no gift waits, or when the child said something else.
     unwrap(text) {
       const shown = Boolean(document.querySelector('dialog.gift'));

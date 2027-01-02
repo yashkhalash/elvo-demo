@@ -18,7 +18,7 @@ const ids = {}, parts = {}, sent = [], addresses = [];
 for (const [, id] of html.matchAll(/ id="([^"]+)"/g)) { assert(!ids[id], `two of ${id}`); ids[id] = new Element(); }
 const $ = id => { assert(ids[id], `parent.html has no ${id}`); return ids[id]; };
 const texts = [...new Set([...html.matchAll(/data-t="([^"]+)"/g)].map(found => found[1]))].map(name => Object.assign(new Element(), { dataset: { t: name } }));
-Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-GB' }, configurable: true });
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'fr-FR' }, configurable: true });
 Object.assign(globalThis, { localStorage: { getItem: () => null, setItem() {} }, history: { replaceState: (...all) => addresses.push(all[2]) }, scrollTo() {}, location: { href: 'http://localhost/', hash: '', replace(page) { throw new Error(`left for ${page}`); } }, setTimeout: () => 0, clearTimeout() {},
   document: { documentElement: {}, getElementById: $, createElement: tag => new Element(tag), querySelectorAll: name => name === '[data-t]' ? texts : [], querySelector: name => { if (name === 'meta[name=files]') return null; const part = name.replace('#profile .', ''); assert(html.includes(`class="part ${part}"`), name); return parts[part] ??= new Element(); }, addEventListener() {} } });
 const progress = [['2026-12-29', 2, 4], ['2026-12-30', 0, 0], ['2026-12-31', 0, 0], ['2027-01-01', 0, 0], ['2027-01-02', 3, 3], ['2027-01-03', 0, 2], ['2027-01-04', 1, 4]].map(([day, done, total]) => ({ day, done, total }));
@@ -36,8 +36,10 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   assert.equal(open(), 'today'); assert.equal($('hello').textContent, "Lina's day"); assert.equal($('dot-today').hidden, true);
   $('go-settings').onclick(); assert.equal(open(), 'settings'); assert.equal($('hello').textContent, 'Settings'); assert.equal(addresses.at(-1), '#settings');
   $('go-child').onclick(); assert.equal(open(), 'child'); assert.equal($('hello').textContent, 'My child');
-  assert.deepEqual(['today', 'week', 'homework', 'exam'].map(name => $(`count-${name}`).textContent), ['None', '6 / 13', '1', 'Sun, Jan 10']);
-  $('tile-week').onclick(); assert.equal(open(), 'progress'); $('tile-homework').onclick(); assert.equal(open(), 'child');
+  // The day in short, first on Today. English, also in a French browser
+  const facts = () => $('digest-rows').children.map(li => li.children[1].textContent), todo = () => $('digest-todo').children.map(li => li.children[0].textContent);
+  assert.equal($('digest-title').textContent, "Lina's day in short"); assert.match($('digest-text').textContent, /^Lina has not talked with Elvo today/); assert.equal($('digest-from').textContent, '');
+  assert.deepEqual(facts(), ['1 of 4 steps', 'Nothing yet', 'Nothing noticed', '6 of 13 steps']); assert.deepEqual(todo(), ['Homework Read: Tue, Jan 5']);
   // My child
   assert.equal($('child-name').textContent, 'Lina'); assert.equal($('child-age').textContent, '7 years old'); assert.equal($('sample').hidden, true); assert.deepEqual(['homework', 'sports', 'exams'].map(list => $(`list-${list}`).textContent), ['Read due Tue, Jan 5 Late due Sat, Jan 2', 'Nothing yet', 'Maths Sun, Jan 10 Old Tue, Dec 1 ✓ Completed']);
   assert.deepEqual($('details').children.map(box => box.children.map(e => e.textContent)), [['Likes', 'horses'], ['Topics Elvo should avoid', 'Not filled in yet'], ['Date of birth', 'Not filled in yet'], ['Gender', 'Not filled in yet'], ['Home from school', '16:00'], ['Bedtime', '20:15'], ['Languages your child knows', 'English (default), Arabic']]);
@@ -45,7 +47,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   $('p-likes').value = 'space'; await $('profile-form').onsubmit({ preventDefault() {} });
   assert.equal(sent[0][0], 'api/parent/profile'); assert.deepEqual([sent[0][1].profile.likes, sent[0][1].profile.age, $('profile').open], ['space', 7, false]); assert.deepEqual(sent[0][1].profile.homework, page.profile.homework);
   // Progress
-  assert.equal($('count-week').textContent, '6 / 13'); assert(!ids.bars); // the finished steps are a number on Today, without a chart
+  assert(!ids.bars && !ids['count-week']); assert(/<details[^>]* id="numbers">[^]*id="activity-bars"[^]*id="story"[^]*<\/details>/.test(html)); assert(!/<details[^>]* id="numbers"[^>]* open/.test(html)); // the numbers and the log are in a part that is closed
   for (const e of texts) assert.notEqual(e.textContent, 'undefined', e.dataset.t);
   // Weekly activity: the minutes with Elvo
   const refresh = () => $('profile-form').onsubmit({ preventDefault() {} }), minutes = (first, ...list) => ({ first, days: [...Array(21).fill(0), ...list].map((n, i) => ({ day: new Date(Date.UTC(2027, 0, 4 - 27 + i)).toISOString().slice(0, 10), minutes: Math.floor(Math.max(n, 0)), talks: n > 0 ? 2 : 0, talked: n !== 0 })) }); // .5: a short talk, -1: only a mood is known
@@ -68,8 +70,8 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
     page.completed = [{ id: 1, day: '2027-01-02', title: 'Mine', steps: [], at: 1, opened: 2, decided: 1 }, { id: 2, day: '2026-12-20', title: 'Old', steps: [], at: 1, opened: 2, decided: 1 }]; page.activity.days.at(-8).minutes = 100; page.activity.days.at(-8).talked = true; await refresh();
     $('go-child').onclick(); assert.equal($('open-report').hidden, true); $('go-today').onclick(); assert.equal($('open-report').hidden, false); $('go-progress').onclick(); assert.equal($('open-report').hidden, false);
     $('open-report').onclick(); assert($('report').open); assert.equal($('report-title').textContent, "Lina's progress report"); assert.match($('report-days').textContent, /December 29, 2026.*January 4, 2027/);
-    assert.match(body(), /^Lina talked with Elvo on 4 of 6 days, 125 minutes in all\. That is 25 minutes more than in the 7 days before\. 6 of 13 workflow steps are finished\./);
-    assert.match(body(), /4 \/ 6 Days with Elvo 125 Minutes with Elvo 6 \/ 13 Steps finished 1 Workflows completed/); assert.match(body(), /Homework 3 \/ 4 Activity 0 \/ 1 Play 2 \/ 2 Feelings/); assert.match(body(), /Calm 1× Happy 1× Tired 1×/); assert.match(body(), /Cartoons and films 1× 🐾 Animals 1×/); assert(!/unknown|undefined|NaN|Asked about|Likes a film/.test(body()));
+    assert.match(body(), /^Lina talked with Elvo on 4 of 6 days, 125 minutes in all\. That is 25 minutes more than in the 7 days before\. 6 of 13 plan steps are finished\./);
+    assert.match(body(), /4 \/ 6 Days with Elvo 125 Minutes with Elvo 6 \/ 13 Steps finished 1 Plans completed/); assert.match(body(), /Homework 3 \/ 4 Activity 0 \/ 1 Play 2 \/ 2 Feelings/); assert.match(body(), /Calm 1× Happy 1× Tired 1×/); assert.match(body(), /Cartoons and films 1× 🐾 Animals 1×/); assert(!/unknown|undefined|NaN|Asked about|Likes a film/.test(body()));
     assert.match(body(), /In the next 7 days Homework Read Tue, Jan 5 Exam Maths Sun, Jan 10$/);
     page.activity.first = '2026-12-24'; await refresh(); assert.match(body(), /minutes in all\. 6 of 13/); // the 7 days before are not all known, so they are not compared. The open report follows the news
     $('report-close').onclick(); assert(!$('report').open); page.progress = kept; page.activity = old; delete page.completed; await refresh(); $('go-child').onclick(); }
@@ -79,7 +81,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
     $('history-clear').onclick(); const kept = page.history; page.history = { talks: [], moods: [] }; await $('history-delete').onclick(); assert.equal(sent.at(-1)[0], 'api/parent/clear'); assert.match(sent.at(-1)[1].day, /^20\d\d-\d\d-\d\d$/); assert(!$('history').open); assert.match($('toasts').lastChild.textContent, /is cleared/);
     $('activity-bars').children[1].children[0].onclick(); assert.match($('history-list').textContent, /no history for this day/); assert.equal($('history-clear').hidden, true); page.history = kept; }
   assert.equal($('history-plan').hidden, true); $('history-close').onclick(); assert(!$('history').open);
-  $('activity-bars').children[4].children[0].onclick(); assert.equal($('history-sum').textContent, 'No talk with Elvo on this day.'); assert.equal($('history-list').children.length, 0); assert.equal($('history-plan').textContent, 'Workflow: 3 of 3 steps finished'); $('history-shut').onclick();
+  $('activity-bars').children[4].children[0].onclick(); assert.equal($('history-sum').textContent, 'No talk with Elvo on this day.'); assert.equal($('history-list').children.length, 0); assert.equal($('history-plan').textContent, 'Plan: 3 of 3 steps finished'); $('history-shut').onclick();
   $('quiet').hidden = true; $('show-quiet').onclick(); assert.equal($('quiet').hidden, false); assert.equal($('quiet-days').children.length, 21); // from the first call on, newest first
   assert.match($('quiet-days').children[0].textContent, /^Sunday/);
   page.activity = minutes('2027-01-03', 0, 0, 0, 0, 0, -1, .5); await refresh(); assert.equal($('activity-title').textContent, 'Talked on 2 of 2 days'); assert.deepEqual($('activity-bars').children.map(li => li.children[0].children[0].textContent), ['', '', '', '', '', '✓', '<1']); assert.match($('activity-bars').children[6].children[0].attributes['aria-label'], /less than 1 minute in 2 talks/); assert.match($('activity-text').textContent, /every day/); assert.equal($('activity-warn').hidden, true); assert.equal($('quiet-none').hidden, false);
@@ -89,7 +91,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   for (const row of page.progress) row.done = row.total = 0;
   Object.assign(page, { has_pin: false, moods: [{ mood: 'sad', summary: '', at: 1 }], plan: { id: 1, day: page.today, status: 'proposed', title: 'A day', reason: 'Why', steps: [] } });
   await $('profile-form').onsubmit({ preventDefault() {} }); await settle();
-  assert.equal($('dot-today').hidden, false); assert.equal($('dot-settings').hidden, false); assert.equal($('count-week').textContent, 'None');
+  assert.equal($('dot-today').hidden, false); assert.equal($('dot-settings').hidden, false); assert($('digest-todo').children.some(li => /A day/.test(li.textContent) && li.children[1])); assert($('digest-todo').children.length >= 2);
   assert.equal(open(), 'child'); // it stays on the open part
   // The parent changes the plan before the answer
   page.plan.steps = [{ start: '16:15', minutes: 15, kind: 'snack', title: 'Snack' }, { start: '17:00', minutes: 20, kind: 'homework', title: 'Read' }];
@@ -104,7 +106,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   const exams = page.profile.exams, cell = date => $('cal-days').children.find(b => b.dataset.date === date), examField = i => $('p-exams').children[i].children[1].children, saved = () => sent.at(-1)[1].profile.exams;
   Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0 });
   page.profile.exams = [{ title: 'Maths', date: '2027-01-04' }, { title: 'Art', date: '2027-01-20' }]; await refresh(); assert.equal($('list-exams').textContent, 'Maths Mon, Jan 4 Art Wed, Jan 20'); // on the day itself it is not completed
-  page.today = '2027-01-05'; await refresh(); assert.equal($('list-exams').textContent, 'Art Wed, Jan 20 Maths Mon, Jan 4 ✓ Completed'); assert.equal($('count-exam').textContent, 'Wed, Jan 20');
+  page.today = '2027-01-05'; await refresh(); assert.equal($('list-exams').textContent, 'Art Wed, Jan 20 Maths Mon, Jan 4 ✓ Completed');
   $('edit-child').onclick(); assert.equal(examField(0)[1].className, 'over'); assert.match(examField(0)[1].attributes['aria-label'], /January 4.*Completed$/); assert.equal(examField(1)[1].className, '');
   examField(1)[1].onclick(); assert($('calendar').open); assert.equal($('cal-month').textContent, 'January 2027'); assert.equal($('cal-days').children.length, 42); assert.equal($('cal-days').children[0].dataset.date, '2026-12-28'); assert.equal($('cal-week').textContent.trim(), 'Mon Tue Wed Thu Fri Sat Sun');
   assert.deepEqual(['2026-12-31', '2027-01-04', '2027-01-05', '2027-01-06'].map(date => cell(date).disabled), [true, true, false, false]); assert.equal(cell('2027-01-05').attributes['aria-current'], 'date'); assert.equal(cell('2027-01-20').attributes['aria-pressed'], 'true');
@@ -131,7 +133,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
     assert.deepEqual($('genders').children.map(b => b.textContent), ['👧 Girl', '👦 Boy']); $('genders').children[1].onclick(); $('genders').children[1].onclick(); assert.equal(on('genders'), ''); $('genders').children[0].onclick(); assert.equal(on('genders'), '👧 Girl');
     await $('profile-form').onsubmit({ preventDefault() {} }); assert.deepEqual([saved().birthday, saved().age, saved().gender], ['2020-02-29', 6, 'girl']);
     const day = page.today, own = page.profile; page.profile = { ...own, birthday: '2020-02-29', gender: 'girl' }; await refresh(); assert.equal($('child-icon').textContent, '👧'); assert.match($('details').textContent, /Date of birth February 29, 2020 Gender Girl/);
-    for (const [today, party] of [['2027-02-28', true], ['2027-03-01', false], ['2028-02-28', false], ['2028-02-29', true]]) { page.today = today; await refresh(); assert.equal(/Lina's birthday today/.test($('today').textContent), party, today); assert.equal($('none-title').textContent, party ? 'No workflow today' : 'No workflow yet'); }
+    for (const [today, party] of [['2027-02-28', true], ['2027-03-01', false], ['2028-02-28', false], ['2028-02-29', true]]) { page.today = today; await refresh(); assert.equal(/Lina's birthday today/.test($('today').textContent), party, today); assert.equal($('none-title').textContent, party ? 'No plan today' : 'No plan yet'); }
     page.today = day; await refresh(); $('edit-child').onclick(); $('birth-date').onclick(); assert.equal(cell('2020-02-29').attributes['aria-pressed'], 'true'); assert(!$('cal-remove').hidden); $('cal-remove').onclick(); assert.equal($('p-birthday').value, ''); assert.equal($('p-age').readOnly, false); page.profile = own; await refresh(); }
   // The clock: a time is taken only with Done
   const press2 = (id, text) => $(id).children.find(b => b.textContent === text).onclick(), on = id => $(id).children.filter(b => b.attributes['aria-pressed'] === 'true').map(b => b.textContent).join(), stay = page.profile.sports;
@@ -144,23 +146,23 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   // Elvo tells what every button did
   await $('edit-plan').onclick(); await $('plan-form').onsubmit({ preventDefault() {} });
   const said = () => $('toasts').textContent, online = fetch; let link = ''; navigator.clipboard = { writeText: async text => { link = text; } };
-  assert.match(said(), /Now approve or decline the workflow/);
+  assert.match(said(), /Now approve or decline the plan/);
   Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 0 }); globalThis.party = () => {};
-  await $('yes').onclick(); assert.match(said(), /Workflow approved! Elvo will tell Lina/); await $('no').onclick(); assert.match(said(), /Workflow declined/); assert.doesNotMatch(said(), /\p{Extended_Pictographic}/u); assert.equal($('toasts').children.length, 1);
+  await $('yes').onclick(); assert.match(said(), /Plan approved! Elvo will tell Lina/); await $('no').onclick(); assert.match(said(), /Plan declined/); assert.doesNotMatch(said(), /\p{Extended_Pictographic}/u); assert.equal($('toasts').children.length, 1);
   page.plan.status = 'approved'; await $('profile-form').onsubmit({ preventDefault() {} }); assert.match(said(), /Elvo will use the new details/);
-  // After the answer the workflow is closed: no edit, only show and delete
+  // After the answer the plan is closed: no edit, only show and delete
   const shown = () => ['edit-plan', 'answer', 'show-plan', 'delete-plan', 'plan-brief', 'plan-more'].filter(id => !$(id).hidden).join(), steady = page.plan;
   for (const status of ['declined', 'approved']) {
     page.plan = { ...steady, status }; await refresh(); assert.equal(shown(), 'show-plan,delete-plan,plan-brief'); assert.match($('plan-brief').textContent, /^\d+ steps · \d+ min$/); assert.equal($('show-plan').textContent, 'Show');
     $('show-plan').onclick(); assert(!$('plan-more').hidden); assert.equal($('show-plan').textContent, 'Hide'); page.moods = [...page.moods, { mood: 'calm', summary: '', at: 1 }]; await refresh(); assert(!$('plan-more').hidden); $('show-plan').onclick(); assert($('plan-more').hidden); // news does not close it
     const count = sent.length; $('delete-plan').onclick(); assert($('drop').open); assert.equal(/will not see it any more/.test($('drop-text').textContent), status === 'approved'); $('drop-no').onclick(); assert(!$('drop').open); assert.equal(sent.length, count);
   }
-  $('delete-plan').onclick(); page.plan = null; await $('drop-yes').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/plan/delete', { plan: steady.id }]); assert.match(said(), /The workflow is deleted/); assert.equal($('plan-one').hidden, true); assert.equal($('plan-none').hidden, false);
+  $('delete-plan').onclick(); page.plan = null; await $('drop-yes').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/plan/delete', { plan: steady.id }]); assert.match(said(), /The plan is deleted/); assert.equal($('plan-one').hidden, true); assert.equal($('plan-none').hidden, false);
   page.plan = { ...steady, status: 'proposed' }; await refresh(); assert.equal(shown(), 'edit-plan,answer,plan-more'); page.plan = steady; steady.status = 'approved'; await refresh();
-  // Many workflows on one day: each one opens with its details
+  // Many plans on one day: each one opens with its details
   { const before = page.plan, one = (id, title, status, more = {}) => ({ id, day: page.today, at: 1000 + id, status, title, reason: `Why ${title}`, steps: before.steps, decided: null, opened: null, ...more });
     page.plan = one(30, 'Newest', 'proposed'); page.plans = [page.plan, one(29, 'Second', 'declined', { decided: 1500 }), one(28, 'First', 'replaced'), one(20, 'Old', 'approved', { day: '2027-01-02', decided: 1200, opened: 1300 })]; await refresh();
-    assert.equal($('more-title').textContent, 'Other workflows of today (2)'); const rows = $('more-list').children.map(li => li.children[0]); assert.match(rows[0].textContent, /Second Made at .* · 2 steps You declined it/); assert.match(rows[1].textContent, /First.*Replaced by a newer one/);
+    assert.equal($('more-title').textContent, 'Other plans of today (2)'); const rows = $('more-list').children.map(li => li.children[0]); assert.match(rows[0].textContent, /Second Made at .* · 2 steps You declined it/); assert.match(rows[1].textContent, /First.*Replaced by a newer one/);
     rows[1].onclick(); assert($('one').open); assert.equal($('one-title').textContent, 'First'); assert.equal($('one-reason').textContent, 'Why First'); assert.equal($('one-steps').children.length, 2); assert.equal($('one-delete').hidden, true); $('one-close').onclick(); assert(!$('one').open);
     const entries = $('story').children.filter(li => li.className === 'opens').map(li => li.children[0]); assert.equal(entries.length, 7); entries.find(b => /Old/.test(b.textContent)).onclick(); assert.equal($('one-title').textContent, 'Old'); assert.match($('one-status').textContent, /Completed/); $('one-shut').onclick();
     rows[0].onclick(); assert.equal($('one-delete').hidden, false); $('one-delete').onclick(); assert($('drop').open); page.plans.splice(1, 1); await $('drop-yes').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/plan/delete', { plan: 29 }]); assert(!$('one').open); assert.equal($('more-list').children.length, 1);
@@ -176,7 +178,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   assert.equal($('completed').hidden, true); assert.equal($('completed-none').hidden, false); assert.equal($('edit-plan').hidden, true); const waiting = page.plan;
   page.plan = { ...waiting, opened: 50, decided: 40, at: 30, steps: waiting.steps.map(step => ({ ...step, done: true })) }; page.completed = [page.plan, { ...page.plan, id: 90, title: 'Earlier', day: '2027-01-02' }];
   await $('profile-form').onsubmit({ preventDefault() {} }); assert.equal($('plan').dataset.state, 'completed'); assert.match($('plan-status').textContent, /Completed/); assert.equal($('edit-plan').hidden, true); assert.equal($('answer').hidden, true);
-  assert.equal($('completed').children.length, 2); assert.match($('completed').children[1].textContent, /Earlier.*Saturday/); assert.match($('story').textContent, /Finished the whole workflow and opened a gift/); assert.equal($('completed').children[1].querySelectorAll('ol')[0].children.length, waiting.steps.length);
+  assert.equal($('completed').children.length, 2); assert.match($('completed').children[1].textContent, /Earlier.*Saturday/); assert.match($('story').textContent, /Finished the whole plan and opened a gift/); assert.equal($('completed').children[1].querySelectorAll('ol')[0].children.length, waiting.steps.length);
   $('completed').children[1].children[0].open = true; page.completed = [...page.completed]; page.moods = [{ mood: 'calm', summary: '', at: 3 }]; await $('profile-form').onsubmit({ preventDefault() {} }); assert.deepEqual($('completed').children.map(li => li.children[0].open), [false, true]);
   page.plan = waiting; page.completed = [];
   { let at = ''; for (const id of ['pin', 'pin-again']) $(id).focus = () => { at = id; }; const before = sent.length; // the PIN is typed twice
@@ -229,7 +231,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   assert.deepEqual([$('key-device').hidden, $('pin-state').textContent, $('key-set').textContent], [false, '✓ Ready', 'Change PIN']);
   page.has_pin = false; await refresh(); assert.deepEqual([$('key-device').hidden, $('pin-state').textContent, $('key-set').textContent], [true, 'Not created yet', 'Create PIN']); $('pin-dialog').close(); page.has_pin = true; await refresh(); // no link before there is a PIN
   await $('key-link').onclick(); assert.match(said(), /Copied/); assert.match(link, /login.html#child=demo$/);
-  page.alerts = [{ id: 7, at: 2, home: false, seen: false }]; page.sample = false; const asks = sent.length; $('reset').onclick(); assert($('sure').open); assert.match($('sure-goes').textContent, /wrote about Lina.*Homework.*moods.*workflows.*alerts/); assert.match($('sure-stays').textContent, /password.*PIN/); $('sure-no').onclick(); assert(!$('sure').open); assert.equal(sent.length, asks); // nothing is deleted without a yes
+  page.alerts = [{ id: 7, at: 2, home: false, seen: false }]; page.sample = false; const asks = sent.length; $('reset').onclick(); assert($('sure').open); assert.match($('sure-goes').textContent, /wrote about Lina.*Homework.*moods.*plans.*alerts/); assert.match($('sure-stays').textContent, /password.*PIN/); $('sure-no').onclick(); assert(!$('sure').open); assert.equal(sent.length, asks); // nothing is deleted without a yes
   await $('sure-yes').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/reset', {}]); assert.match(said(), /starts again/); await $('alert-seen').onclick(); assert.match(said(), /Thank you/); assert.deepEqual(sent.at(-1), ['api/parent/seen', { alert: 7 }]);
   globalThis.fetch = async (url, options) => { if (options) throw new Error('offline'); return online(url); }; await $('no').onclick(); assert.match(said(), /nothing was changed/); assert.match($('toasts').children[0].className, /oops/); globalThis.fetch = online; page.alerts = [];
   globalThis.fetch = async (url, options) => options ? { ok: false, status: 404, json: async () => ({ error: 'Not found.' }) } : online(url); await $('no').onclick(); assert.match(said(), /restart the server/); globalThis.fetch = online;
@@ -241,7 +243,12 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
   // Elvo notices more moods than the child can tap, and each has a name
   assert.equal(MOOD_NAMES.length, 7);
   page.moods = [{ mood: 'frustrated', summary: '', at: 2 }, { mood: 'discouraged', summary: '', at: 1 }]; await $('profile-form').onsubmit({ preventDefault() {} }); await settle();
-  assert.equal($('mood-name').textContent, 'Frustrated');
+  assert.match($('story').textContent, /Frustrated/);
+  // The summary by the AI, the feelings of the day, what is hard, and the idea. The same feeling again and again is one line
+  { const was = structuredClone(page), same = at => ({ mood: 'tired', summary: '', at }); Object.assign(page, { digest: { text: 'Lina finished her reading.', idea: 'Count apples together.', at: 1000, writing: false }, moods: [same(5), same(4), same(3)], concepts: [{ id: 1, name: 'Fractions', state: 'hard', times: 1, at: 1 }], history: { talks: [], moods: [['happy', 1], ['happy', 2], ['tired', 3]].map(([mood, at]) => ({ day: page.today, mood, summary: '', at })) } });
+    await refresh(); assert.equal($('digest-text').textContent, 'Lina finished her reading.'); assert.match($('digest-from').textContent, /^Written by Elvo's AI at \d/); assert.equal(facts()[1], 'Happy → Tired'); assert.equal(facts()[2], 'Fractions'); assert(todo().includes('Count apples together.'));
+    assert.equal($('story').textContent.match(/Tired/g).length, 1); page.digest = { text: 'By rules.', idea: '', at: 0, writing: true }; await refresh(); assert.equal($('digest-from').textContent, 'Elvo is writing the summary…'); assert(todo().some(one => /Fractions/.test(one)));
+    for (const key of Object.keys(page)) delete page[key]; Object.assign(page, was); await refresh(); }
   // The feelings of this week, Monday to Sunday
   { const redraw = async (today, ...moods) => { page.today = today; page.history = { talks: [], moods: moods.map(([day, mood, summary = '']) => ({ day, mood, summary, at: 1 })) }; await refresh(); }, week = () => $('week').children.map(li => li.children[0]), was = [page.today, page.history];
     await redraw('2027-01-08', ['2027-01-03', 'angry'], ['2027-01-04', 'happy'], ['2027-01-05', 'happy'], ['2027-01-05', 'excited'], ['2027-01-06', 'frustrated', 'Fractions were hard today.'], ['2027-01-07', 'tired'], ['2027-01-08', 'happy'], ['2027-01-08', 'sad'], ['2027-01-08', 'calm']);
@@ -253,21 +260,21 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(done 
     await redraw('2027-01-05', ['2027-01-05', 'tired']); assert.equal($('week-title').textContent, 'Mostly tired');
     await redraw('2027-01-05'); assert.equal($('week-title').textContent, 'Feelings this week'); assert.match($('week-from').textContent, /writes the mood/); assert.equal($('week-note').hidden, true); [page.today, page.history] = was; }
   // A browser in French gets the page in French, and every text exists in it
-  { // Elvo asks to change the workflow, and what was hard to learn
+  { // Elvo asks to change the plan, and what was hard to learn
     const now = Date.parse('2027-01-04T12:00') / 1000, step = (start, title) => ({ start, minutes: 20, kind: 'revision', title }); assert.equal($('change').hidden, true); assert.equal($('learning-none').hidden, false);
     page.change = { id: 77, at: now, day: '2027-01-04', title: 'Ready for science', reason: 'Science first.', why: 'Science exam tomorrow', base: 70, steps: [step('16:40', 'Read science')], keeps: ['Snack', 'Maths'], drops: ['Lego'] };
     page.concepts = [{ id: 1, name: 'Fractions', state: 'understood', times: 2, began: now - 86400, at: now, way: 'story' }, { id: 2, name: 'Spelling', state: 'hard', times: 1, began: now, at: now, way: '' }]; await refresh();
-    assert.equal($('change').hidden, false); assert.equal($('change-why').textContent, 'Science exam tomorrow'); assert.deepEqual(['keeps', 'drops'].map(name => $(`change-${name}-list`).textContent), ['Snack, Maths', 'Lego']); assert.match($('change-steps').textContent, /Read science/); assert.match($('waits').textContent, /Elvo wants to change the workflow/); assert.equal($('dot-today').hidden, false);
+    assert.equal($('change').hidden, false); assert.equal($('change-why').textContent, 'Science exam tomorrow'); assert.deepEqual(['keeps', 'drops'].map(name => $(`change-${name}-list`).textContent), ['Snack, Maths', 'Lego']); assert.match($('change-steps').textContent, /Read science/); assert.match($('waits').textContent, /Elvo wants to change the plan/); assert.equal($('dot-today').hidden, false);
     const [first, second] = $('learning').children; assert.match(first.textContent, /Spelling.*Hard 1 time,.*Still hard/); assert.match(second.textContent, /Fractions.*Hard 2 times.*Understood on.*This helped: a small story.*Understood/); assert.match($('story').textContent, /Checked that your child understood: Fractions/); assert.match($('story').textContent, /Noticed that this is hard: Spelling/);
     $('open-report').onclick(); assert.match($('report-body').textContent, /Learning.*Spelling.*Fractions/); $('report-close').onclick();
     $('change-edit').onclick(); assert.equal($('p-plan').value, 'Ready for science'); $('plan-cancel').onclick(); await $('change-no').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/decide', { plan: 77, approve: false }]); await $('change-yes').onclick(); assert.deepEqual(sent.at(-1), ['api/parent/decide', { plan: 77, approve: true }]);
   }
-  navigator.language = 'fr-FR'; page.progress[0].total = 2; delete require.cache[require.resolve(path.join(web, 'parent.js'))]; require(path.join(web, 'parent.js')); await settle();
+  location.search = '?lang=fr'; page.progress[0].total = 2; delete require.cache[require.resolve(path.join(web, 'parent.js'))]; require(path.join(web, 'parent.js')); await settle();
   assert.equal($('hello').textContent, 'La journée de Lina');
   $('open-report').onclick(); assert.equal($('report-title').textContent, 'Bilan de progrès : Lina'); assert.match($('report-body').textContent, /Lina .*avec Elvo/); assert(!/undefined|NaN/.test($('report-body').textContent)); $('report-close').onclick();
   for (const e of texts) assert.notEqual(e.textContent, 'undefined', e.dataset.t);
   // AM and PM where the browser has them
-  navigator.language = 'en-US'; for (const id of ['home-time', 'bed-time']) $(id).children = []; delete require.cache[require.resolve(path.join(web, 'parent.js'))]; require(path.join(web, 'parent.js')); await settle();
+  location.search = ''; navigator.language = 'en-US'; for (const id of ['home-time', 'bed-time']) $(id).children = []; delete require.cache[require.resolve(path.join(web, 'parent.js'))]; require(path.join(web, 'parent.js')); await settle();
   $('edit-child').onclick(); assert.match($('bed-time').textContent, /08:15\sPM/); const read = () => $('time-now').textContent.replace(/\s/g, ' ');
   $('bed-time').onclick(); assert(!$('time-half').hidden); assert.equal($('time-hours').children.length, 12); assert.deepEqual([on('time-hours'), on('time-minutes'), on('time-half')], ['08', '15', 'PM']);
   press2('time-hours', '12'); assert.equal(read(), '12:15 PM'); press2('time-half', 'AM'); assert.equal(read(), '12:15 AM'); $('time-done').onclick(); assert.equal($('p-bed').value, '00:15'); $('bed-time').onclick(); press2('time-half', 'PM'); press2('time-hours', '09'); $('time-done').onclick(); assert.equal($('p-bed').value, '21:15');

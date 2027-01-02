@@ -169,6 +169,11 @@ class Public:
 LESSONS = {lesson["id"]: lesson["title"] for lesson in json.loads((ROOT / "web/lessons.json").read_text("utf-8"))["lessons"]}
 
 
+def older(profile):
+    """From 9 years on, the child's page is calmer: no balloons, no singing flowers and no faces on the clouds."""
+    return profile["age"] >= 9
+
+
 def is_fixed(text):
     """True for a line that is written in our own files, so strangers cannot have their own words saved."""
     return " ".join(text.split()) in RECORDED
@@ -448,17 +453,17 @@ class Handler(SimpleHTTPRequestHandler):
         """What the pages for the child and the parent show. Each has its own sign-in, and neither opens the other's page."""
         child, parent = self.family("child"), self.family("parent")
         if path == "/api/me":
-            return self.reply(200, {"accounts": bool(self.store), "role": "parent" if parent else "child" if child else ""} | ({"languages": self.store.languages(child)} if child and not parent else {}))
+            return self.reply(200, {"accounts": bool(self.store), "role": "parent" if parent else "child" if child else ""} | ({"languages": self.store.languages(child), "older": older(self.store.profile(child, local_now(""))[0])} if child and not parent else {}))
         family, today = child if path == "/api/news" else parent, now.strftime("%Y-%m-%d")
         if not family:
             return self.reply(401, {"error": "Please sign in again."})
         plan, thinking = self.store.plan(family, today), self.agent.busy(family) and not self.agent.changing(family)
         if path == "/api/news":  # the reason is for the parent. A complete plan leaves the child's page, and "over" says why there is none
             over, mine = bool(plan and plan["opened"]), self.store.profile(family, now)[0]
-            return self.reply(200, {"over": over, "plan": None if over else plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")} | {"changed": bool(plan["base"])}, "change": next(({"id": row["id"], "waits": row["status"] == "change"} for row in self.store.changes(family, plan["day"])[-1:] if row["base"] == plan["id"] and row["status"] in ("change", "declined")), None) if plan else None, "running": self.store.running(plan), "thinking": thinking, "languages": self.store.languages(family), "reminder": self.store.reminder(family), "birthday": birthday_in(mine, now) == 0, "gender": mine.get("gender", ""), "gifts": self.store.gifts(family, plan)})
+            return self.reply(200, {"over": over, "plan": None if over else plan and {name: plan[name] for name in ("id", "day", "status", "title", "steps")} | {"changed": bool(plan["base"])}, "change": next(({"id": row["id"], "waits": row["status"] == "change"} for row in self.store.changes(family, plan["day"])[-1:] if row["base"] == plan["id"] and row["status"] in ("change", "declined")), None) if plan else None, "running": self.store.running(plan), "thinking": thinking, "languages": self.store.languages(family), "reminder": self.store.reminder(family), "birthday": birthday_in(mine, now) == 0, "gender": mine.get("gender", ""), "older": older(mine), "gifts": self.store.gifts(family, plan)})
         (profile, is_sample), (account, has_pin) = self.store.profile(family, now), self.store.account(family)
         self.reply(200, {"account": account, "device": self.store.device(family), "has_pin": has_pin, "me": self.store.parent(family), "shortest": self.store.shortest, "language": self.store.language(family), "languages": [code for code in LANGUAGES if code in self.ears.languages], "profile": profile, "sample": is_sample, "today": today, "plan": plan, "plans": self.store.plans(family, today), "completed": self.store.completed(family, today), "change": self.store.change(family, today), "concepts": self.store.concepts(family), "told": self.store.told(family), "thinking": thinking,
-                         "progress": self.store.progress(family, today), "activity": self.store.activity(family, now), "history": self.store.history(family, now), "reminder": self.store.reminder(family), "moods": self.store.moods(family), "alerts": self.store.alerts(family), "read": self.store.noticed(family)})
+                         "progress": self.store.progress(family, today), "activity": self.store.activity(family, now), "history": self.store.history(family, now), "reminder": self.store.reminder(family), "moods": self.store.moods(family), "alerts": self.store.alerts(family), "digest": self.agent.digest(family, now), "read": self.store.noticed(family)})
 
     def change(self, path, data):
         """Signing in, and what the child and the parent change."""

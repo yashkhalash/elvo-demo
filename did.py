@@ -98,16 +98,16 @@ def taken_back(question):
 
 
 SAYS = {
-    "en": ("Well done! {} is finished. Next comes {}, at {}.", "Well done! {} is finished, and that was the last step. You did it all!", "Okay! {} is not finished yet. Tell me when you have done it."),
-    "fr": ("Bravo ! {}, c'est fait. Ensuite, il y a {}, à {}.", "Bravo ! {}, c'est fait, et c'était la dernière étape. Tu as tout fini !", "D'accord ! {}, ce n'est pas encore fini. Dis-moi quand c'est fait."),
-    "ar": ("أحسنت! أنهيت {}. بعدها {} في الساعة {}.", "أحسنت! أنهيت {}، وكانت هذه آخر خطوة. لقد أكملت كل شيء!", "حسنًا! {} لم تنتهِ بعد. أخبرني عندما تنهيها."),
+    "en": (("Well done! {} is finished. Next comes {}, at {}.", "You did it! {} is done. After that comes {}, at {}.", "Nice work with {}! Now {} is next, at {}."), "Well done! {} is finished, and that was the last step. You did it all!", "Okay! {} is not finished yet. Tell me when you have done it."),
+    "fr": (("Bravo ! {}, c'est fait. Ensuite, il y a {}, à {}.", "Tu as réussi ! {}, c'est fini. Après, il y a {}, à {}.", "Beau travail ! {}, c'est fait. La suite : {}, à {}."), "Bravo ! {}, c'est fait, et c'était la dernière étape. Tu as tout fini !", "D'accord ! {}, ce n'est pas encore fini. Dis-moi quand c'est fait."),
+    "ar": (("أحسنت! أنهيت {}. بعدها {} في الساعة {}.", "لقد نجحت! انتهت خطوة {}. ثم تأتي {} في الساعة {}.", "عمل جميل! أنهيت {}. الخطوة التالية هي {} في الساعة {}."), "أحسنت! أنهيت {}، وكانت هذه آخر خطوة. لقد أكملت كل شيء!", "حسنًا! {} لم تنتهِ بعد. أخبرني عندما تنهيها."),
 }
 
 
 def praise(language, steps, step):
     """What Elvo says after this step of the plan was marked as done."""
     following = next((row for row in steps if not row.get("done")), None)
-    return SAYS[language][0].format(steps[step]["title"], following["title"], following["start"]) if following else SAYS[language][1].format(steps[step]["title"])
+    return SAYS[language][0][step % 3].format(steps[step]["title"], following["title"], following["start"]) if following else SAYS[language][1].format(steps[step]["title"])
 
 
 def opened_again(language, steps, step):

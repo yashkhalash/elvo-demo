@@ -20,7 +20,7 @@ import did
 import knows
 from agent import AWAY, AWAY_ALONE, CARE, DANGER, HONEST, NAME, TOPICS, Agent, about, check_plan, facts_told, fixed_steps, free_day, in_time, simple_plan, situation, time_left
 from brain import HELP, UNSURE
-from server import Handler, Public, make_server
+from server import Handler, Public, make_server, older
 from test_safety import solve
 from store import ICONS, Store, Wrong, with_icons, check_profile, read_accounts, sample, scramble
 from voice import LINES, Voice, VoiceError
@@ -635,6 +635,59 @@ class FamilyTest(unittest.TestCase):
 
     # ---- without the AI
 
+    def test_the_parent_reads_a_summary_of_the_day(self):
+        """A few sentences by the AI, from what the parent page shows already. Without the name of the child, and without anything from around an alert."""
+        name = self.store.profile(self.demo, MONDAY)[0]["name"]
+        def settle(agent):
+            for _ in range(200):
+                if not agent.digesting:
+                    return
+                time.sleep(0.01)
+            self.fail("The summary is never ready.")
+        good = {"summary": "CHILDNAME was tired after school, and calm later.", "idea": "Read a short story together."}
+        brain = FakeBrain(plans=[good, good | {"summary": "CHILDNAME was happy in the end, a good day."}])
+        agent = Agent(brain, self.store)
+        self.assertEqual(agent.digest(self.demo, MONDAY), {"text": "", "idea": "", "at": None, "writing": False})  # nothing happened yet, so the AI is not asked
+        self.assertEqual(brain.asked, [])
+        self.store.add_mood(self.demo, "tired", f"{name} is tired after school.")
+        first = agent.digest(self.demo, MONDAY)
+        self.assertEqual((first["text"], first["at"]), (f"{name} felt tired.", None))  # until then it is made by rules
+        settle(agent)
+        found = agent.digest(self.demo, MONDAY)
+        self.assertEqual((found["text"], found["idea"], found["at"], found["writing"]), (f"{name} was tired after school, and calm later.", "Read a short story together.", self.now, False))
+        job, messages = brain.asked[0]
+        self.assertEqual(job, "digest"); self.assertNotIn(name, messages[1]["content"]); self.assertIn("English", messages[0]["content"]); self.assertNotIn("PARENTS", messages[0]["content"])
+        raw = sqlite3.connect(self.path).execute("select text from digests").fetchone()[0]
+        self.assertNotIn(name, raw)
+        # Something new: a new summary, but not more often than every five minutes, and the old one stays until then
+        self.now += 60
+        self.store.add_mood(self.demo, "happy", "")
+        self.assertEqual(agent.digest(self.demo, MONDAY)["text"], found["text"]); settle(agent); self.assertEqual(len(brain.asked), 1)
+        self.now += 300
+        agent.digest(self.demo, MONDAY + timedelta(minutes=6)); settle(agent)
+        self.assertEqual((len(brain.asked), agent.digest(self.demo, MONDAY + timedelta(minutes=6))["text"]), (2, f"{name} was happy in the end, a good day."))
+        # Nothing new: never asked again. And it goes with the day when the parent deletes the history
+        self.now += 900
+        agent.digest(self.demo, MONDAY + timedelta(minutes=21)); settle(agent); self.assertEqual(len(brain.asked), 2)
+        self.assertIsNone(self.store.digest(self.other, "2027-01-04"))
+        self.store.clear_history(self.demo, "2027-01-04", MONDAY); self.assertIsNone(self.store.digest(self.demo, "2027-01-04"))
+
+    def test_the_summary_says_nothing_from_around_an_alert(self):
+        self.store.add_mood(self.demo, "sad", "Something happened.")
+        self.store.add_alert(self.demo, False)
+        brain = FakeBrain(plans=["not json"])
+        self.assertEqual(Agent(brain, self.store).digest(self.demo, MONDAY)["text"], "")
+        self.assertEqual(brain.asked, [])
+
+    def test_fixed_lines_take_turns(self):
+        agent = Agent(FakeBrain(), self.store)
+        said = [agent.line(self.demo, "step_done", "en") for _ in LINES["step_done"]["en"]]
+        self.assertEqual(said, LINES["step_done"]["en"]); self.assertEqual(len(set(said)), len(said)); self.assertGreater(len(said), 2)
+        self.assertEqual(agent.line(self.other, "step_done", "en"), said[0])  # each family has its own turn
+
+    def test_the_page_is_calmer_from_nine_years_on(self):
+        self.assertEqual([older({"age": age}) for age in (5, 8, 9, 11)], [False, False, True, True])
+
     def test_a_call_begins_with_what_elvo_knows(self):
         brain = FakeBrain(plans=[{"likes": "cats and space"}])
         agent, profile = Agent(brain, self.store), sample(MONDAY) | {"name": "Lina", "homework": [], "exams": [], "sports": []}
@@ -648,7 +701,7 @@ class FamilyTest(unittest.TestCase):
         self.assertEqual([part["fixed"] for part in found["parts"]], [False, True])  # only the name is spoken for this child
 
         self.store.save_profile(self.demo, profile | {"exams": [{"title": "Maths", "date": "2027-01-06"}], "homework": [{"title": "Read", "due": "2027-01-05"}]})
-        self.assertEqual([hello()[0][1] for _ in range(3)], [line("open_exam"), line("open_homework"), line("open_again")])  # each once a day
+        self.assertEqual([hello()[0][1] for _ in range(3)], [line("open_exam"), line("open_homework"), LINES["open_again"]["en"][1]])  # each once a day, and the last one takes turns, so it is not the same hello each time
 
         # a tapped face: written down, answered with a recorded line, and not asked again today
         words, found = hello("sad")

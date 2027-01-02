@@ -33,11 +33,11 @@
   root.GIFTS = NAMES;
 
   const TEXT = {
-    en: { ready: 'A gift for you!', tap: 'You finished your whole workflow. Tap the box!', box: 'Open the gift', open: 'Ta-da!', thanks: 'Yay!',
+    en: { ready: 'A gift for you!', tap: 'You finished your whole plan. Tap the box!', box: 'Open the gift', open: 'Ta-da!', thanks: 'Yay!',
       names: ['A rocket', 'A crown', 'A planet', 'A whale', 'A cupcake', 'A teddy bear', 'A boat', 'A diamond', 'A kite', 'A snail', 'A butterfly', 'A lucky star'] },
-    fr: { ready: 'Un cadeau pour toi !', tap: 'Tu as fini tout ton workflow. Touche la boîte !', box: 'Ouvrir le cadeau', open: 'Et voilà !', thanks: 'Youpi !',
+    fr: { ready: 'Un cadeau pour toi !', tap: 'Tu as fini tout ton plan. Touche la boîte !', box: 'Ouvrir le cadeau', open: 'Et voilà !', thanks: 'Youpi !',
       names: ['Une fusée', 'Une couronne', 'Une planète', 'Une baleine', 'Un petit gâteau', 'Un ours en peluche', 'Un bateau', 'Un diamant', 'Un cerf-volant', 'Un escargot', 'Un papillon', 'Une étoile magique'] },
-    ar: { ready: 'هدية لك!', tap: 'أنهيت سير العمل كله. المس العلبة!', box: 'افتح الهدية', open: 'تادا!', thanks: 'رائع!',
+    ar: { ready: 'هدية لك!', tap: 'أنهيت خطتك كلها. المس العلبة!', box: 'افتح الهدية', open: 'تادا!', thanks: 'رائع!',
       names: ['صاروخ', 'تاج', 'كوكب', 'حوت', 'كعكة صغيرة', 'دبدوب', 'قارب', 'ماسة', 'طائرة ورقية', 'حلزون', 'فراشة', 'نجمة الحظ'] },
   };
   root.giftWords = lang => TEXT[lang] || TEXT.en;
@@ -68,7 +68,7 @@
     document.body.append(box);
     return { box, close };
   }
-  // Elvo brings the box. Only this gift is shown, never the ones of earlier workflows. kind: the gift in the box. sing: a sound, only where the microphone does not hear it. opened: runs when the lid flies off, closed: when the window closes.
+  // Elvo brings the box. Only this gift is shown, never the ones of earlier plans. kind: the gift in the box. sing: a sound, only where the microphone does not hear it. opened: runs when the lid flies off, closed: when the window closes.
   root.openGift = (lang, kind, { sing = () => {}, opened = () => {}, closed = () => {} } = {}) => {
     if (document.querySelector('dialog.gift')) return false;
     const words = root.giftWords(lang), at = kind % NAMES.length, { box, close } = windowOf('gift-one', words);

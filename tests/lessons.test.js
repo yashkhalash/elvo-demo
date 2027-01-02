@@ -20,11 +20,11 @@ function start(manual = false, feeling = '') {
     for (const [i, e] of (l.exercises || []).entries()) {
       const wrong = e.choices.find(c => c !== e.right);
       assert(it.hears(words[wrong][lang][0])); await settle();
-      assert.equal(log.said.at(-1), i ? (e.hint || l.hint)[lang] : lines.retry[lang][0]); // from the second mistake on, a hint
+      assert((i ? [(e.hint || l.hint)[lang]] : lines.retry[lang]).includes(log.said.at(-1))); // from the second mistake on, a hint
       assert.deepEqual(log.shown.at(-1).wrong, [wrong]);
       it.choose(e.right); await settle();
     }
-    if (l.exercises) { assert(!it.working()); assert.equal(log.said.at(-1), lines.finished[lang][0]); }
+    if (l.exercises) { assert(!it.working()); assert(lines.finished[lang].includes(log.said.at(-1))); }
     else assert(!it.hears('a ball')); // open questions go to the AI
     assert(log.listens > 0);
   }
@@ -38,9 +38,9 @@ function start(manual = false, feeling = '') {
   { // a child who has a hard time gets the hint at once and a shorter lesson, and many mistakes bring a break
     for (const [feeling, solved] of [['tired', 1], ['frustrated', 2], ['discouraged', 2], ['happy', 3]]) {
       const { it, log } = start(false, feeling), l = lesson('add'); await it.teach(l, 'en'); let done = 0;
-      it.choose('6'); await settle(); assert.equal(log.said.at(-1), feeling === 'happy' ? lines.retry.en[0] : l.hint.en); assert.deepEqual(log.shown.at(-1).choices, l.exercises[0].choices);
+      it.choose('6'); await settle(); assert((feeling === 'happy' ? lines.retry.en : [l.hint.en]).includes(log.said.at(-1))); assert.deepEqual(log.shown.at(-1).choices, l.exercises[0].choices);
       while (it.working()) { it.choose(l.exercises[done++].right); await settle(); }
-      assert.equal(done, solved, feeling); assert.equal(log.said.at(-1), (feeling === 'happy' ? lines.finished : lines.rest).en[0]);
+      assert.equal(done, solved, feeling); assert((feeling === 'happy' ? lines.finished : lines.rest).en.includes(log.said.at(-1)));
     }
     const { it, log } = start(), l = lesson('colours'); await it.teach(l, 'en');
     for (const e of l.exercises.slice(0, 2)) { for (const key of e.choices) if (key !== e.right) { it.choose(key); await settle(); } assert.equal(log.said.at(-1), e.hint.en); it.choose(e.right); await settle(); }
